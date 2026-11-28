@@ -323,7 +323,7 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
                 <img
                   className="infinite-spiral__image"
                   src={item.src}
-                  alt={item.alt}
+                  alt={item.alt || item.label || 'Judicial case docket visual'}
                   loading={index < 6 ? 'eager' : 'lazy'}
                   draggable={false}
                   style={{

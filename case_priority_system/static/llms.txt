@@ -1,0 +1,14 @@
+# Anavaya — AI-Powered Judicial Case Priority System
+
+> Deterministic, auditable judicial case triage and constitutional prioritization grounded in Articles 21 & 14 of the Constitution of India.
+
+## Core Architecture & Invariants
+- **Priority Assignment**: The LLM extracts and summarizes facts only; a transparent Decision Tree alone assigns High, Medium, or Low priority.
+- **Constitutional Engine**: Rule-based detection of Article 21 (Personal Liberty, Undertrial Detention, Bail, Habeas Corpus) and Article 14 (Equality Before Law) triggers.
+- **Whole-Case Corroboration**: Merges multi-document evidence dockets, detects cross-document contradictions, and produces a printable judicial audit trail.
+- **Chakshu AI Courtroom**: Real-time WebRTC virtual courtroom with Whisper GPU transcription, 468-point facial mesh tracking, and 8-class courtroom trial emotion & cognitive load analysis.
+
+## Canonical URLs
+- [Judicial Dashboard](https://anavaya.ai/): Upload case files, inspect Decision Tree paths, and generate constitutional audit reports.
+- [System Overview & Architecture](https://anavaya.ai/landing/): Interactive triage sandbox, model accuracy benchmarks, and architecture walkthrough.
+- [Chakshu Mobile Optical Feed](https://anavaya.ai/companion-cam.html): 1080p @ 60 FPS mobile companion camera pairing for courtroom sessions.
