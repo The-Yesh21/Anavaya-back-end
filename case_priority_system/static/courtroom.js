@@ -4059,7 +4059,7 @@
         let lastTs = 0;
         let lastVideoTime = -1;
         let lastNewFrameAt = performance.now();
-        const FACE_INFERENCE_INTERVAL_MS = 50; // Up to 20 FPS; short blinks can still be missed on slower devices.
+        const FACE_INFERENCE_INTERVAL_MS = 33; // ~30 FPS for crisp mesh rendering and micro-expression capture.
         const loop = () => {
             if (!face.landmarker || !face.camera) return;
             if (video && video.readyState >= 2 && !video.paused) {
@@ -4122,8 +4122,13 @@
 
             setFacePlaceholder(false);
             resetFaceMetricsUI();
-            if (window.TrialEmotionInference && !window.TrialEmotionInference.isLoaded) {
-                window.TrialEmotionInference.loadModel("/trial_emotion_classifier.json").catch(() => {});
+            if (window.TrialEmotionInference) {
+                if (typeof window.TrialEmotionInference.resetBaseline === "function") {
+                    window.TrialEmotionInference.resetBaseline();
+                }
+                if (!window.TrialEmotionInference.isLoaded) {
+                    window.TrialEmotionInference.loadModel("/trial_emotion_classifier.json").catch(() => {});
+                }
             }
             face.observer = new window.AnavayaFaceObservations.Engine();
             face.analyzing = true;
@@ -4294,7 +4299,17 @@
         // Average image-relative iris offsets. Head rotation and occlusion can
         // still bias this approximation; this is not calibrated gaze tracking.
         const gazeX = (eyeGazeX(lm, L.leftEye, L.leftIris) + eyeGazeX(lm, L.rightEye, L.rightIris)) / 2;
-        return { lipOpen, ear, gazeX };
+
+        // Geometric landmark cues for subtle expression refinement
+        const browL = ((lm[L.eyeTopL].y - lm[L.browInnerL].y) + (lm[L.eyeTopL].y - lm[L.browOuterL].y)) / 2;
+        const browR = ((lm[L.eyeTopR].y - lm[L.browInnerR].y) + (lm[L.eyeTopR].y - lm[L.browOuterR].y)) / 2;
+        const browEyeRatio = ((browL + browR) / 2) / unit;
+        const lipCenterY = (lm[L.lipUpper].y + lm[L.lipLower].y) / 2;
+        const cornersAvgY = (lm[L.lipLeftCorner].y + lm[L.lipRightCorner].y) / 2;
+        const lipCornerSlope = (lipCenterY - cornersAvgY) / unit;
+        const jawRatio = lmDist(lm[L.noseTip], lm[L.chinBottom]) / unit;
+
+        return { lipOpen, ear, gazeX, geometric: { browEyeRatio, lipCornerSlope, jawRatio } };
     }
 
     // Helper: extracts MediaPipe face blendshapes into a fast key-value map
@@ -4321,6 +4336,9 @@
             face.activeCues.clear();
             face.calibrated = false;
             face.alignmentHoldMs = 0;
+            if (window.TrialEmotionInference && typeof window.TrialEmotionInference.resetBaseline === "function") {
+                window.TrialEmotionInference.resetBaseline();
+            }
             renderFaceLive(out);
             sendAlignmentFeedback({
                 status: "searching",
@@ -4400,8 +4418,15 @@
         face.gauge = out.activity;
 
         // Neural Machine Learning Trial Emotion & Cognitive Load Classifier
-        if (window.TrialEmotionInference && out.status === "ready") {
-            out.emotion = window.TrialEmotionInference.predict(blend, sig, out.blinkRate, sig.gazeX);
+        if (window.TrialEmotionInference) {
+            if (out.status === "calibrating" && !face.speaking && typeof window.TrialEmotionInference.calibrateBaseline === "function") {
+                window.TrialEmotionInference.calibrateBaseline(blend);
+            }
+            if (out.status === "ready") {
+                out.emotion = window.TrialEmotionInference.predict(blend, sig, out.blinkRate, sig.gazeX, sig.geometric || null);
+            } else {
+                out.emotion = null;
+            }
         } else {
             out.emotion = null;
         }
@@ -4411,8 +4436,13 @@
 
     function setMetric(el, text, cls = "") {
         if (!el) return;
-        el.textContent = text;
-        el.className = cls;
+        const nextText = text == null ? "" : String(text);
+        if (el.textContent !== nextText) el.textContent = nextText;
+        if (el.className !== cls) el.className = cls;
+    }
+
+    function setStyleIfChanged(el, prop, value) {
+        if (el && el.style[prop] !== value) el.style[prop] = value;
     }
 
     function renderFaceLive(out) {
@@ -4435,8 +4465,8 @@
             setMetric(faceEl("face-score"), `${emotion.stressIndex}/100`);
             const fill = faceEl("face-gauge-fill");
             if (fill) {
-                fill.style.width = `${emotion.stressIndex}%`;
-                fill.style.background = emotion.color;
+                setStyleIfChanged(fill, "width", `${emotion.stressIndex}%`);
+                setStyleIfChanged(fill, "background", emotion.color);
             }
             setMetric(faceEl("fes-primary-badge"), `${emotion.label} (Confidence ${emotion.confidence}%)`);
 
@@ -4447,21 +4477,24 @@
                 const pct = prob != null ? Math.round(prob * 100) : null;
                 const fillEl = row.querySelector(".fes-bar-fill");
                 if (fillEl) {
-                    fillEl.style.width = `${pct || 0}%`;
-                    fillEl.style.boxShadow = emKey === emotion.emotion ? `0 0 8px ${emotion.color}` : "none";
+                    setStyleIfChanged(fillEl, "width", `${pct || 0}%`);
+                    setStyleIfChanged(fillEl, "boxShadow", emKey === emotion.emotion ? `0 0 8px ${emotion.color}` : "none");
                 }
                 const pctEl = row.querySelector(".fes-bar-pct");
-                if (pctEl) pctEl.textContent = pct != null ? `${pct}%` : "—";
+                const nextPctText = pct != null ? `${pct}%` : "—";
+                if (pctEl && pctEl.textContent !== nextPctText) pctEl.textContent = nextPctText;
             });
 
             // Stage Tile HUD
             document.querySelectorAll(".stage-face-hud.visible").forEach(hud => {
                 const scoreEl = hud.querySelector(".face-hud-score");
-                if (scoreEl) scoreEl.textContent = `${emotion.stressIndex}%`;
+                const nextScore = `${emotion.stressIndex}%`;
+                if (scoreEl && scoreEl.textContent !== nextScore) scoreEl.textContent = nextScore;
                 const labelEl = hud.querySelector(".face-hud-label");
-                if (labelEl) labelEl.textContent = emotion.label;
+                if (labelEl && labelEl.textContent !== emotion.label) labelEl.textContent = emotion.label;
                 const levelCls = emotion.stressIndex >= 65 ? "level-high" : emotion.stressIndex >= 35 ? "level-med" : "level-low";
-                hud.className = `stage-face-hud visible ${levelCls}`;
+                const nextCls = `stage-face-hud visible ${levelCls}`;
+                if (hud.className !== nextCls) hud.className = nextCls;
             });
 
             // Micro-leakage alert
@@ -4484,19 +4517,30 @@
             setMetric(faceEl("fm-stress-val"), ready ? "Calibrating model…" : "Awaiting face tracking");
             setMetric(faceEl("face-score"), ready && out.activity !== null ? `${out.activity}/100` : "—");
             const fill = faceEl("face-gauge-fill");
-            if (fill) { fill.style.width = `${ready ? out.activity || 0 : 0}%`; fill.style.background = "var(--color-accent, #C9A227)"; }
+            if (fill) {
+                setStyleIfChanged(fill, "width", `${ready ? out.activity || 0 : 0}%`);
+                setStyleIfChanged(fill, "background", "var(--color-accent, #C9A227)");
+            }
             setMetric(faceEl("fes-primary-badge"), ready ? "Independent action strengths; not probabilities" : out.reason);
             document.querySelectorAll(".fes-bar-row").forEach(row => {
                 const value = ready ? out.actions[row.dataset.emotion] : null;
                 const fillEl = row.querySelector(".fes-bar-fill");
-                if (fillEl) fillEl.style.width = `${value || 0}%`;
+                if (fillEl) {
+                    setStyleIfChanged(fillEl, "width", `${value || 0}%`);
+                    setStyleIfChanged(fillEl, "boxShadow", "none");
+                }
                 const pctEl = row.querySelector(".fes-bar-pct");
-                if (pctEl) pctEl.textContent = value == null ? "—" : `${value}`;
+                const nextPctText = value == null ? "—" : `${value}`;
+                if (pctEl && pctEl.textContent !== nextPctText) pctEl.textContent = nextPctText;
             });
             document.querySelectorAll(".stage-face-hud.visible").forEach(hud => {
-                setMetric(hud.querySelector(".face-hud-score"), "");
-                setMetric(hud.querySelector(".face-hud-label"), ready ? "Calibrating…" : "Tracking unavailable");
-                hud.className = "stage-face-hud visible level-low";
+                const scoreEl = hud.querySelector(".face-hud-score");
+                if (scoreEl && scoreEl.textContent !== "") scoreEl.textContent = "";
+                const labelEl = hud.querySelector(".face-hud-label");
+                const nextLabel = ready ? "Calibrating…" : "Tracking unavailable";
+                if (labelEl && labelEl.textContent !== nextLabel) labelEl.textContent = nextLabel;
+                const nextCls = "stage-face-hud visible level-low";
+                if (hud.className !== nextCls) hud.className = nextCls;
             });
         }
 
@@ -4530,54 +4574,162 @@
         }
     }
 
+    // Canonical 468-point MediaPipe FaceMesh contour groups & wireframe triangulation
+    const FACE_MESH_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+    const FACE_MESH_BROW_L = [[70, 63, 105, 66, 107], [46, 53, 52, 65, 55]];
+    const FACE_MESH_BROW_R = [[300, 293, 334, 296, 336], [276, 283, 282, 295, 285]];
+    const FACE_MESH_EYE_L = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+    const FACE_MESH_EYE_R = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+    const FACE_MESH_NOSE = [
+        [168, 6, 197, 195, 5, 4, 1, 19, 94, 2],
+        [98, 97, 2, 326, 327],
+        [129, 49, 131, 134, 51, 5, 281, 363, 360, 279, 358]
+    ];
+    const FACE_MESH_CHEEKS = [
+        [234, 123, 50, 101, 100, 47, 114, 128],
+        [454, 352, 280, 330, 329, 277, 343, 357],
+        [116, 117, 118, 119, 120, 121, 128],
+        [345, 346, 347, 348, 349, 350, 357],
+        [50, 205, 206, 216, 212, 202, 204],
+        [280, 425, 426, 436, 432, 422, 424]
+    ];
+    const FACE_MESH_LIPS_OUTER = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
+    const FACE_MESH_LIPS_INNER = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
+    const FACE_MESH_WIREFRAME = [
+        // Forehead & brow bridge
+        [10, 151], [151, 9], [9, 8], [8, 168],
+        [109, 108], [108, 151], [338, 337], [337, 151],
+        [103, 104], [104, 69], [69, 108], [69, 105], [104, 63],
+        [332, 333], [333, 299], [299, 337], [299, 334], [333, 293],
+        [54, 68], [68, 104], [21, 71], [71, 68], [71, 70],
+        [284, 298], [298, 333], [251, 301], [301, 298], [301, 300],
+        [107, 9], [9, 336], [107, 55], [55, 8], [336, 285], [285, 8],
+        // Temples & periorbital struts
+        [127, 162], [162, 139], [139, 70], [139, 156], [156, 33], [156, 46],
+        [356, 389], [389, 368], [368, 300], [368, 383], [383, 263], [383, 276],
+        [33, 130], [130, 226], [226, 113], [113, 46],
+        [263, 359], [359, 446], [446, 342], [342, 276],
+        [133, 128], [128, 193], [193, 168], [193, 55],
+        [362, 357], [357, 417], [417, 168], [417, 285],
+        // Midface, cheekbones & nasolabial triangles
+        [234, 116], [116, 143], [143, 33], [143, 111], [111, 117], [117, 118],
+        [454, 345], [345, 372], [372, 263], [372, 340], [340, 346], [346, 347],
+        [123, 116], [123, 147], [147, 187], [187, 207], [207, 206], [206, 98],
+        [352, 345], [352, 376], [376, 411], [411, 427], [427, 426], [426, 327],
+        [50, 101], [101, 36], [36, 142], [142, 129], [36, 205],
+        [280, 330], [330, 266], [266, 371], [371, 358], [266, 425],
+        [6, 122], [122, 188], [188, 114], [6, 351], [351, 412], [412, 343],
+        [195, 134], [134, 131], [131, 49], [195, 363], [363, 360], [360, 279],
+        // Lower face, mouth & chin mesh
+        [93, 132], [132, 58], [58, 138], [138, 135], [135, 169], [169, 170], [170, 140], [140, 152],
+        [323, 361], [361, 288], [288, 367], [367, 364], [364, 394], [394, 395], [395, 369], [369, 152],
+        [205, 61], [206, 61], [212, 61], [202, 57], [57, 61], [57, 43], [43, 106], [106, 182],
+        [425, 291], [426, 291], [432, 291], [422, 287], [287, 291], [287, 273], [273, 335], [335, 406],
+        [2, 164], [164, 0], [97, 99], [99, 60], [60, 165], [165, 92], [92, 61],
+        [326, 328], [328, 290], [290, 391], [391, 322], [322, 291],
+        [17, 18], [18, 200], [200, 199], [199, 175], [175, 152],
+        [181, 83], [83, 18], [83, 171], [171, 148],
+        [405, 313], [313, 18], [313, 396], [396, 377]
+    ];
+
     function drawFaceOverlay(ctx, lm) {
+        if (!ctx || !lm || lm.length < 468) return;
         const W = ctx.canvas.width, H = ctx.canvas.height;
         const L = FACE_LANDMARKS;
-        const px = (i) => ({ x: lm[i].x * W, y: lm[i].y * H });
-        ctx.lineWidth = 1;
+        ctx.save();
 
-        // Eye loops (gold)
-        ctx.strokeStyle = "rgba(201, 162, 75, 0.45)";
-        [L.leftEye, L.rightEye].forEach((idxs) => {
-            ctx.beginPath();
-            idxs.forEach((idx, i) => {
-                const p = px(idx);
-                if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
-            });
-            ctx.closePath();
-            ctx.stroke();
+        const tracePolyline = (idxs, close = false) => {
+            let started = false;
+            for (let i = 0; i < idxs.length; i++) {
+                const p = lm[idxs[i]];
+                if (!p) continue;
+                const x = p.x * W, y = p.y * H;
+                if (!started) { ctx.moveTo(x, y); started = true; }
+                else ctx.lineTo(x, y);
+            }
+            if (close && started) ctx.closePath();
+        };
+
+        // 1. Subtle triangulated mesh wireframe (single batched draw call)
+        ctx.lineWidth = 0.75;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.beginPath();
+        for (let i = 0; i < FACE_MESH_WIREFRAME.length; i++) {
+            const pair = FACE_MESH_WIREFRAME[i];
+            const a = lm[pair[0]], b = lm[pair[1]];
+            if (!a || !b) continue;
+            ctx.moveTo(a.x * W, a.y * H);
+            ctx.lineTo(b.x * W, b.y * H);
+        }
+        ctx.stroke();
+
+        // 2. Canonical jawline / face oval + cheekbone contours (batched)
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = "rgba(201, 162, 75, 0.34)";
+        ctx.beginPath();
+        tracePolyline(FACE_MESH_OVAL, true);
+        for (let i = 0; i < FACE_MESH_CHEEKS.length; i++) {
+            tracePolyline(FACE_MESH_CHEEKS[i], false);
+        }
+        ctx.stroke();
+
+        // 3. Nose bridge & alar tip contours (batched)
+        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = "rgba(201, 162, 75, 0.42)";
+        ctx.beginPath();
+        for (let i = 0; i < FACE_MESH_NOSE.length; i++) {
+            tracePolyline(FACE_MESH_NOSE[i], false);
+        }
+        ctx.stroke();
+
+        // 4. Brow arches (batched)
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = "rgba(234, 179, 8, 0.55)";
+        ctx.beginPath();
+        for (let i = 0; i < FACE_MESH_BROW_L.length; i++) tracePolyline(FACE_MESH_BROW_L[i], false);
+        for (let i = 0; i < FACE_MESH_BROW_R.length; i++) tracePolyline(FACE_MESH_BROW_R[i], false);
+        ctx.stroke();
+
+        // 5. Eye loops & upper/lower lip contours (batched)
+        ctx.lineWidth = 1.15;
+        ctx.strokeStyle = "rgba(201, 162, 75, 0.65)";
+        ctx.beginPath();
+        tracePolyline(FACE_MESH_EYE_L, true);
+        tracePolyline(FACE_MESH_EYE_R, true);
+        tracePolyline(FACE_MESH_LIPS_OUTER, true);
+        tracePolyline(FACE_MESH_LIPS_INNER, true);
+        ctx.stroke();
+
+        // 6. Iris rings & pupil centers (batched)
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "rgba(16, 185, 129, 0.85)";
+        ctx.fillStyle = "rgba(16, 185, 129, 0.90)";
+        ctx.beginPath();
+        [
+            [L.leftIris, 469],
+            [L.rightIris, 474]
+        ].forEach(([centerIdx, edgeIdx]) => {
+            const c = lm[centerIdx];
+            if (!c) return;
+            const cx = c.x * W, cy = c.y * H;
+            const e = lm[edgeIdx];
+            const r = e ? Math.max(2.5, Math.hypot((e.x - c.x) * W, (e.y - c.y) * H)) : 3.5;
+            ctx.moveTo(cx + r, cy);
+            ctx.arc(cx, cy, r, 0, 2 * Math.PI);
         });
+        ctx.stroke();
 
-        // Pupils (sage)
-        ctx.fillStyle = "rgba(78, 122, 102, 0.85)";
+        ctx.beginPath();
         [L.leftIris, L.rightIris].forEach((idx) => {
-            const p = px(idx);
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, 2.5, 0, 2 * Math.PI);
-            ctx.fill();
+            const c = lm[idx];
+            if (!c) return;
+            const cx = c.x * W, cy = c.y * H;
+            ctx.moveTo(cx + 1.8, cy);
+            ctx.arc(cx, cy, 1.8, 0, 2 * Math.PI);
         });
+        ctx.fill();
 
-        // Brows
-        ctx.strokeStyle = "rgba(80, 60, 20, 0.4)";
-        ctx.beginPath();
-        [[L.browInnerL, L.browOuterL], [L.browInnerR, L.browOuterR]].forEach((pair) => {
-            const a = px(pair[0]), b = px(pair[1]);
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-        });
-        ctx.stroke();
-
-        // Lips: corners + inner upper/lower
-        ctx.strokeStyle = "rgba(201, 162, 75, 0.45)";
-        const cL = px(L.lipLeftCorner), cR = px(L.lipRightCorner);
-        const uL = px(L.lipUpper), lL = px(L.lipLower);
-        ctx.beginPath();
-        ctx.moveTo(cL.x, cL.y);
-        ctx.lineTo(uL.x, uL.y);
-        ctx.lineTo(cR.x, cR.y);
-        ctx.lineTo(lL.x, lL.y);
-        ctx.closePath();
-        ctx.stroke();
+        ctx.restore();
     }
 
     // ---- logging to the official record ----

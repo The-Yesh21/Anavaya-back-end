@@ -317,6 +317,16 @@ except ImportError:
         preload_ollama_model = None
         print("Warning: preload_ollama_model not found. Ollama warmup will be unavailable.")
 
+# Import Chakshu trial emotion ML backend
+try:
+    from case_priority_system.scripts.trial_emotion_backend import analyze_trial_emotion
+except ImportError:
+    try:
+        from scripts.trial_emotion_backend import analyze_trial_emotion  # type: ignore
+    except ImportError:
+        analyze_trial_emotion = None
+        print("Warning: trial_emotion_backend module not found. /api/court/analyze-emotion will be unavailable.")
+
 
 def display_feature_name(feature_name):
     labels = {
@@ -1955,6 +1965,25 @@ def court_asr_status():
     """
     available = bool(whisper_available is not None and whisper_available())
     return {"available": available}
+
+
+@app.post("/api/court/analyze-emotion")
+def analyze_court_emotion(payload: dict):
+    """Run backend ML classification on Chakshu facial blendshapes and signals."""
+    if analyze_trial_emotion is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Trial emotion classifier backend is unavailable.",
+        )
+    try:
+        return analyze_trial_emotion(
+            blendshapes=payload.get("blendshapes"),
+            signals=payload.get("signals"),
+            blink_rate=payload.get("blinkRate", 18.0),
+            gaze_x=payload.get("gazeX", 0.0),
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 def _courtroom_turn_config_path() -> str:
