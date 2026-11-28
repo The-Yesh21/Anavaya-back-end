@@ -70,6 +70,15 @@
         localStream: null,         // local audio + video, shared with every peer + the self-view
         localStreamPromise: null,   // in-flight getUserMedia (dedupes concurrent requests)
         companionCameraActive: null, // participant ID of the phone whose video is playing
+        companionBannerDismissed: false,
+        clientDevice: (() => {
+            const ua = navigator.userAgent || "";
+            const uaMobile = Boolean(navigator.userAgentData && navigator.userAgentData.mobile);
+            const regexMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+            const coarseTouch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 920;
+            const isMobile = uaMobile || regexMobile || coarseTouch;
+            return { isMobile, label: isMobile ? "Mobile 60 FPS" : "Laptop / Desktop" };
+        })(),
         peers: new Map(),          // participant_id -> { pc, audio, videoTrack, status, … }
         pendingOfferTargets: new Set(), // pids we still need to offer to once our stream is ready
     };
@@ -210,6 +219,16 @@
                 if (e.target === companionModal) closeCompanionModal();
             });
         }
+        const dcbScanBtn = $("dcb-scan-btn");
+        if (dcbScanBtn) dcbScanBtn.addEventListener("click", openCompanionModal);
+        const dcbDismissBtn = $("dcb-dismiss-btn");
+        if (dcbDismissBtn) {
+            dcbDismissBtn.addEventListener("click", () => {
+                state.companionBannerDismissed = true;
+                updateDeviceBannerUI();
+            });
+        }
+        updateDeviceBannerUI();
 
         if (!("ontouchstart" in window)) els.joinName.focus();
     }
@@ -766,23 +785,49 @@
             return null;
         }
         try {
-            state.localStream = await navigator.mediaDevices.getUserMedia({
-                // Explicit device constraints: with `audio: true` some
-                // Chromium builds (Bluetooth/AGC quirks) start WITHOUT echo
-                // cancellation, so the first speaker's voice loops back to
-                // them as an echo. These are defaults for every browser that
-                // supports them and are ignored where unsupported.
-                audio: {
-                    echoCancellation: true,
-                    noiseSuppression: true,
-                    autoGainControl: true,
-                },
-                video: {
-                    width: { ideal: 640, max: 960 },
-                    height: { ideal: 360, max: 540 },
-                    frameRate: { ideal: 24, max: 30 }
-                },
-            });
+            const audioConstraints = {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+            };
+            const videoTier = state.clientDevice && state.clientDevice.isMobile
+                ? {
+                    facingMode: "user",
+                    width: { ideal: 1920, max: 1920 },
+                    height: { ideal: 1080, max: 1080 },
+                    frameRate: { ideal: 60 }
+                }
+                : {
+                    width: { ideal: 1280, max: 1920 },
+                    height: { ideal: 720, max: 1080 },
+                    frameRate: { ideal: 60 }
+                };
+            try {
+                state.localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: audioConstraints,
+                    video: videoTier,
+                });
+            } catch (tierErr) {
+                state.localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: audioConstraints,
+                    video: {
+                        width: { ideal: 640, max: 960 },
+                        height: { ideal: 360, max: 540 },
+                        frameRate: { ideal: 30 }
+                    },
+                });
+            }
+            // Enable continuous autofocus/exposure on mobile cameras when supported
+            const vTrack = state.localStream && state.localStream.getVideoTracks()[0];
+            if (vTrack && vTrack.getCapabilities && vTrack.applyConstraints) {
+                try {
+                    const caps = vTrack.getCapabilities() || {};
+                    const adv = {};
+                    if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) adv.focusMode = "continuous";
+                    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes("continuous")) adv.exposureMode = "continuous";
+                    if (Object.keys(adv).length) await vTrack.applyConstraints({ advanced: [adv] });
+                } catch (_) {}
+            }
         } catch (e) {
             console.warn("Camera+microphone access denied or unavailable. Falling back to audio-only.", e);
             state.localStream = null;
@@ -4183,6 +4228,11 @@
             face.observer = new window.AnavayaFaceObservations.Engine();
             face.analyzing = true;
             face.calibrated = false;
+            face.targetLandmarks = null;
+            face.smoothLandmarks = null;
+            face.latestPose = null;
+            face.latestHoldProgress = 0;
+            face.emotionStats = { counts: {}, stressSum: 0, peakStress: 0, samples: 0 };
             face.stats = { blinks: 0, startedAt: Date.now() };
             face.history = { lipOpen: [] };
             face.activeCues.clear();
@@ -4229,6 +4279,10 @@
     function stopFaceAnalysis(sendSummary = true) {
         if (!face.analyzing) return;
         face.analyzing = false;
+        face.targetLandmarks = null;
+        face.smoothLandmarks = null;
+        face.latestPose = null;
+        face.latestHoldProgress = 0;
         detachSpeechMeter();
         const startBtn = faceEl("face-start-btn");
         if (startBtn) startBtn.disabled = false;
@@ -4237,7 +4291,13 @@
         const statePill = faceEl("face-state");
         if (statePill) { statePill.textContent = "Camera on"; statePill.classList.remove("live"); statePill.classList.add("on"); }
         const measured = face.observer ? face.observer.summary() : {};
-        const summary = `Facial observations ended: ${measured.visible_sec || 0}s of usable tracking; ${measured.blink_count || 0} completed blinks. Stress, internal emotion and truthfulness were not assessed.`;
+        let emotionPart = "ML trial emotion telemetry recorded.";
+        if (face.emotionStats && face.emotionStats.samples > 0) {
+            const top = Object.entries(face.emotionStats.counts).sort((a, b) => b[1] - a[1])[0];
+            const avgStress = Math.round(face.emotionStats.stressSum / face.emotionStats.samples);
+            emotionPart = `Dominant Trial State: ${top ? top[0] : "Composed Baseline"}; Avg Stress: ${avgStress}% (Peak: ${face.emotionStats.peakStress}%).`;
+        }
+        const summary = `Facial observations ended: ${measured.visible_sec || 0}s of usable tracking; ${measured.blink_count || 0} completed blinks. ${emotionPart}`;
         face.activeCues.clear();
         renderFaceCueChips();
         document.querySelectorAll(".stage-tile.analyzing-face").forEach(t => t.classList.remove("analyzing-face"));
@@ -4500,6 +4560,15 @@
             }
             if (out.status === "ready") {
                 out.emotion = window.TrialEmotionInference.predict(blend, sig, out.blinkRate, sig.gazeX, sig.geometric || null);
+                if (out.emotion && face.emotionStats) {
+                    face.emotionStats.samples += 1;
+                    face.emotionStats.stressSum += out.emotion.stressIndex || 0;
+                    if ((out.emotion.stressIndex || 0) > face.emotionStats.peakStress) {
+                        face.emotionStats.peakStress = out.emotion.stressIndex || 0;
+                    }
+                    const lbl = out.emotion.label || out.emotion.emotion;
+                    face.emotionStats.counts[lbl] = (face.emotionStats.counts[lbl] || 0) + 1;
+                }
             } else {
                 out.emotion = null;
             }
@@ -4960,7 +5029,34 @@
         return inviteUrl.replace(/\/court\/[^\/]+$/, `/court/${ROOM_ID}/companion`);
     }
 
+    function updateDeviceBannerUI() {
+        const pill = $("device-mode-pill");
+        const banner = $("device-companion-banner");
+        const isMobile = Boolean(state.clientDevice && state.clientDevice.isMobile);
+        const companionLive = Boolean(state.companionCameraActive);
+
+        if (pill) {
+            pill.style.display = "inline-flex";
+            if (isMobile) {
+                pill.textContent = "📱 Mobile 60 FPS";
+                pill.className = "device-mode-pill is-mobile";
+            } else if (companionLive) {
+                pill.textContent = "📱 Phone Cam 60 FPS";
+                pill.className = "device-mode-pill is-mobile";
+            } else {
+                pill.textContent = "💻 Laptop · Phone Cam Recommended";
+                pill.className = "device-mode-pill";
+            }
+        }
+
+        if (banner) {
+            const shouldShow = !isMobile && !companionLive && !state.companionBannerDismissed;
+            banner.style.display = shouldShow ? "flex" : "none";
+        }
+    }
+
     function updateCompanionStatus() {
+        updateDeviceBannerUI();
         const status = $("companion-qr-status");
         const label = $("companion-status-lbl");
         if (!status || !label) return;

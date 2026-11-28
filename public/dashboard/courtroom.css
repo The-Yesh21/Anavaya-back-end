@@ -3219,3 +3219,57 @@ body::before {
     color: #ffffff;
 }
 
+/* ---- Device Detection & Companion QR Suggestion Banner ---- */
+.device-companion-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    margin: 0 0 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(201, 162, 75, 0.38);
+    background: linear-gradient(135deg, rgba(201, 162, 75, 0.14), rgba(15, 23, 42, 0.88));
+    color: #f4f1ea;
+    backdrop-filter: blur(10px);
+    font-size: 12.5px;
+    z-index: 5;
+}
+.dcb-content { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dcb-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+    background: rgba(201, 162, 75, 0.18); color: #e2c275;
+}
+.dcb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dcb-text strong { font-size: 12.5px; font-weight: 600; color: #f4d98d; }
+.dcb-text span { font-size: 11.5px; opacity: 0.92; line-height: 1.35; }
+.dcb-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.dcb-btn-primary {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(201, 162, 75, 0.55);
+    background: rgba(201, 162, 75, 0.22); color: #f8e5b2;
+    font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.dcb-btn-primary:hover { background: rgba(201, 162, 75, 0.36); }
+.dcb-btn-dismiss {
+    background: transparent; border: none; color: inherit; opacity: 0.65;
+    font-size: 18px; line-height: 1; padding: 4px 6px; cursor: pointer;
+}
+.dcb-btn-dismiss:hover { opacity: 1; }
+.device-mode-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+    border: 1px solid rgba(201, 162, 75, 0.35);
+    background: rgba(201, 162, 75, 0.12); color: #e2c275;
+}
+.device-mode-pill.is-mobile {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.14); color: #34d399;
+}
+@media (max-width: 640px) {
+    .device-companion-banner { flex-direction: column; align-items: stretch; }
+    .dcb-actions { justify-content: flex-end; }
+}
+
