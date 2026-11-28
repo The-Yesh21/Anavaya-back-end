@@ -140,6 +140,42 @@
             pointer-events: none;
             z-index: 10;
         }
+        .emotion-badge {
+            position: absolute;
+            top: 10px;
+            left: max(10px, env(safe-area-inset-left));
+            z-index: 15;
+            display: none;
+            align-items: center;
+            gap: 8px;
+            max-width: calc(100% - 20px);
+            padding: 6px 11px;
+            border-radius: 999px;
+            background: rgba(7, 11, 18, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-main);
+            pointer-events: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .emotion-badge.visible {
+            display: inline-flex;
+        }
+        .emotion-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: var(--emerald);
+            box-shadow: 0 0 8px currentColor;
+        }
 
         .guidance-banner {
             flex: 0 0 auto;
@@ -331,8 +367,16 @@
         .btn-grant:active {
             transform: scale(0.96);
         }
-        @media (max-width: 360px) {
-            .btn-ctrl { gap: 4px; }
+        @media (max-width: 380px) {
+            .btn-ctrl {
+                gap: 4px;
+                font-size: 11px;
+                padding: 4px 6px;
+            }
+            .emotion-badge {
+                font-size: 10px;
+                padding: 5px 9px;
+            }
         }
         @media (prefers-reduced-motion: reduce) {
             .status-pill, .guidance-banner, .guidance-icon-box, .btn-ctrl, .btn-grant { transition: none; }
@@ -356,6 +400,10 @@
         <main class="stage-container">
             <video id="mobile-video" autoplay playsinline muted></video>
             <canvas id="mobile-hud" aria-hidden="true"></canvas>
+            <div id="emotion-badge" class="emotion-badge" role="status" aria-live="polite">
+                <span id="emotion-dot" class="emotion-dot" aria-hidden="true"></span>
+                <span id="emotion-text"></span>
+            </div>
         </main>
 
         <div id="guidance-banner" class="guidance-banner searching">
