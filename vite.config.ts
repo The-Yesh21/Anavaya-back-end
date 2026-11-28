@@ -33,6 +33,10 @@ export default defineConfig(({ mode, command }) => {
     // remote single-URL mode where the FastAPI dashboard owns the root and the
     // landing page lives at /landing/). Default "/" keeps local dev unchanged.
     base: process.env["VITE_BASE"] ?? "/",
+    build: {
+      sourcemap: false,
+      chunkSizeWarningLimit: 600,
+    },
     css: { transformer: "lightningcss" },
     server: {
       // Remote (/landing/) mode is viewed through a tunnel — the dev HMR socket

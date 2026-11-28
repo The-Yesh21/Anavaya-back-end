@@ -11,6 +11,7 @@ import { type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { THEME_INIT_SCRIPT } from "../components/landing/ThemeToggle";
 import { Preloader } from "../components/preloader/Preloader";
+import { SITE_CONFIG, canonicalUrl } from "../lib/site-config";
 
 // First-paint preloader guard. Preloader.tsx can only mount AFTER hydration, so
 // on a first visit the landing used to paint first and the curtain arrived a beat
@@ -26,36 +27,47 @@ import { Preloader } from "../components/preloader/Preloader";
 // failed bundle can never leave a blank page — the guard fails open.
 const PRELOADER_BOOT = `(function(){var K='anvaya-preloader-seen';var first=true;try{first=sessionStorage.getItem(K)!=='1';}catch(e){first=true;}if(!first)return;var css="html{background:var(--background)}#page-root{visibility:hidden}html::before,html::after{content:'';position:fixed;top:0;bottom:0;width:50%;background:var(--background);z-index:2147483000;pointer-events:none}html::before{left:0;border-right:1px solid rgba(25,46,66,0.45)}html::after{right:0}";var s=document.createElement('style');s.id='anavaya-preloader-curtain';s.textContent=css;document.head.appendChild(s);window.__anavayaPreloaderBoot=true;window.clearTimeout(window.__anavayaPreloaderTimer);window.__anavayaPreloaderTimer=window.setTimeout(function(){if(window.__anavayaPreloaderBoot){var e=document.getElementById('anavaya-preloader-curtain');if(e)e.remove();}},6000);})();`;
 
-const ROOT_TITLE = "Anavaya — AI-Powered Judicial Case Priority System";
-// Same base the vite server runs on (VITE_BASE=/landing/ on the tunnel stack).
-// MUST read import.meta.env, not process.env: the browser has no process.env, so
-// a process.env read evaluates to "/" on the client, and hydration then injects a
-// SECOND set of bare /favicon.* links next to the SSR's base-prefixed ones (both
-// non-functional at the origin root under a sub-path base). Mirrors src/router.tsx.
+const ROOT_TITLE = `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`;
 const LANDING_BASE = import.meta.env["VITE_BASE"] ?? "/";
-const ROOT_DESCRIPTION =
-  "Anavaya triages FIRs, complaints, and court documents into High, Medium, and Low priority in seconds — deterministic, auditable, and grounded in the Constitution of India.";
-
+const ROOT_DESCRIPTION = SITE_CONFIG.description;
+const OG_IMAGE = canonicalUrl(`/${SITE_CONFIG.ogImagePath}`);
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background p-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+    <main className="flex min-h-dvh items-center justify-center bg-background px-6 py-16">
+      <div className="max-w-lg rounded-2xl border border-border/70 bg-card/80 p-8 text-center shadow-xl backdrop-blur-sm">
+        <nav aria-label="Breadcrumb" className="mb-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Link to="/" className="hover:text-foreground transition-colors">
+            Home
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="font-medium text-foreground">404 Not Found</span>
+        </nav>
+        <p className="font-mono text-xs font-semibold tracking-widest uppercase text-primary">
+          Error 404 · Docket Missing
         </p>
-        <div className="mt-6">
+        <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+          This page isn&apos;t on the docket
+        </h1>
+        <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+          The requested route could not be found or has been moved. Return to Anavaya&apos;s main judicial triage overview or open the live dashboard.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            Back to Anavaya Home
           </Link>
+          <a
+            href="/"
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            Open Case Dashboard
+          </a>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -105,9 +117,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#192E42" },
       { property: "og:title", content: ROOT_TITLE },
       { property: "og:description", content: ROOT_DESCRIPTION },
-      { property: "og:site_name", content: "Anavaya" },
+      { property: "og:site_name", content: SITE_CONFIG.name },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: OG_IMAGE },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: OG_IMAGE },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
