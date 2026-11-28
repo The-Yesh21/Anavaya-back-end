@@ -192,7 +192,7 @@
     /**
      * Extract the 40-dimensional feature vector from MediaPipe blendshapes + signals.
      */
-    extractFeatureVector(blendshapes = {}, signals = {}, blinkRate = 18, gazeX = 0, previousVector = null) {
+    extractFeatureVector(blendshapes = {}, signals = {}, blinkRate = 18, gazeX = 0, previousVector = null, dtMs = 33.33) {
       const b = (k) => {
         const val = blendshapes[k];
         const rawVal = typeof val === "number" && Number.isFinite(val) ? Math.max(0, Math.min(1, val)) : 0;
@@ -234,14 +234,15 @@
       const blinkRateNorm = Math.max(0, Math.min(1, (blinkRate || 18) / 60.0));
       const gazeDiv = Math.max(0, Math.min(1, Math.abs(gazeX || 0)));
 
-      // Micro-velocity: delta from previous frame
+      // Micro-velocity: frame-rate-normalized delta from previous frame (30/60 FPS invariant)
       let microVelocity = 0.05;
       if (previousVector && previousVector.length === 40) {
         let diffSum = 0;
         for (let i = 0; i < 32; i++) {
           diffSum += Math.abs(vec[i] - previousVector[i]);
         }
-        microVelocity = Math.min(1, diffSum * 3.0);
+        const dtScale = Math.min(3.0, Math.max(0.5, 33.33 / Math.max(8, dtMs || 33.33)));
+        microVelocity = Math.min(1, diffSum * 3.0 * dtScale);
       }
 
       vec.push(
@@ -321,8 +322,10 @@
      */
     predict(blendshapes = {}, signals = {}, blinkRate = 18, gazeX = 0, geometric = null) {
       const now = performance.now();
-      const prevVec = this.history.length > 0 ? this.history[this.history.length - 1].vector : null;
-      const x = this.extractFeatureVector(blendshapes, signals, blinkRate, gazeX, prevVec);
+      const lastEntry = this.history.length > 0 ? this.history[this.history.length - 1] : null;
+      const prevVec = lastEntry ? lastEntry.vector : null;
+      const dtMs = lastEntry && Number.isFinite(lastEntry.timestamp) ? Math.max(8, Math.min(250, now - lastEntry.timestamp)) : 33.33;
+      const x = this.extractFeatureVector(blendshapes, signals, blinkRate, gazeX, prevVec, dtMs);
       const geo = geometric || (signals && signals.geometric) || null;
 
       let rawProbs = {};
@@ -347,16 +350,17 @@
         }
       }
 
-      // EMA Temporal Smoothing (alpha = 0.45) over probabilities
+      // Time-aware EMA Temporal Smoothing (equivalent to alpha=0.45 at 30 FPS, ~0.26 at 60 FPS)
       let probs = {};
       if (!this.emaProbs) {
         this.emaProbs = { ...rawProbs };
         probs = { ...rawProbs };
       } else {
+        const effectiveAlpha = Math.max(0.20, Math.min(0.65, 1 - Math.exp(-dtMs / 56)));
         let sum = 0;
         for (const cls of Object.keys(rawProbs)) {
           const prev = typeof this.emaProbs[cls] === "number" ? this.emaProbs[cls] : rawProbs[cls];
-          const smoothed = this.emaAlpha * rawProbs[cls] + (1 - this.emaAlpha) * prev;
+          const smoothed = effectiveAlpha * rawProbs[cls] + (1 - effectiveAlpha) * prev;
           this.emaProbs[cls] = smoothed;
           sum += smoothed;
         }

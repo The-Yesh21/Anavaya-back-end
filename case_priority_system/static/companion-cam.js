@@ -42,7 +42,7 @@
 
     const FEEDBACK_STALE_MS = 2200;
     const EMOTION_STALE_MS = 2500;
-    const VIDEO_MAX_BITRATE = 2500000; // 2.5 Mbps for crisp 468-point face mesh clarity
+    const VIDEO_MAX_BITRATE = 3500000; // 3.5 Mbps for crisp 60 FPS 468-point face mesh clarity
 
     const state = {
         roomId: roomId || "courtroom",
@@ -389,7 +389,7 @@
             params.encodings = [{}];
         }
         params.encodings[0].maxBitrate = VIDEO_MAX_BITRATE;
-        params.encodings[0].maxFramerate = 30;
+        params.encodings[0].maxFramerate = 60;
         params.encodings[0].scaleResolutionDownBy = 1.0;
         params.degradationPreference = "maintain-resolution";
 
@@ -414,7 +414,7 @@
                     facingMode: state.facingMode,
                     width: { ideal: 1920, max: 3840 },
                     height: { ideal: 1080, max: 2160 },
-                    frameRate: { ideal: 30 }
+                    frameRate: { ideal: 60 }
                 }
             },
             {
@@ -423,7 +423,7 @@
                     facingMode: state.facingMode,
                     width: { ideal: 1280 },
                     height: { ideal: 720 },
-                    frameRate: { ideal: 30 }
+                    frameRate: { ideal: 60 }
                 }
             },
             {
