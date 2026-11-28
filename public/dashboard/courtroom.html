@@ -137,6 +137,21 @@
                         <span id="media-notice-text"></span>
                         <button type="button" id="media-retry-btn" class="media-retry-btn">Retry</button>
                     </div>
+                    <!-- Device Telemetry & Companion QR Suggestion Banner (shown on Laptop/Desktop) -->
+                    <div id="device-companion-banner" class="device-companion-banner" style="display:none;" role="region" aria-label="Camera quality recommendation">
+                        <div class="dcb-content">
+                            <span class="dcb-icon"><i data-lucide="smartphone"></i></span>
+                            <div class="dcb-text">
+                                <strong id="dcb-title">Attending from Laptop / Desktop</strong>
+                                <span id="dcb-desc">Connect your phone to the <strong>same Wi-Fi</strong> and scan the QR code for <strong>1080p @ 60 FPS</strong> Chakshu emotion analysis.</span>
+                            </div>
+                        </div>
+                        <div class="dcb-actions">
+                            <button type="button" id="dcb-scan-btn" class="dcb-btn-primary"><i data-lucide="qr-code"></i> Scan QR Code</button>
+                            <button type="button" id="dcb-dismiss-btn" class="dcb-btn-dismiss" aria-label="Dismiss recommendation">&times;</button>
+                        </div>
+                    </div>
+
                     <!-- Google Meet Auto-Layout Video Grid -->
                     <div id="video-stage" class="video-stage" data-count="0">
                         <div class="stage-empty">
@@ -148,7 +163,7 @@
 
                 <!-- Floating Quick Actions Bar (floats directly above bottom bar) -->
                 <div id="quick-actions-bar" class="quick-actions-bar">
-                    <span class="you-are">You are <strong id="you-are-role">—</strong></span>
+                    <span class="you-are">You are <strong id="you-are-role">—</strong> <span id="device-mode-pill" class="device-mode-pill" style="display:none;"></span></span>
                     <div class="quick-actions" id="quick-actions">
                         <!-- action buttons injected by JS per role -->
                     </div>

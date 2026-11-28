@@ -70,6 +70,15 @@
         localStream: null,         // local audio + video, shared with every peer + the self-view
         localStreamPromise: null,   // in-flight getUserMedia (dedupes concurrent requests)
         companionCameraActive: null, // participant ID of the phone whose video is playing
+        companionBannerDismissed: false,
+        clientDevice: (() => {
+            const ua = navigator.userAgent || "";
+            const uaMobile = Boolean(navigator.userAgentData && navigator.userAgentData.mobile);
+            const regexMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+            const coarseTouch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches && window.innerWidth <= 920;
+            const isMobile = uaMobile || regexMobile || coarseTouch;
+            return { isMobile, label: isMobile ? "Mobile 60 FPS" : "Laptop / Desktop" };
+        })(),
         peers: new Map(),          // participant_id -> { pc, audio, videoTrack, status, … }
         pendingOfferTargets: new Set(), // pids we still need to offer to once our stream is ready
     };
@@ -210,6 +219,16 @@
                 if (e.target === companionModal) closeCompanionModal();
             });
         }
+        const dcbScanBtn = $("dcb-scan-btn");
+        if (dcbScanBtn) dcbScanBtn.addEventListener("click", openCompanionModal);
+        const dcbDismissBtn = $("dcb-dismiss-btn");
+        if (dcbDismissBtn) {
+            dcbDismissBtn.addEventListener("click", () => {
+                state.companionBannerDismissed = true;
+                updateDeviceBannerUI();
+            });
+        }
+        updateDeviceBannerUI();
 
         if (!("ontouchstart" in window)) els.joinName.focus();
     }
@@ -766,23 +785,49 @@
             return null;
         }
         try {
-            state.localStream = await navigator.mediaDevices.getUserMedia({
-                // Explicit device constraints: with `audio: true` some
-                // Chromium builds (Bluetooth/AGC quirks) start WITHOUT echo
-                // cancellation, so the first speaker's voice loops back to
-                // them as an echo. These are defaults for every browser that
-                // supports them and are ignored where unsupported.
-                audio: {
-                    echoCancellation: true,
-                    noiseSuppression: true,
-                    autoGainControl: true,
-                },
-                video: {
-                    width: { ideal: 640, max: 960 },
-                    height: { ideal: 360, max: 540 },
-                    frameRate: { ideal: 24, max: 30 }
-                },
-            });
+            const audioConstraints = {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+            };
+            const videoTier = state.clientDevice && state.clientDevice.isMobile
+                ? {
+                    facingMode: "user",
+                    width: { ideal: 1920, max: 1920 },
+                    height: { ideal: 1080, max: 1080 },
+                    frameRate: { ideal: 60 }
+                }
+                : {
+                    width: { ideal: 1280, max: 1920 },
+                    height: { ideal: 720, max: 1080 },
+                    frameRate: { ideal: 60 }
+                };
+            try {
+                state.localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: audioConstraints,
+                    video: videoTier,
+                });
+            } catch (tierErr) {
+                state.localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: audioConstraints,
+                    video: {
+                        width: { ideal: 640, max: 960 },
+                        height: { ideal: 360, max: 540 },
+                        frameRate: { ideal: 30 }
+                    },
+                });
+            }
+            // Enable continuous autofocus/exposure on mobile cameras when supported
+            const vTrack = state.localStream && state.localStream.getVideoTracks()[0];
+            if (vTrack && vTrack.getCapabilities && vTrack.applyConstraints) {
+                try {
+                    const caps = vTrack.getCapabilities() || {};
+                    const adv = {};
+                    if (Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) adv.focusMode = "continuous";
+                    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes("continuous")) adv.exposureMode = "continuous";
+                    if (Object.keys(adv).length) await vTrack.applyConstraints({ advanced: [adv] });
+                } catch (_) {}
+            }
         } catch (e) {
             console.warn("Camera+microphone access denied or unavailable. Falling back to audio-only.", e);
             state.localStream = null;
@@ -3887,11 +3932,18 @@
                 if (!hasLiveMeshTrack && !face.ownStream) {
                     try {
                         face.ownStream = await navigator.mediaDevices.getUserMedia({
-                            video: { width: 640, height: 480, facingMode: "user" },
+                            video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 }, facingMode: "user" },
                         });
                         face.ownsStream = true;
                     } catch (e) {
-                        console.warn("Dedicated camera request failed:", e);
+                        try {
+                            face.ownStream = await navigator.mediaDevices.getUserMedia({
+                                video: { width: 640, height: 480, facingMode: "user" },
+                            });
+                            face.ownsStream = true;
+                        } catch (e2) {
+                            console.warn("Dedicated camera request failed:", e2);
+                        }
                     }
                 }
             }
@@ -4059,30 +4111,73 @@
         let lastTs = 0;
         let lastVideoTime = -1;
         let lastNewFrameAt = performance.now();
-        const FACE_INFERENCE_INTERVAL_MS = 33; // ~30 FPS for crisp mesh rendering and micro-expression capture.
+        const FACE_INFERENCE_INTERVAL_MS = 16; // Target 60 FPS detection cadence
+        const MESH_INTERP_ALPHA = 0.58;        // 60Hz smooth landmark interpolation
+
+        const stepSmoothLandmarks = (target) => {
+            if (!target || !target.length) {
+                face.smoothLandmarks = null;
+                return null;
+            }
+            if (!face.smoothLandmarks || face.smoothLandmarks.length !== target.length) {
+                face.smoothLandmarks = target.map(pt => ({ x: pt.x, y: pt.y, z: pt.z || 0 }));
+                return face.smoothLandmarks;
+            }
+            for (let i = 0; i < target.length; i++) {
+                const s = face.smoothLandmarks[i];
+                const t = target[i];
+                s.x += (t.x - s.x) * MESH_INTERP_ALPHA;
+                s.y += (t.y - s.y) * MESH_INTERP_ALPHA;
+                s.z += ((t.z || 0) - s.z) * MESH_INTERP_ALPHA;
+            }
+            return face.smoothLandmarks;
+        };
+
         const loop = () => {
             if (!face.landmarker || !face.camera) return;
+            const now = performance.now();
+            let ranInference = false;
             if (video && video.readyState >= 2 && !video.paused) {
-                const now = performance.now();
                 if (video.currentTime !== lastVideoTime && now - lastTs >= FACE_INFERENCE_INTERVAL_MS) {
                     lastVideoTime = video.currentTime;
                     lastNewFrameAt = now;
                     lastTs = now;
+                    ranInference = true;
                     try {
                         onFaceMeshResults(landmarker.detectForVideo(video, now));
                     } catch (e) {
                         console.error("Face landmark inference failed:", e);
                         face.activeCues.clear();
                         face.calibrated = false;
+                        face.targetLandmarks = null;
+                        face.smoothLandmarks = null;
                         face.history = { lipOpen: [], lipSamples: [] };
                         if (overlay) overlay.getContext("2d").clearRect(0, 0, overlay.width, overlay.height);
                         if (face.analyzing && face.observer) renderFaceLive(face.observer.pause(Date.now(), "Tracking failed"));
                     }
                 }
             }
-            if (face.analyzing && face.observer && performance.now() - lastNewFrameAt > 1500) {
+
+            // On intermediate 60Hz display ticks when a 30fps stream hasn't delivered a new video frame yet,
+            // interpolate the virtual 468-point mesh toward the latest target so movements stay 60 FPS smooth.
+            if (!ranInference && face.analyzing && face.targetLandmarks && overlay) {
+                const ctx = overlay.getContext("2d");
+                if (ctx) {
+                    ctx.clearRect(0, 0, overlay.width, overlay.height);
+                    const smoothed = stepSmoothLandmarks(face.targetLandmarks);
+                    if (face.latestPose && face.latestHoldProgress < 1.0 && window.AnavayaFaceObservations && window.AnavayaFaceObservations.drawBiometricAlignmentHUD) {
+                        window.AnavayaFaceObservations.drawBiometricAlignmentHUD(ctx, overlay.width, overlay.height, face.latestPose, face.latestHoldProgress);
+                    } else if (smoothed) {
+                        drawFaceOverlay(ctx, smoothed);
+                    }
+                }
+            }
+
+            if (face.analyzing && face.observer && now - lastNewFrameAt > 1500) {
                 face.activeCues.clear();
                 face.calibrated = false;
+                face.targetLandmarks = null;
+                face.smoothLandmarks = null;
                 face.history = { lipOpen: [], lipSamples: [] };
                 if (overlay) overlay.getContext("2d").clearRect(0, 0, overlay.width, overlay.height);
                 renderFaceLive(face.observer.pause(Date.now(), "Waiting for clear face…"));
@@ -4133,6 +4228,11 @@
             face.observer = new window.AnavayaFaceObservations.Engine();
             face.analyzing = true;
             face.calibrated = false;
+            face.targetLandmarks = null;
+            face.smoothLandmarks = null;
+            face.latestPose = null;
+            face.latestHoldProgress = 0;
+            face.emotionStats = { counts: {}, stressSum: 0, peakStress: 0, samples: 0 };
             face.stats = { blinks: 0, startedAt: Date.now() };
             face.history = { lipOpen: [] };
             face.activeCues.clear();
@@ -4179,6 +4279,10 @@
     function stopFaceAnalysis(sendSummary = true) {
         if (!face.analyzing) return;
         face.analyzing = false;
+        face.targetLandmarks = null;
+        face.smoothLandmarks = null;
+        face.latestPose = null;
+        face.latestHoldProgress = 0;
         detachSpeechMeter();
         const startBtn = faceEl("face-start-btn");
         if (startBtn) startBtn.disabled = false;
@@ -4187,7 +4291,13 @@
         const statePill = faceEl("face-state");
         if (statePill) { statePill.textContent = "Camera on"; statePill.classList.remove("live"); statePill.classList.add("on"); }
         const measured = face.observer ? face.observer.summary() : {};
-        const summary = `Facial observations ended: ${measured.visible_sec || 0}s of usable tracking; ${measured.blink_count || 0} completed blinks. Stress, internal emotion and truthfulness were not assessed.`;
+        let emotionPart = "ML trial emotion telemetry recorded.";
+        if (face.emotionStats && face.emotionStats.samples > 0) {
+            const top = Object.entries(face.emotionStats.counts).sort((a, b) => b[1] - a[1])[0];
+            const avgStress = Math.round(face.emotionStats.stressSum / face.emotionStats.samples);
+            emotionPart = `Dominant Trial State: ${top ? top[0] : "Composed Baseline"}; Avg Stress: ${avgStress}% (Peak: ${face.emotionStats.peakStress}%).`;
+        }
+        const summary = `Facial observations ended: ${measured.visible_sec || 0}s of usable tracking; ${measured.blink_count || 0} completed blinks. ${emotionPart}`;
         face.activeCues.clear();
         renderFaceCueChips();
         document.querySelectorAll(".stage-tile.analyzing-face").forEach(t => t.classList.remove("analyzing-face"));
@@ -4336,6 +4446,10 @@
             face.activeCues.clear();
             face.calibrated = false;
             face.alignmentHoldMs = 0;
+            face.targetLandmarks = null;
+            face.smoothLandmarks = null;
+            face.latestPose = null;
+            face.latestHoldProgress = 0;
             if (window.TrialEmotionInference && typeof window.TrialEmotionInference.resetBaseline === "function") {
                 window.TrialEmotionInference.resetBaseline();
             }
@@ -4349,10 +4463,26 @@
             return;
         }
 
+        const rawLm = faces[0];
+        face.targetLandmarks = rawLm;
+        if (!face.smoothLandmarks || face.smoothLandmarks.length !== rawLm.length) {
+            face.smoothLandmarks = rawLm.map(pt => ({ x: pt.x, y: pt.y, z: pt.z || 0 }));
+        } else {
+            const alpha = 0.72;
+            for (let i = 0; i < rawLm.length; i++) {
+                const s = face.smoothLandmarks[i];
+                const t = rawLm[i];
+                s.x += (t.x - s.x) * alpha;
+                s.y += (t.y - s.y) * alpha;
+                s.z += ((t.z || 0) - s.z) * alpha;
+            }
+        }
+        const nowPerf = performance.now();
+
         // Biometric Alignment Engine & Stability Hold Gate (Option A)
         let pose = null;
         if (window.AnavayaFaceObservations && window.AnavayaFaceObservations.calculateBiometricPose) {
-            pose = window.AnavayaFaceObservations.calculateBiometricPose(faces[0]);
+            pose = window.AnavayaFaceObservations.calculateBiometricPose(rawLm);
             const now = Date.now();
             const lastT = face._lastPoseT || now;
             const dt = Math.min(500, Math.max(10, now - lastT));
@@ -4364,42 +4494,48 @@
                 face.alignmentHoldMs = Math.max(0, (face.alignmentHoldMs || 0) - dt * 2);
             }
             const holdProgress = Math.min(1, (face.alignmentHoldMs || 0) / 2000);
+            face.latestPose = pose;
+            face.latestHoldProgress = holdProgress;
 
             // Draw Biometric Alignment HUD on overlay canvas
             window.AnavayaFaceObservations.drawBiometricAlignmentHUD(ctx, overlay.width, overlay.height, pose, holdProgress);
 
-            // Relay alignment feedback to mobile companion camera
-            sendAlignmentFeedback({
-                ...pose,
-                holdProgress
-            });
-
             // Calibration Gate: 2.0s hold required before locking baseline
             if (holdProgress < 1.0) {
-                setMetric(faceEl("face-state"), `Aligning: ${(2 * (1 - holdProgress)).toFixed(1)}s hold`);
-                setMetric(faceEl("fm-expression"), pose.guidance);
-                setMetric(faceEl("fm-confidence"), `Quality ${pose.quality}% · ${pose.guidance}`);
+                if (!face._lastRelayAt || nowPerf - face._lastRelayAt >= 50) {
+                    face._lastRelayAt = nowPerf;
+                    sendAlignmentFeedback({ ...pose, holdProgress });
+                    setMetric(faceEl("face-state"), `Aligning: ${(2 * (1 - holdProgress)).toFixed(1)}s hold`);
+                    setMetric(faceEl("fm-expression"), pose.guidance);
+                    setMetric(faceEl("fm-confidence"), `Quality ${pose.quality}% · ${pose.guidance}`);
+                }
                 return;
             }
         }
 
-        drawFaceOverlay(ctx, faces[0]);
+        drawFaceOverlay(ctx, face.smoothLandmarks || rawLm);
         const video = faceEl("face-video");
         const ratio = video && video.videoWidth ? video.videoHeight / video.videoWidth : 1;
-        const out = ingestFaceSignals(extractFaceSignals(faces[0], ratio), extractFaceBlendshapes(results));
-        renderFaceLive(out);
+        const out = ingestFaceSignals(extractFaceSignals(rawLm, ratio), extractFaceBlendshapes(results));
 
-        if (pose && out.emotion) {
-            sendAlignmentFeedback({
-                ...pose,
-                holdProgress: 1.0,
-                emotion: {
-                    label: out.emotion.label,
-                    confidence: out.emotion.confidence,
-                    stressIndex: out.emotion.stressIndex,
-                    color: out.emotion.color
-                }
-            });
+        // Keep 60 FPS inference & mesh rendering uninterrupted; throttle DOM/WS updates to ~20 Hz
+        if (!face._lastDomRenderAt || nowPerf - face._lastDomRenderAt >= 50) {
+            face._lastDomRenderAt = nowPerf;
+            renderFaceLive(out);
+            if (pose && out.emotion) {
+                sendAlignmentFeedback({
+                    ...pose,
+                    holdProgress: 1.0,
+                    emotion: {
+                        label: out.emotion.label,
+                        confidence: out.emotion.confidence,
+                        stressIndex: out.emotion.stressIndex,
+                        color: out.emotion.color
+                    }
+                });
+            } else if (pose) {
+                sendAlignmentFeedback({ ...pose, holdProgress: 1.0 });
+            }
         }
     }
 
@@ -4424,6 +4560,15 @@
             }
             if (out.status === "ready") {
                 out.emotion = window.TrialEmotionInference.predict(blend, sig, out.blinkRate, sig.gazeX, sig.geometric || null);
+                if (out.emotion && face.emotionStats) {
+                    face.emotionStats.samples += 1;
+                    face.emotionStats.stressSum += out.emotion.stressIndex || 0;
+                    if ((out.emotion.stressIndex || 0) > face.emotionStats.peakStress) {
+                        face.emotionStats.peakStress = out.emotion.stressIndex || 0;
+                    }
+                    const lbl = out.emotion.label || out.emotion.emotion;
+                    face.emotionStats.counts[lbl] = (face.emotionStats.counts[lbl] || 0) + 1;
+                }
             } else {
                 out.emotion = null;
             }
@@ -4884,7 +5029,34 @@
         return inviteUrl.replace(/\/court\/[^\/]+$/, `/court/${ROOM_ID}/companion`);
     }
 
+    function updateDeviceBannerUI() {
+        const pill = $("device-mode-pill");
+        const banner = $("device-companion-banner");
+        const isMobile = Boolean(state.clientDevice && state.clientDevice.isMobile);
+        const companionLive = Boolean(state.companionCameraActive);
+
+        if (pill) {
+            pill.style.display = "inline-flex";
+            if (isMobile) {
+                pill.textContent = "📱 Mobile 60 FPS";
+                pill.className = "device-mode-pill is-mobile";
+            } else if (companionLive) {
+                pill.textContent = "📱 Phone Cam 60 FPS";
+                pill.className = "device-mode-pill is-mobile";
+            } else {
+                pill.textContent = "💻 Laptop · Phone Cam Recommended";
+                pill.className = "device-mode-pill";
+            }
+        }
+
+        if (banner) {
+            const shouldShow = !isMobile && !companionLive && !state.companionBannerDismissed;
+            banner.style.display = shouldShow ? "flex" : "none";
+        }
+    }
+
     function updateCompanionStatus() {
+        updateDeviceBannerUI();
         const status = $("companion-qr-status");
         const label = $("companion-status-lbl");
         if (!status || !label) return;
