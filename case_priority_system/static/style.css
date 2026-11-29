@@ -599,6 +599,21 @@ body {
     box-shadow: 0 4px 15px rgba(168, 126, 47, 0.3);
 }
 
+[data-theme="dark"] .priority-pill.high,
+[data-theme="dark"] .breadcrumb-step.leaf-step.high {
+    background: var(--color-high-bg);
+    color: var(--color-high);
+}
+[data-theme="dark"] .priority-pill.medium,
+[data-theme="dark"] .breadcrumb-step.leaf-step.medium {
+    background: var(--color-medium-bg);
+    color: var(--color-medium);
+}
+[data-theme="dark"] .priority-pill.low {
+    background: var(--color-low-bg);
+    color: var(--color-low);
+}
+
 .category-pill {
     background: var(--color-accent);
     border: 1px solid var(--border-color);
@@ -3799,9 +3814,9 @@ button, a, input, select {
     border-radius: var(--radius-sm);
 }
 .node-panel-type-badge.is-leaf {
-    background: var(--gold-100);
-    color: var(--gold-800);
-    border: 1px solid var(--gold-300);
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+    border: 1px solid var(--border-color-glow);
 }
 .node-panel-type-badge.is-split {
     background: var(--bg-well);
@@ -3887,7 +3902,7 @@ button, a, input, select {
     color: var(--text-primary);
     margin-bottom: 6px;
 }
-.why-card-header svg { width: 15px; height: 15px; color: var(--gold-600); }
+.why-card-header svg { width: 15px; height: 15px; color: var(--color-primary); }
 .why-card-case-context {
     font-size: 11px;
     color: var(--text-muted);
@@ -3911,7 +3926,7 @@ button, a, input, select {
 .why-card-narrative em {
     font-style: normal;
     font-weight: 700;
-    color: var(--gold-800);
+    color: var(--color-accent-fg);
 }
 
 /* Drivers list */
@@ -3942,8 +3957,8 @@ button, a, input, select {
     gap: 3px;
 }
 .driver-chip-item.highlight {
-    background: var(--gold-50);
-    border-color: var(--gold-300);
+    background: var(--surface-color);
+    border-color: var(--border-color-glow);
 }
 .driver-chip-header {
     display: flex;
@@ -4048,8 +4063,8 @@ button, a, input, select {
     border-radius: var(--radius-sm);
 }
 .trail-step-item.current {
-    background: var(--gold-100);
-    border-left: 3px solid var(--gold-600);
+    background: var(--color-accent);
+    border-left: 3px solid var(--color-primary);
 }
 .trail-step-badge {
     font-size: 9px;
@@ -4061,7 +4076,7 @@ button, a, input, select {
 }
 .trail-step-badge.yes { background: rgba(78, 122, 102, 0.15); color: var(--color-low); }
 .trail-step-badge.no { background: rgba(179, 64, 46, 0.15); color: var(--color-high); }
-.trail-step-badge.raised { background: var(--gold-100); color: var(--gold-800); border: 1px solid var(--gold-300); }
+.trail-step-badge.raised { background: var(--color-accent); color: var(--color-accent-fg); border: 1px solid var(--border-color-glow); }
 .trail-step-badge.high { background: var(--color-high-bg); color: var(--color-high); }
 .trail-step-badge.medium { background: var(--color-medium-bg); color: var(--color-medium); }
 .trail-step-badge.low { background: var(--color-low-bg); color: var(--color-low); }
