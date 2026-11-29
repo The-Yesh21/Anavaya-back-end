@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Anavaya — Live Virtual Courtroom &amp; Chakshu AI</title>
-    <meta name="description" content="Real-time WebRTC virtual courtroom with Whisper GPU stenography, 60 FPS 468-point facial mesh tracking, and 8-class trial emotion analysis.">
+    <meta name="description" content="Real-time WebRTC virtual courtroom with Whisper GPU stenography, 60 FPS 468-point facial mesh tracking, and facial movement tracking.">
     <link rel="canonical" href="https://anavaya.ai/courtroom">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -153,7 +153,7 @@
                             <span class="dcb-icon"><i data-lucide="smartphone"></i></span>
                             <div class="dcb-text">
                                 <strong id="dcb-title">Attending from Laptop / Desktop</strong>
-                                <span id="dcb-desc">Connect your phone to the <strong>same Wi-Fi</strong> and scan the QR code for <strong>1080p @ 60 FPS</strong> Chakshu emotion analysis.</span>
+                                <span id="dcb-desc">Connect your phone to the <strong>same Wi-Fi</strong> and scan the QR code for <strong>1080p @ 60 FPS</strong> Chakshu facial movement tracking.</span>
                             </div>
                         </div>
                         <div class="dcb-actions">
@@ -400,8 +400,7 @@
                                 </div>
                             </div>
                             <div class="face-metrics">
-                                <div class="fm"><span class="fm-label">Trial Emotion (ML)</span><strong id="fm-expression">—</strong></div>
-                                <div class="fm"><span class="fm-label">Cognitive Stress Index</span><strong id="fm-stress-val">—</strong></div>
+                                <div class="fm"><span class="fm-label">Visible expression</span><strong id="fm-expression">—</strong></div>
                                 <div class="fm"><span class="fm-label">Lips</span><strong id="fm-lips">—</strong></div>
                                 <div class="fm"><span class="fm-label">Brows</span><strong id="fm-brows">—</strong></div>
                                 <div class="fm"><span class="fm-label">Blinks</span><strong id="fm-blinks">0</strong></div>
@@ -410,21 +409,22 @@
                                 <div class="fm"><span class="fm-label">Tracking status</span><strong id="fm-confidence">—</strong></div>
                             </div>
                             <div class="face-emotion-spectrum" id="face-emotion-spectrum">
-                                <div class="fes-header"><span class="fes-title">Courtroom Trial Emotion Spectrum (ML)</span><span class="fes-primary" id="fes-primary-badge">Awaiting calibration</span></div>
+                                <div class="fes-header"><span class="fes-title">Facial movements</span><span class="fes-primary" id="fes-primary-badge">Awaiting calibration</span></div>
                                 <div class="fes-bars" id="fes-bars">
-                                    <div class="fes-bar-row" data-emotion="composed_baseline"><span class="fes-bar-label">Composed Baseline</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#10b981;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="cognitive_strain"><span class="fes-bar-label">Cognitive Strain</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#f59e0b;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="acute_anxiety_stress"><span class="fes-bar-label">Acute Stress / Panic</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#ef4444;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="contempt_defiance"><span class="fes-bar-label">Contempt / Defiance</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#a855f7;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="hostile_defensive"><span class="fes-bar-label">Hostile / Defensive</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#dc2626;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="grief_remorse"><span class="fes-bar-label">Grief / Remorse</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#06b6d4;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="startle_caught_offguard"><span class="fes-bar-label">Caught Off-Guard</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#eab308;"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-emotion="deceptive_evasion"><span class="fes-bar-label">Deceptive Evasion</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:#f97316;"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="smile"><span class="fes-bar-label">Smile</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="brow_raise"><span class="fes-bar-label">Brows raised</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="brow_lower"><span class="fes-bar-label">Brows lowered</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="eye_wide"><span class="fes-bar-label">Eyes widened</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="eye_squint"><span class="fes-bar-label">Eyes narrowed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="lip_press"><span class="fes-bar-label">Lips pressed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="mouth_open"><span class="fes-bar-label">Mouth open</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="mouth_frown"><span class="fes-bar-label">Lip corners lowered</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
+                                    <div class="fes-bar-row" data-action="nose_wrinkle"><span class="fes-bar-label">Nose wrinkled</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
                                 </div>
                             </div>
                             <div class="face-gauge">
                                 <div class="face-gauge-track"><div id="face-gauge-fill" class="face-gauge-fill"></div></div>
-                                <div class="face-gauge-readout"><strong id="face-score">—</strong><span>Cognitive Load &amp; Autonomic Tension</span></div>
+                                <div class="face-gauge-readout"><strong id="face-score">—</strong><span>Sustained movement strength</span></div>
                             </div>
                             <div id="face-cues" class="face-cues"></div>
                             <div class="face-actions">
@@ -433,7 +433,7 @@
                                 <button type="button" id="face-start-btn" class="face-btn primary" disabled><i data-lucide="play"></i> Start Analysis</button>
                                 <button type="button" id="face-stop-btn" class="face-btn danger" disabled><i data-lucide="square"></i> Stop</button>
                             </div>
-                            <p class="face-note"><i data-lucide="info"></i> Measures visible facial actions and approximate eye movement on one clear, front-facing feed. Pause speaking for initial eye calibration. Mouth actions are withheld during articulation; missing or angled faces produce no reading. Action strengths are not emotion probabilities. This camera cannot measure stress, nervousness, memory, deception or credibility. These observations must not be used to judge testimony.</p>
+                            <p class="face-note"><i data-lucide="info"></i> Tracks visible movements while one face is clear. The eye reference builds during quiet moments. Speech can affect mouth measurements. Facial movements alone cannot establish emotion, stress or credibility.</p>
                         </div>
                     </section>
                 </div>
@@ -487,7 +487,7 @@
     <script src="/qrcode.min.js"></script>
     <script src="/invite.js"></script>
     <script src="/face-observations.js"></script>
-    <script src="/trial-emotion-inference.js"></script>
+
     <script src="/courtroom.js"></script>
     <!-- Google Meet Suite Controller: Syncs drawer, bottom bar, and stage tile enhancements -->
     <script>

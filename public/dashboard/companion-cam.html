@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#070b12">
     <title>Chakshu AI — Mobile Optical Feed</title>
-    <meta name="description" content="Connect your mobile camera at 1080p @ 60 FPS to Anavaya's Chakshu AI courtroom engine for high-precision facial mesh and trial emotion analysis.">
+    <meta name="description" content="Connect your mobile camera at 1080p @ 60 FPS to Anavaya's Chakshu AI courtroom engine for high-precision facial mesh and facial movement tracking.">
     <link rel="canonical" href="https://anavaya.ai/companion-cam.html">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -408,18 +408,13 @@
         <!-- Video & HUD Stage -->
         <main class="stage-container">
             <video id="mobile-video" autoplay playsinline muted></video>
-            <canvas id="mobile-hud" aria-hidden="true"></canvas>
-            <div id="emotion-badge" class="emotion-badge" role="status" aria-live="polite">
-                <span id="emotion-dot" class="emotion-dot" aria-hidden="true"></span>
-                <span id="emotion-text"></span>
-            </div>
         </main>
 
         <div id="guidance-banner" class="guidance-banner searching">
             <div class="guidance-icon-box" id="guidance-icon">🎯</div>
             <div class="guidance-body">
                 <span class="guidance-category" id="guidance-category">Framing guide</span>
-                <span class="guidance-text" id="guidance-text">Position your face inside the guide</span>
+                <span class="guidance-text" id="guidance-text">Waiting for tracking feedback</span>
             </div>
         </div>
 
@@ -450,8 +445,7 @@
         </div>
     </div>
 
-    <script src="/face-observations.js"></script>
-    <script src="/trial-emotion-inference.js"></script>
+
     <script src="/companion-cam.js"></script>
 </body>
 </html>

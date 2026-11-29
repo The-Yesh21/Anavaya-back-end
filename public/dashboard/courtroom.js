@@ -4165,9 +4165,7 @@
                 if (ctx) {
                     ctx.clearRect(0, 0, overlay.width, overlay.height);
                     const smoothed = stepSmoothLandmarks(face.targetLandmarks);
-                    if (face.latestPose && face.latestHoldProgress < 1.0 && window.AnavayaFaceObservations && window.AnavayaFaceObservations.drawBiometricAlignmentHUD) {
-                        window.AnavayaFaceObservations.drawBiometricAlignmentHUD(ctx, overlay.width, overlay.height, face.latestPose, face.latestHoldProgress);
-                    } else if (smoothed) {
+                    if (smoothed) {
                         drawFaceOverlay(ctx, smoothed);
                     }
                 }
@@ -4217,22 +4215,15 @@
 
             setFacePlaceholder(false);
             resetFaceMetricsUI();
-            if (window.TrialEmotionInference) {
-                if (typeof window.TrialEmotionInference.resetBaseline === "function") {
-                    window.TrialEmotionInference.resetBaseline();
-                }
-                if (!window.TrialEmotionInference.isLoaded) {
-                    window.TrialEmotionInference.loadModel("/trial_emotion_classifier.json").catch(() => {});
-                }
-            }
             face.observer = new window.AnavayaFaceObservations.Engine();
             face.analyzing = true;
             face.calibrated = false;
             face.targetLandmarks = null;
             face.smoothLandmarks = null;
-            face.latestPose = null;
-            face.latestHoldProgress = 0;
-            face.emotionStats = { counts: {}, stressSum: 0, peakStress: 0, samples: 0 };
+
+
+            face.missingSince = null;
+            face.lastCameraFeedback = -Infinity;
             face.stats = { blinks: 0, startedAt: Date.now() };
             face.history = { lipOpen: [] };
             face.activeCues.clear();
@@ -4281,8 +4272,8 @@
         face.analyzing = false;
         face.targetLandmarks = null;
         face.smoothLandmarks = null;
-        face.latestPose = null;
-        face.latestHoldProgress = 0;
+
+
         detachSpeechMeter();
         const startBtn = faceEl("face-start-btn");
         if (startBtn) startBtn.disabled = false;
@@ -4291,13 +4282,7 @@
         const statePill = faceEl("face-state");
         if (statePill) { statePill.textContent = "Camera on"; statePill.classList.remove("live"); statePill.classList.add("on"); }
         const measured = face.observer ? face.observer.summary() : {};
-        let emotionPart = "ML trial emotion telemetry recorded.";
-        if (face.emotionStats && face.emotionStats.samples > 0) {
-            const top = Object.entries(face.emotionStats.counts).sort((a, b) => b[1] - a[1])[0];
-            const avgStress = Math.round(face.emotionStats.stressSum / face.emotionStats.samples);
-            emotionPart = `Dominant Trial State: ${top ? top[0] : "Composed Baseline"}; Avg Stress: ${avgStress}% (Peak: ${face.emotionStats.peakStress}%).`;
-        }
-        const summary = `Facial observations ended: ${measured.visible_sec || 0}s of usable tracking; ${measured.blink_count || 0} completed blinks. ${emotionPart}`;
+        const summary = `Facial observations ended: ${measured.visible_sec || 0}s of usable tracking; ${measured.blink_count || 0} completed blinks.`;
         face.activeCues.clear();
         renderFaceCueChips();
         document.querySelectorAll(".stage-tile.analyzing-face").forEach(t => t.classList.remove("analyzing-face"));
@@ -4441,25 +4426,24 @@
         if (!face.analyzing) return;
         const faces = results.faceLandmarks || [];
         if (faces.length !== 1 || !window.AnavayaFaceObservations.usableLandmarks(faces[0])) {
-            const out = (face.observer || (face.observer = new window.AnavayaFaceObservations.Engine())).pause(Date.now(), faces.length > 1 ? "Multiple faces — select one clear feed" : "No usable face — face the camera with eyes visible");
+            const out = (face.observer || (face.observer = new window.AnavayaFaceObservations.Engine())).pause(Date.now(), faces.length > 1 ? "Multiple faces in frame" : "Tracking paused");
             face.history = { lipOpen: [], lipSamples: [] };
             face.activeCues.clear();
             face.calibrated = false;
-            face.alignmentHoldMs = 0;
+
             face.targetLandmarks = null;
             face.smoothLandmarks = null;
-            face.latestPose = null;
-            face.latestHoldProgress = 0;
-            if (window.TrialEmotionInference && typeof window.TrialEmotionInference.resetBaseline === "function") {
-                window.TrialEmotionInference.resetBaseline();
-            }
+
+
             renderFaceLive(out);
-            sendAlignmentFeedback({
-                status: "searching",
-                quality: 0,
-                guidance: faces.length > 1 ? "Multiple faces in frame — isolate witness" : "Position face inside guide",
-                isOptimal: false
-            });
+            const now = performance.now();
+            face.missingSince ??= now;
+            if (now - face.missingSince >= 1500 && now - face.lastCameraFeedback >= 500) {
+                face.lastCameraFeedback = now;
+                const guidance = faces.length > 1 ? "Keep one person in the frame" : faces.length
+                    ? "Adjust the camera so both eyes and the mouth are visible" : "Bring the face into view and check the lighting";
+                sendAlignmentFeedback({ status: "searching", guidance });
+            }
             return;
         }
 
@@ -4479,40 +4463,7 @@
         }
         const nowPerf = performance.now();
 
-        // Biometric Alignment Engine & Stability Hold Gate (Option A)
-        let pose = null;
-        if (window.AnavayaFaceObservations && window.AnavayaFaceObservations.calculateBiometricPose) {
-            pose = window.AnavayaFaceObservations.calculateBiometricPose(rawLm);
-            const now = Date.now();
-            const lastT = face._lastPoseT || now;
-            const dt = Math.min(500, Math.max(10, now - lastT));
-            face._lastPoseT = now;
-
-            if (pose.isOptimal) {
-                face.alignmentHoldMs = (face.alignmentHoldMs || 0) + dt;
-            } else {
-                face.alignmentHoldMs = Math.max(0, (face.alignmentHoldMs || 0) - dt * 2);
-            }
-            const holdProgress = Math.min(1, (face.alignmentHoldMs || 0) / 2000);
-            face.latestPose = pose;
-            face.latestHoldProgress = holdProgress;
-
-            // Draw Biometric Alignment HUD on overlay canvas
-            window.AnavayaFaceObservations.drawBiometricAlignmentHUD(ctx, overlay.width, overlay.height, pose, holdProgress);
-
-            // Calibration Gate: 2.0s hold required before locking baseline
-            if (holdProgress < 1.0) {
-                if (!face._lastRelayAt || nowPerf - face._lastRelayAt >= 50) {
-                    face._lastRelayAt = nowPerf;
-                    sendAlignmentFeedback({ ...pose, holdProgress });
-                    setMetric(faceEl("face-state"), `Aligning: ${(2 * (1 - holdProgress)).toFixed(1)}s hold`);
-                    setMetric(faceEl("fm-expression"), pose.guidance);
-                    setMetric(faceEl("fm-confidence"), `Quality ${pose.quality}% · ${pose.guidance}`);
-                }
-                return;
-            }
-        }
-
+        face.missingSince = null;
         drawFaceOverlay(ctx, face.smoothLandmarks || rawLm);
         const video = faceEl("face-video");
         const ratio = video && video.videoWidth ? video.videoHeight / video.videoWidth : 1;
@@ -4522,19 +4473,9 @@
         if (!face._lastDomRenderAt || nowPerf - face._lastDomRenderAt >= 50) {
             face._lastDomRenderAt = nowPerf;
             renderFaceLive(out);
-            if (pose && out.emotion) {
-                sendAlignmentFeedback({
-                    ...pose,
-                    holdProgress: 1.0,
-                    emotion: {
-                        label: out.emotion.label,
-                        confidence: out.emotion.confidence,
-                        stressIndex: out.emotion.stressIndex,
-                        color: out.emotion.color
-                    }
-                });
-            } else if (pose) {
-                sendAlignmentFeedback({ ...pose, holdProgress: 1.0 });
+            if (nowPerf - face.lastCameraFeedback >= 500) {
+                face.lastCameraFeedback = nowPerf;
+                sendAlignmentFeedback({ status: "tracking", guidance: "Camera tracking" });
             }
         }
     }
@@ -4552,29 +4493,6 @@
         face.cueDurations = face.observer.summary().counters;
         face.stats.blinks = face.observer.blinks;
         face.gauge = out.activity;
-
-        // Neural Machine Learning Trial Emotion & Cognitive Load Classifier
-        if (window.TrialEmotionInference) {
-            if (out.status === "calibrating" && !face.speaking && typeof window.TrialEmotionInference.calibrateBaseline === "function") {
-                window.TrialEmotionInference.calibrateBaseline(blend);
-            }
-            if (out.status === "ready") {
-                out.emotion = window.TrialEmotionInference.predict(blend, sig, out.blinkRate, sig.gazeX, sig.geometric || null);
-                if (out.emotion && face.emotionStats) {
-                    face.emotionStats.samples += 1;
-                    face.emotionStats.stressSum += out.emotion.stressIndex || 0;
-                    if ((out.emotion.stressIndex || 0) > face.emotionStats.peakStress) {
-                        face.emotionStats.peakStress = out.emotion.stressIndex || 0;
-                    }
-                    const lbl = out.emotion.label || out.emotion.emotion;
-                    face.emotionStats.counts[lbl] = (face.emotionStats.counts[lbl] || 0) + 1;
-                }
-            } else {
-                out.emotion = null;
-            }
-        } else {
-            out.emotion = null;
-        }
 
         return out;
     }
@@ -4600,100 +4518,41 @@
             return out.active.filter(key => keys.includes(key)).map(key => labels[key]).join(", ") || "No sustained action";
         };
 
-        const emotion = out.emotion || null;
-
-        setMetric(faceEl("face-state"), out.status === "calibrating" ? `Calibrating ${out.progress}%` : ready ? (emotion ? `Observing · ${emotion.label}` : "Observing") : "Tracking unavailable");
-        
-        if (ready && emotion) {
-            setMetric(faceEl("fm-expression"), `${emotion.label} (${emotion.confidence}%)`);
-            setMetric(faceEl("fm-stress-val"), `${emotion.stressIndex}% · ${emotion.stressIndex >= 65 ? "High Strain" : emotion.stressIndex >= 35 ? "Moderate Load" : "Composed Baseline"}`);
-            setMetric(faceEl("face-score"), `${emotion.stressIndex}/100`);
-            const fill = faceEl("face-gauge-fill");
-            if (fill) {
-                setStyleIfChanged(fill, "width", `${emotion.stressIndex}%`);
-                setStyleIfChanged(fill, "background", emotion.color);
-            }
-            setMetric(faceEl("fes-primary-badge"), `${emotion.label} (Confidence ${emotion.confidence}%)`);
-
-            // Update 8-class spectrum bars
-            document.querySelectorAll(".fes-bar-row").forEach(row => {
-                const emKey = row.dataset.emotion;
-                const prob = emotion.probabilities ? emotion.probabilities[emKey] : null;
-                const pct = prob != null ? Math.round(prob * 100) : null;
-                const fillEl = row.querySelector(".fes-bar-fill");
-                if (fillEl) {
-                    setStyleIfChanged(fillEl, "width", `${pct || 0}%`);
-                    setStyleIfChanged(fillEl, "boxShadow", emKey === emotion.emotion ? `0 0 8px ${emotion.color}` : "none");
-                }
-                const pctEl = row.querySelector(".fes-bar-pct");
-                const nextPctText = pct != null ? `${pct}%` : "—";
-                if (pctEl && pctEl.textContent !== nextPctText) pctEl.textContent = nextPctText;
-            });
-
-            // Stage Tile HUD
-            document.querySelectorAll(".stage-face-hud.visible").forEach(hud => {
-                const scoreEl = hud.querySelector(".face-hud-score");
-                const nextScore = `${emotion.stressIndex}%`;
-                if (scoreEl && scoreEl.textContent !== nextScore) scoreEl.textContent = nextScore;
-                const labelEl = hud.querySelector(".face-hud-label");
-                if (labelEl && labelEl.textContent !== emotion.label) labelEl.textContent = emotion.label;
-                const levelCls = emotion.stressIndex >= 65 ? "level-high" : emotion.stressIndex >= 35 ? "level-med" : "level-low";
-                const nextCls = `stage-face-hud visible ${levelCls}`;
-                if (hud.className !== nextCls) hud.className = nextCls;
-            });
-
-            // Micro-leakage alert
-            if (emotion.leakage && emotion.leakage.detected && emotion.leakage.type) {
-                const leakLabel = window.TRIAL_EMOTION_META && window.TRIAL_EMOTION_META[emotion.leakage.type]
-                    ? window.TRIAL_EMOTION_META[emotion.leakage.type].label
-                    : emotion.leakage.type;
-                const chipKey = `leak_${emotion.leakage.type}`;
-                face.activeCues.add(chipKey);
-                if (!CUE_LABELS[chipKey]) {
-                    CUE_LABELS[chipKey] = {
-                        label: `Micro-leakage: ${leakLabel}`,
-                        icon: "zap",
-                        sev: "severe"
-                    };
-                }
-            }
-        } else {
-            setMetric(faceEl("fm-expression"), ready ? (out.active.map(k => labels[k]).join(", ") || "No sustained action") : "Not assessable");
-            setMetric(faceEl("fm-stress-val"), ready ? "Calibrating model…" : "Awaiting face tracking");
-            setMetric(faceEl("face-score"), ready && out.activity !== null ? `${out.activity}/100` : "—");
-            const fill = faceEl("face-gauge-fill");
-            if (fill) {
-                setStyleIfChanged(fill, "width", `${ready ? out.activity || 0 : 0}%`);
-                setStyleIfChanged(fill, "background", "var(--color-accent, #C9A227)");
-            }
-            setMetric(faceEl("fes-primary-badge"), ready ? "Independent action strengths; not probabilities" : out.reason);
-            document.querySelectorAll(".fes-bar-row").forEach(row => {
-                const value = ready ? out.actions[row.dataset.emotion] : null;
-                const fillEl = row.querySelector(".fes-bar-fill");
-                if (fillEl) {
-                    setStyleIfChanged(fillEl, "width", `${value || 0}%`);
-                    setStyleIfChanged(fillEl, "boxShadow", "none");
-                }
-                const pctEl = row.querySelector(".fes-bar-pct");
-                const nextPctText = value == null ? "—" : `${value}`;
-                if (pctEl && pctEl.textContent !== nextPctText) pctEl.textContent = nextPctText;
-            });
-            document.querySelectorAll(".stage-face-hud.visible").forEach(hud => {
-                const scoreEl = hud.querySelector(".face-hud-score");
-                if (scoreEl && scoreEl.textContent !== "") scoreEl.textContent = "";
-                const labelEl = hud.querySelector(".face-hud-label");
-                const nextLabel = ready ? "Calibrating…" : "Tracking unavailable";
-                if (labelEl && labelEl.textContent !== nextLabel) labelEl.textContent = nextLabel;
-                const nextCls = "stage-face-hud visible level-low";
-                if (hud.className !== nextCls) hud.className = nextCls;
-            });
+        setMetric(faceEl("face-state"), ready ? "Observing" : out.status === "calibrating" ? "Calibrating eyes" : "Tracking unavailable");
+        setMetric(faceEl("fm-expression"), Object.values(out.actions).some(Number.isFinite) ? (out.active.map(k => labels[k]).join(", ") || "No sustained action") : "Not assessable");
+        setMetric(faceEl("face-score"), ready && out.activity !== null ? `${out.activity}/100` : "—");
+        const fill = faceEl("face-gauge-fill");
+        if (fill) {
+            setStyleIfChanged(fill, "width", `${ready ? out.activity || 0 : 0}%`);
+            setStyleIfChanged(fill, "background", "var(--color-accent, #C9A227)");
         }
+        setMetric(faceEl("fes-primary-badge"), ready ? "Independent action strengths; not probabilities" : out.reason);
+        document.querySelectorAll(".fes-bar-row").forEach(row => {
+            const value = out.actions[row.dataset.action];
+            const fillEl = row.querySelector(".fes-bar-fill");
+            if (fillEl) {
+                setStyleIfChanged(fillEl, "width", `${value || 0}%`);
+                setStyleIfChanged(fillEl, "boxShadow", "none");
+            }
+            const pctEl = row.querySelector(".fes-bar-pct");
+            const nextPctText = value == null ? "—" : `${value}`;
+            if (pctEl && pctEl.textContent !== nextPctText) pctEl.textContent = nextPctText;
+        });
+        document.querySelectorAll(".stage-face-hud.visible").forEach(hud => {
+            const scoreEl = hud.querySelector(".face-hud-score");
+            if (scoreEl && scoreEl.textContent !== "") scoreEl.textContent = "";
+            const labelEl = hud.querySelector(".face-hud-label");
+            const nextLabel = out.active.map(k => labels[k]).join(", ") || (ready ? "Observing" : out.reason);
+            if (labelEl && labelEl.textContent !== nextLabel) labelEl.textContent = nextLabel;
+            const nextCls = "stage-face-hud visible level-low";
+            if (hud.className !== nextCls) hud.className = nextCls;
+        });
 
         setMetric(faceEl("fm-confidence"), out.reason);
         setMetric(faceEl("fm-blinks"), ready ? `${out.blinks} total · ${out.blinkRate === null ? "collecting rate" : out.blinkRate + "/min"}` : "—");
         setMetric(faceEl("fm-gaze"), ready ? out.gaze + " (approx.)" : "—");
         setMetric(faceEl("fm-speaking"), ready ? face.audioSpeaking ? "Audio activity" : face.visualTalking ? "Mouth movement" : "No speech activity detected" : "—");
-        setMetric(faceEl("fm-lips"), ready && out.speaking ? "Articulation — excluded" : actionText(["mouth_open", "mouth_frown", "smile", "lip_press"]));
+        setMetric(faceEl("fm-lips"), actionText(["mouth_open", "mouth_frown", "smile", "lip_press"]));
         setMetric(faceEl("fm-brows"), actionText(["brow_raise", "brow_lower"]));
         renderFaceCueChips();
     }
