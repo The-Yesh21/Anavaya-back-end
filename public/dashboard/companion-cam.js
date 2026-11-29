@@ -20,7 +20,6 @@
 
     // Elements
     const videoEl = document.getElementById("mobile-video");
-    const hudCanvas = document.getElementById("mobile-hud");
     const statusBadge = document.getElementById("status-badge");
     const statusText = document.getElementById("status-text");
     const flipCamBtn = document.getElementById("flip-cam-btn");
@@ -33,15 +32,11 @@
     const guidanceIcon = document.getElementById("guidance-icon");
     const guidanceCategory = document.getElementById("guidance-category");
     const guidanceText = document.getElementById("guidance-text");
-    const emotionBadge = document.getElementById("emotion-badge");
-    const emotionDot = document.getElementById("emotion-dot");
-    const emotionText = document.getElementById("emotion-text");
     const resTag = document.getElementById("resolution-tag");
     const permCard = document.getElementById("permission-card");
     const grantBtn = document.getElementById("grant-btn");
 
     const FEEDBACK_STALE_MS = 2200;
-    const EMOTION_STALE_MS = 2500;
     const VIDEO_MAX_BITRATE = 3500000; // 3.5 Mbps for crisp 60 FPS 468-point face mesh clarity
 
     const state = {
@@ -58,24 +53,9 @@
             { urls: "stun:stun.l.google.com:19302" },
             { urls: "stun:stun1.l.google.com:19302" }
         ],
-        alignmentFeedback: {
-            status: "searching",
-            quality: 0,
-            roll: 0,
-            yaw: 1,
-            pitch: 0.40,
-            scale: 0,
-            guidance: "Position face inside guide",
-            isOptimal: false,
-            countdown: 0
-        },
-        lastFeedbackAt: 0,
-        lastEmotion: null,
-        lastEmotionAt: 0,
+        feedbackTimer: null,
+        lastCorrection: "",
         lastBannerKey: "",
-        lastEmotionKey: "",
-        holdProgress: 0,
-        rafId: null,
 
         // Voice Coaching State
         voiceEnabled: true,
@@ -200,89 +180,23 @@
         if (guidanceCategory) guidanceCategory.textContent = category;
     }
 
-    function updateEmotionBadgeUI(emotion) {
-        if (!emotionBadge || !emotionText) return;
-        if (!emotion || !emotion.label) {
-            if (state.lastEmotionKey !== "hidden") {
-                state.lastEmotionKey = "hidden";
-                emotionBadge.classList.remove("visible");
-                emotionText.textContent = "";
-            }
-            return;
-        }
-
-        const label = String(emotion.label).toUpperCase();
-        const conf = Number.isFinite(emotion.confidence) ? `${Math.round(emotion.confidence)}%` : "";
-        const stress = Number.isFinite(emotion.stressIndex) ? `${Math.round(emotion.stressIndex)}% STRESS` : "";
-        const color = emotion.color || "#10b981";
-        const text = [label, conf, stress].filter(Boolean).join(" · ");
-        const key = `${text}|${color}`;
-        if (state.lastEmotionKey === key) return;
-        state.lastEmotionKey = key;
-
-        emotionText.textContent = text;
-        if (emotionDot) {
-            emotionDot.style.background = color;
-            emotionDot.style.color = color;
-        }
-        emotionBadge.style.borderColor = color;
-        emotionBadge.classList.add("visible");
-    }
-
     function handleAlignmentFeedback(alignment) {
         if (!alignment) return;
-        const now = Date.now();
-        state.alignmentFeedback = alignment;
-        state.lastFeedbackAt = now;
-        if (typeof alignment.holdProgress === "number" && Number.isFinite(alignment.holdProgress)) {
-            state.holdProgress = Math.max(0, Math.min(1, alignment.holdProgress));
-        }
-        if (alignment.emotion && alignment.emotion.label) {
-            state.lastEmotion = alignment.emotion;
-            state.lastEmotionAt = now;
-            updateEmotionBadgeUI(alignment.emotion);
-        }
+        clearTimeout(state.feedbackTimer);
+        state.feedbackTimer = setTimeout(resetFeedbackState, FEEDBACK_STALE_MS);
         processAlignmentFeedback(alignment);
     }
 
     function processAlignmentFeedback(alignment) {
         if (!alignment) return;
-        const { isOptimal, guidance = "", roll = 0, yaw = 1, pitch = 0.40, scale = 0 } = alignment;
-        const gLower = (guidance || "").toLowerCase();
-
-        if (isOptimal) {
-            updateGuidanceBannerUI("OPTIMAL ALIGNMENT - HOLD STEADY", "optimal", "✨", "Biometric Lock Acquired");
-            speakVoiceCommand("Optimal alignment acquired. Please remain steady.");
-            return;
-        }
-
-        // 1. Too far from camera
-        if (gLower.includes("closer") || (scale > 0 && scale < 0.17)) {
-            updateGuidanceBannerUI("MOVE CLOSER", "correcting", "🔍", "Distance Adjustment");
-            speakVoiceCommand("Please move closer to the camera.");
-        }
-        // 2. Too close to camera
-        else if (gLower.includes("further") || gLower.includes("back") || scale > 0.35) {
-            updateGuidanceBannerUI("STEP BACK", "correcting", "📏", "Distance Adjustment");
-            speakVoiceCommand("Please step slightly back.");
-        }
-        // 3. Face turned / Yaw offset
-        else if (gLower.includes("turn") || gLower.includes("face right") || gLower.includes("face left") || Math.abs(yaw - 1) > 0.16) {
-            updateGuidanceBannerUI("TURN FACE TO CENTER", "correcting", "🔄", "Orientation Adjustment");
-            speakVoiceCommand("Please face the camera directly.");
-        }
-        // 4. Head tilted / Pitch or Roll offset
-        else if (gLower.includes("tilt") || gLower.includes("chin") || gLower.includes("level") || Math.abs(roll) > 5.0 || Math.abs(pitch - 0.40) > 0.08) {
-            updateGuidanceBannerUI("KEEP HEAD LEVEL", "correcting", "⚖️", "Posture Adjustment");
-            speakVoiceCommand("Please keep your head level.");
-        }
-        // 5. General centering
-        else if (gLower.includes("center") || gLower.includes("right") || gLower.includes("left")) {
-            updateGuidanceBannerUI("ALIGNING... CENTER FACE IN GUIDE", "correcting", "🎯", "Position Adjustment");
-        }
-        // 6. Searching
-        else {
-            updateGuidanceBannerUI("Position your face inside the guide", "searching", "🎯", "Biometric Face Alignment");
+        if (alignment.status === "tracking" || alignment.isOptimal) {
+            updateGuidanceBannerUI("Tracking your face", "optimal", "●", "Camera feed");
+            state.lastCorrection = "";
+        } else if (alignment.status === "searching") {
+            const prompt = alignment.guidance || "Bring one face into view";
+            updateGuidanceBannerUI(prompt, "searching", "◎", "Camera feed");
+            if (state.lastCorrection !== prompt) speakVoiceCommand(prompt);
+            state.lastCorrection = prompt;
         }
     }
 
@@ -520,12 +434,9 @@
     }
 
     function resetFeedbackState() {
-        state.lastFeedbackAt = 0;
-        state.lastEmotion = null;
-        state.lastEmotionAt = 0;
-        state.holdProgress = 0;
-        updateEmotionBadgeUI(null);
-        updateGuidanceBannerUI("Position your face inside the guide", "searching", "🎯");
+        clearTimeout(state.feedbackTimer);
+        state.lastCorrection = "";
+        updateGuidanceBannerUI("Waiting for tracking feedback", "searching", "◎", "Camera feed");
     }
 
     function connectSignaling() {
@@ -755,64 +666,6 @@
     // =========================================================================
     // CANVAS HUD RENDERING LOOP
     // =========================================================================
-    function resizeCanvas() {
-        if (!hudCanvas) return;
-        const rect = hudCanvas.parentElement.getBoundingClientRect();
-        const dpr = window.devicePixelRatio || 1;
-        hudCanvas.width = rect.width * dpr;
-        hudCanvas.height = rect.height * dpr;
-    }
-
-    function renderHUD() {
-        if (hudCanvas) {
-            const ctx = hudCanvas.getContext("2d");
-            ctx.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
-
-            // Compute stability progress and feedback freshness
-            const now = Date.now();
-            const feedback = state.alignmentFeedback;
-            const isFresh = (now - state.lastFeedbackAt) < FEEDBACK_STALE_MS;
-            const isEmotionFresh = state.lastEmotion && (now - state.lastEmotionAt) < EMOTION_STALE_MS;
-
-            let pose = feedback;
-            if (!isFresh) {
-                pose = {
-                    status: "searching",
-                    quality: 0,
-                    roll: 0,
-                    yaw: 1,
-                    pitch: 0.40,
-                    scale: 0,
-                    guidance: "Position face inside guide",
-                    isOptimal: false
-                };
-                state.holdProgress = 0;
-                updateGuidanceBannerUI("Position your face inside the guide", "searching", "🎯");
-                updateEmotionBadgeUI(null);
-            } else {
-                if (typeof feedback.holdProgress !== "number") {
-                    if (pose.isOptimal) {
-                        state.holdProgress = Math.min(1, state.holdProgress + 0.016 / 2.0);
-                    } else {
-                        state.holdProgress = Math.max(0, state.holdProgress - 0.05);
-                    }
-                }
-                updateEmotionBadgeUI(isEmotionFresh ? state.lastEmotion : null);
-            }
-
-            if (window.AnavayaFaceObservations && window.AnavayaFaceObservations.drawBiometricAlignmentHUD) {
-                window.AnavayaFaceObservations.drawBiometricAlignmentHUD(
-                    ctx,
-                    hudCanvas.width,
-                    hudCanvas.height,
-                    pose,
-                    state.holdProgress
-                );
-            }
-        }
-        state.rafId = requestAnimationFrame(renderHUD);
-    }
-
     // =========================================================================
     // EVENT LISTENERS & USER INTERACTIONS
     // =========================================================================
@@ -842,7 +695,6 @@
         });
     }
 
-    if (hudCanvas) new ResizeObserver(resizeCanvas).observe(hudCanvas.parentElement);
 
     window.addEventListener("online", () => {
         if (!state.ws || state.ws.readyState === WebSocket.CLOSED) {
@@ -878,11 +730,9 @@
 
     // Boot
     async function boot() {
-        resizeCanvas();
         updateVoiceUI();
         await loadIceConfig();
         await initCamera();
-        renderHUD();
     }
 
     if (document.readyState === "loading") {

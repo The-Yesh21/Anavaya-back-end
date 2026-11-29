@@ -45,6 +45,7 @@ const modelSmoke = process.argv.includes('--model-smoke');
             let now = 100000;
             const originalNow = Date.now;
             Date.now = () => now;
+            Object.defineProperty(performance, "now", { configurable: true, value: () => now });
             try {
                 await F.start();
                 const lm = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
@@ -69,7 +70,7 @@ const modelSmoke = process.argv.includes('--model-smoke');
                 const calibrated = F.state.calibrated;
                 for(let i=0;i<45;i++){now+=50;F.onResults(make({...base,browOuterUpLeft:.9,browOuterUpRight:.9}));}
                 const action = document.getElementById('fm-expression').textContent;
-                const stress = document.getElementById('fm-stress-val').textContent;
+                const stress = document.getElementById('fm-stress-val') !== null;
                 // Exercise the real mouth-motion gate, not a mocked speaking flag.
                 for(let i=0;i<80;i++) {
                     now+=50;set(14,.5,.62 + (i % 6) * .012);
@@ -85,11 +86,11 @@ const modelSmoke = process.argv.includes('--model-smoke');
                 const score = document.getElementById('face-score').textContent;
                 F.stop(false);
                 return {calibrated,action,stress,missing,score,speaking,withheld,speechActivity,multiple};
-            } finally { Date.now = originalNow; }
+            } finally { Date.now = originalNow; delete performance.now; }
         });
         assert.equal(result.calibrated, true);
         assert.match(result.action, /Brows raised/);
-        assert.equal(result.stress, 'Not measurable from video');
+        assert.equal(result.stress, false);
         assert.equal(result.missing, 'Not assessable');
         assert.equal(result.score, '—');
         assert.equal(result.speaking, true);

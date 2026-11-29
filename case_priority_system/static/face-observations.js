@@ -3,7 +3,7 @@
     "use strict";
     const clamp = (x) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0));
     const labels = {
-        smile: "Lip corners raised", brow_raise: "Brows raised", brow_lower: "Brows lowered",
+        smile: "Smile (lip corners raised)", brow_raise: "Brows raised", brow_lower: "Brows lowered",
         eye_wide: "Eyes widened", eye_squint: "Eyes narrowed", nose_wrinkle: "Nose wrinkled",
         lip_press: "Lips pressed", mouth_open: "Mouth open", mouth_frown: "Lip corners lowered",
     };
@@ -77,15 +77,11 @@
                     };
                     this.baseline = { ear: median("ear"), gazeX: median("gazeX") };
                     this.samples = [];
-                } else {
-                    this.lastOutput = { ...this.unavailable("Calibration: face forward with eyes open; pause speaking"),
-                        status: "calibrating", progress: Math.min(99, Math.round(this.calibrationMs / 20)) };
-                    return this.lastOutput;
                 }
             }
             // Bilateral closure + reopening with duration bounds and hysteresis.
-            const closed = hasEyes ? Math.min(b("eyeBlinkLeft"), b("eyeBlinkRight")) > 0.60 : signals.ear < this.baseline.ear * 0.60;
-            const open = hasEyes ? Math.max(b("eyeBlinkLeft"), b("eyeBlinkRight")) < 0.25 : signals.ear > this.baseline.ear * 0.82;
+            const closed = this.baseline && (hasEyes ? Math.min(b("eyeBlinkLeft"), b("eyeBlinkRight")) > 0.60 : signals.ear < this.baseline.ear * 0.60);
+            const open = this.baseline && (hasEyes ? Math.max(b("eyeBlinkLeft"), b("eyeBlinkRight")) < 0.25 : signals.ear > this.baseline.ear * 0.82);
             if (closed && this.closedAt === null) this.closedAt = timestamp;
             if (open && this.closedAt !== null) {
                 const duration = timestamp - this.closedAt;
@@ -119,7 +115,7 @@
             };
             const hasBlend = Object.values(available).some(Boolean);
             for (const [key, value] of Object.entries(raw)) {
-                const mouth = ["smile", "lip_press", "mouth_open", "mouth_frown", "nose_wrinkle"].includes(key);
+                const mouth = ["lip_press", "mouth_open", "mouth_frown", "nose_wrinkle"].includes(key);
                 if (!available[key] || (speaking && mouth)) {
                     this.smoothed[key] = 0; this.held[key] = 0; actions[key] = null; continue;
                 }
@@ -133,6 +129,11 @@
                 }
             }
             if (active.length) this.cueMs += dt; // Union of intervals, never sum overlapping cues.
+            if (!this.baseline) {
+                this.lastOutput = { ...this.unavailable("Collecting a quiet eye reference"), status: "calibrating",
+                    progress: Math.min(99, Math.round(this.calibrationMs / 20)), actions, active, speaking };
+                return this.lastOutput;
+            }
             const offset = signals.gazeX - this.baseline.gazeX;
             const gaze = !open ? "Unavailable while eyes close" : Math.abs(offset) < 0.12 ? "Near reference" : offset > 0 ? "Image-right of reference" : "Image-left of reference";
             this.lastOutput = { status: "ready", reason: hasBlend ? "Facial actions available" : "Eye measurements only — expression model unavailable",

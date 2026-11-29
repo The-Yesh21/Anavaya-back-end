@@ -110,3 +110,15 @@ test('repeated timestamps and long frame gaps cannot manufacture blinks or cue t
     d.engine.update({ timestamp: d.now() + 900, signals, blendshapes: blend });
     assert.equal(d.engine.blinks, 0);
 });
+
+test('sustained smile remains visible during speech and eye calibration', () => {
+    const d = driver();
+    const smile = { speaking: true, blendshapes: { ...blend, mouthSmileLeft: .8, mouthSmileRight: .8, jawOpen: .8 } };
+    const initial = d.run(1200, smile);
+    assert.equal(initial.status, 'calibrating');
+    assert.ok(initial.active.includes('smile'));
+    assert.equal(initial.actions.mouth_open, null);
+    d.run(2500);
+    assert.ok(d.run(1000, smile).active.includes('smile'));
+    assert.ok(!d.run(1000).active.includes('smile'));
+});

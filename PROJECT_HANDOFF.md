@@ -256,6 +256,7 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-11-29 | The dashboard docket opens on the courthouse. Chakshu reports sustained facial actions from usable frames, including smiles during speech and eye calibration. The phone gives guidance after persistent tracking loss. |
 | 2026-11-27 | Key features and System Comparison use a React Bits-style stack driven by page scroll. Judicial oversight and Model Verification retain the swipeable depth carousel. |
 | 2026-11-27 | The Performance and model checks section uses the depth carousel for the headline metrics in both System Comparison and Model Verification. |
 | 2026-11-27 | Feature and judicial oversight cards now use a React Bits-inspired depth carousel. Advance with touch swipes, arrows, or card indicators. Vertical gestures scroll the page, and reduced motion disables the depth transition. |
