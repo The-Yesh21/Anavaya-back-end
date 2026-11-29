@@ -1,0 +1,286 @@
+/* =====================================================================
+   ANAVAYA — CINEMATIC JUDICIAL DASHBOARD LAYER
+   Implements the 3-Tier Visual Hierarchy (Command Stage, Analytical Bento,
+   Deep Evidence Drawers) with dual-theme White & Gold / Charcoal parity.
+   ===================================================================== */
+
+/* 1. Ambient Judicial Stage Lighting */
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background:
+        radial-gradient(ellipse 75% 42% at 50% -6%, color-mix(in srgb, var(--gold-500) 13%, transparent), transparent 72%),
+        radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--gold-500) 7%, transparent), transparent 48%);
+}
+
+[data-theme="dark"] body::before {
+    background:
+        radial-gradient(ellipse 75% 42% at 50% -6%, color-mix(in srgb, var(--gold-500) 16%, transparent), transparent 70%),
+        radial-gradient(circle at 85% 20%, color-mix(in srgb, var(--color-high) 7%, transparent), transparent 45%);
+}
+
+/* 2. Floating Glassmorphic Command Header */
+.app-header {
+    position: sticky;
+    top: 14px;
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+    border: 1px solid var(--border-color);
+    box-shadow:
+        inset 0 1px 0 color-mix(in srgb, #ffffff 65%, transparent),
+        0 10px 30px -10px rgba(40, 28, 10, 0.14);
+}
+
+[data-theme="dark"] .app-header {
+    background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 232, 180, 0.10),
+        0 14px 36px -10px rgba(0, 0, 0, 0.55);
+}
+
+.logo-icon {
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--gold-500) 18%, transparent),
+        var(--shadow-soft);
+    transition: transform var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
+}
+
+.header-logo:hover .logo-icon {
+    transform: scale(1.05);
+    box-shadow:
+        0 0 0 5px color-mix(in srgb, var(--gold-500) 26%, transparent),
+        var(--shadow-glow-gold);
+}
+
+/* 3. Layered Surface Craft & Tabular Numerals */
+.case-browser,
+.docket,
+.details-panel,
+.stat-card,
+.workspace-card.card {
+    border: 1px solid var(--border-color);
+    box-shadow:
+        inset 0 1px 0 color-mix(in srgb, #ffffff 60%, transparent),
+        var(--shadow-card);
+    transition: border-color var(--dur-fast) ease, box-shadow var(--dur-med) var(--ease-out), transform var(--dur-med) var(--ease-out);
+}
+
+[data-theme="dark"] .case-browser,
+[data-theme="dark"] .docket,
+[data-theme="dark"] .details-panel,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .workspace-card.card {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 232, 180, 0.07),
+        var(--shadow-card);
+}
+
+.stat-card:hover {
+    border-color: var(--border-color-glow);
+    transform: translateY(-2px);
+}
+
+#stat-total-val,
+.mix-key,
+#workspace-doc-count,
+#analysis-case-level-count,
+.workspace-case-id {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 4. Cinematic Tab Rail */
+.tab-header {
+    background: color-mix(in srgb, var(--bg-well) 85%, transparent);
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color-subtle);
+    gap: 6px;
+}
+
+.tab-btn {
+    border-radius: 10px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-med) var(--ease-out), transform var(--dur-fast) ease;
+}
+
+.tab-btn.active {
+    background: var(--bg-card);
+    color: var(--color-primary-dark);
+    box-shadow:
+        inset 0 1px 0 color-mix(in srgb, #ffffff 70%, transparent),
+        0 4px 12px -2px rgba(80, 60, 20, 0.14),
+        0 0 0 1px var(--border-color);
+}
+
+[data-theme="dark"] .tab-btn.active {
+    color: var(--gold-300);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 232, 180, 0.12),
+        0 6px 16px -2px rgba(0, 0, 0, 0.45),
+        0 0 0 1px var(--border-color-glow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .tab-content.active {
+        animation: cinematic-panel-in 280ms var(--ease-out) both;
+    }
+    @keyframes cinematic-panel-in {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+/* 5. Tier 1 — Command Verdict Stage (Workspace Hero & Whole-Case Verdict) */
+.case-workspace-hero {
+    position: relative;
+    overflow: hidden;
+    padding: 26px 28px;
+    border-radius: 18px;
+    border: 1px solid var(--border-color-glow);
+    background:
+        radial-gradient(ellipse 80% 90% at 92% 0%, color-mix(in srgb, var(--gold-500) 14%, transparent), transparent 65%),
+        linear-gradient(160deg, var(--surface-color), var(--bg-card));
+    box-shadow:
+        inset 0 1px 0 color-mix(in srgb, #ffffff 75%, transparent),
+        var(--shadow-panel);
+}
+
+[data-theme="dark"] .case-workspace-hero {
+    background:
+        radial-gradient(ellipse 80% 90% at 92% 0%, color-mix(in srgb, var(--gold-500) 16%, transparent), transparent 65%),
+        linear-gradient(160deg, color-mix(in srgb, var(--bg-card) 92%, var(--gold-500) 8%), var(--bg-card));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 232, 180, 0.10),
+        var(--shadow-panel);
+}
+
+.case-workspace-hero::before {
+    content: "JUDICIAL COMMAND WORKSPACE";
+    display: block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: var(--gold-700);
+    margin-bottom: 10px;
+}
+
+[data-theme="dark"] .case-workspace-hero::before {
+    color: var(--gold-300);
+}
+
+.case-workspace-hero h2 {
+    font-family: var(--font-heading);
+    font-size: clamp(22px, 2vw + 10px, 30px);
+    line-height: 1.18;
+    letter-spacing: -0.015em;
+    margin-top: 8px;
+}
+
+/* Priority Semantic Ambient Glows */
+.priority-pill.high {
+    box-shadow: 0 0 18px -4px var(--color-high-border);
+}
+.priority-pill.medium {
+    box-shadow: 0 0 18px -4px var(--color-medium-border);
+}
+.priority-pill.low {
+    box-shadow: 0 0 18px -4px var(--color-low-border);
+}
+
+/* Whole-Case Verdict Banner */
+.case-level-head {
+    padding: 16px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--border-color-glow);
+    background:
+        radial-gradient(circle at 8% 50%, color-mix(in srgb, var(--gold-500) 12%, transparent), transparent 55%),
+        var(--surface-color);
+    margin-bottom: 16px;
+}
+
+.case-level-justification {
+    font-family: var(--font-heading);
+    font-size: clamp(16px, 1.1vw + 12px, 20px);
+    line-height: 1.45;
+    color: var(--text-primary);
+    padding: 4px 2px 10px;
+}
+
+/* 6. Tier 2 — Analytical Bento Grid for Whole-Case Sections */
+.analysis-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 18px;
+}
+
+.analysis-bento-grid .case-level-section {
+    margin: 0;
+    border-radius: 14px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-color);
+    box-shadow:
+        inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent),
+        var(--shadow-xs);
+    overflow: hidden;
+    transition: border-color var(--dur-fast) ease, box-shadow var(--dur-med) var(--ease-out);
+}
+
+[data-theme="dark"] .analysis-bento-grid .case-level-section {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 232, 180, 0.06),
+        var(--shadow-xs);
+}
+
+.analysis-bento-grid .case-level-section:hover {
+    border-color: var(--border-color-glow);
+    box-shadow: var(--shadow-soft);
+}
+
+.analysis-bento-grid .case-level-section.bento-wide {
+    grid-column: 1 / -1;
+}
+
+.analysis-bento-grid .case-level-section summary {
+    padding: 14px 16px;
+    font-weight: 800;
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
+    background: color-mix(in srgb, var(--bg-well) 55%, transparent);
+    border-bottom: 1px solid var(--border-color-subtle);
+}
+
+.analysis-bento-grid .case-level-section:not([open]) summary {
+    border-bottom-color: transparent;
+}
+
+.analysis-bento-grid .case-level-section > :not(summary) {
+    padding: 14px 16px;
+}
+
+@media (max-width: 960px) {
+    .analysis-bento-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 720px) {
+    .app-header {
+        position: static;
+        padding: 12px 14px;
+    }
+    .case-workspace-hero {
+        padding: 18px 16px;
+    }
+}
