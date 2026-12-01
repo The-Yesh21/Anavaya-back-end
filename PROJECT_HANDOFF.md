@@ -256,6 +256,8 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | Dashboard opens directly on Case files. Selecting a case reveals its workspace and analysis tabs. Removed the docket intro, summary, and category charts. |
+| 2026-12-01 | The dashboard opens on the courthouse docket with direct links to case search, register statistics, and the case workspace on desktop and mobile. |
 | 2026-12-01 | Chakshu draws the MediaPipe triangle mesh in video coordinates on the observation panel and matching courtroom tile. |
 | 2026-11-29 | Decision-tree feature cards, leaf and trail badges, and priority labels now follow the dashboard theme. |
 | 2026-11-29 | The dashboard docket opens on the courthouse. Chakshu reports sustained facial actions from usable frames, including smiles during speech and eye calibration. The phone gives guidance after persistent tracking loss. |

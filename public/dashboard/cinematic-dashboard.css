@@ -285,37 +285,8 @@ body::before {
     }
 }
 
-/* Let the docket open on the courthouse, then settle behind the live register. */
-.docket-head {
-    isolation: isolate;
-    position: relative;
-    min-height: clamp(10rem, 18vw, 16rem);
-    color: #fff8e9;
-    background: #171c22;
-}
-.docket-head::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(95deg, #10151cf2, #151c24a8 54%, #10151c38),
-        url("assets/courthouse.png") center 42% / cover;
-    transform-origin: 68% 50%;
-}
-.docket-head .docket-note { color: #e6dcc9; }
-.docket-head .docket-heading h2 {
-    font-size: clamp(2rem, 5vw, 4.25rem);
-    letter-spacing: -0.035em;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .dashboard-ready .docket-head::before {
-        animation: courthouse-arrival 1800ms cubic-bezier(.16, 1, .3, 1) both;
-    }
-    .dashboard-ready .docket-heading {
-        animation: cinematic-panel-in 680ms var(--ease-out) both;
-    }
-    @keyframes courthouse-arrival {
-        from { transform: scale(1.09); opacity: .55; }
-        to { transform: scale(1); opacity: 1; }
-    }
+.dashboard-grid[hidden] { display: none; }
+#main-content { scroll-margin-top: 110px; }
+@media (max-width: 720px) {
+    #main-content { scroll-margin-top: 12px; }
 }

@@ -79,25 +79,8 @@
 </head>
 <body>
     <canvas class="dashboard-particles" data-ambient-particles="dashboard" aria-hidden="true"></canvas>
-    <div id="global-preloader" class="docket-intro" role="dialog" aria-modal="true" aria-labelledby="docket-intro-name">
-        <div class="docket-intro-frame" aria-hidden="true">
-            <div class="docket-intro-art">
-                <span class="docket-intro-page"></span>
-                <span class="docket-intro-page"></span>
-                <span class="docket-intro-page">
-                    <span class="docket-intro-seal"></span>
-                </span>
-            </div>
-        </div>
-        <div class="docket-intro-title">
-            <strong id="docket-intro-name">Anavaya</strong>
-            <span>Scroll down or swipe up to enter</span>
-            <button type="button" id="docket-intro-enter">Enter dashboard</button>
-        </div>
-    </div>
-
     <div class="app-container">
-        <a class="skip-link" href="#main-content">Skip to main content</a>
+        <a class="skip-link" href="#case-browser-title">Skip to case files</a>
         <!-- Header -->
         <header class="app-header">
             <a href="/landing/" class="header-logo" title="Back to Landing Page">
@@ -181,77 +164,12 @@
                         <i data-lucide="layers" aria-hidden="true"></i>
                     </button>
                 </div>
-                <button id="case-chat-float-btn" class="case-chat-float-btn" type="button" aria-label="Open Case AI Copilot" title="Ask Case AI">
-                    <span class="float-icon-wrap">
-                        <i data-lucide="bot"></i>
-                        <span class="float-pulse-dot"></span>
-                    </span>
-                    <span class="chat-float-label">Case AI</span>
-                    <span class="chat-float-badge">qwen2.5</span>
-                </button>
             </div>
             <div class="cases-list case-document-list" id="cases-list-container" hidden></div>
         </section>
 
-        <section class="docket" aria-labelledby="docket-title">
-            <div class="docket-head">
-                <div class="docket-heading">
-                    <h2 id="docket-title">Case docket</h2>
-                    <p class="docket-note" id="docket-note">Reading the register…</p>
-                </div>
-                <div class="docket-files" aria-hidden="true">
-                    <span class="docket-file docket-file-back"></span>
-                    <span class="docket-file docket-file-middle"></span>
-                    <span class="docket-file docket-file-front">
-                        <span class="docket-file-rules"></span>
-                        <span class="docket-file-seal"></span>
-                    </span>
-                </div>
-            </div>
-
-            <div class="stats-container">
-                <!-- Register size + how it splits across the three bands -->
-                <article class="stat-card total">
-                    <div class="card-head">
-                        <span class="card-icon"><i data-lucide="scale"></i></span>
-                        <div class="card-head-text">
-                            <h3 class="card-title">Total Handled</h3>
-                            <p class="card-caption">Every case on record</p>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <div class="stat-value-row">
-                            <strong id="stat-total-val">0</strong>
-                            <span class="stat-unit">cases</span>
-                        </div>
-                        <div class="mix-strip" id="mix-strip" aria-hidden="true">
-                            <span class="mix-seg seg-high" id="mix-seg-high"></span>
-                            <span class="mix-seg seg-medium" id="mix-seg-medium"></span>
-                            <span class="mix-seg seg-low" id="mix-seg-low"></span>
-                        </div>
-                        <ul class="mix-key" id="mix-key" aria-label="Share of cases by priority"></ul>
-                    </div>
-                    <p class="card-foot"><i data-lucide="git-branch"></i> Ranked by the Decision Tree</p>
-                </article>
-
-                <!-- Category spread — ranked, so the busiest area reads first -->
-                <article class="stat-card category-card">
-                    <div class="card-head">
-                        <span class="card-icon"><i data-lucide="layers"></i></span>
-                        <div class="card-head-text">
-                            <h3 class="card-title">By Category</h3>
-                            <p class="card-caption">Top six legal categories on file</p>
-                        </div>
-                    </div>
-                    <div id="category-bars" class="category-bars">
-                        <div class="loader">Computing…</div>
-                    </div>
-                </article>
-            </div>
-        </section>
-
         <!-- Main Body Grid -->
-        <main class="dashboard-grid" id="main-content">
+        <main class="dashboard-grid" id="main-content" tabindex="-1" hidden>
             <!-- Main Panel: Case Details & Tree Visualizer -->
             <section class="details-panel">
                 <div class="case-workspace-nav">
@@ -615,6 +533,14 @@
                     </div>
                 </div>
             </section>
+                <button id="case-chat-float-btn" class="case-chat-float-btn" type="button" aria-label="Open Case AI Copilot" title="Ask Case AI">
+                    <span class="float-icon-wrap">
+                        <i data-lucide="bot"></i>
+                        <span class="float-pulse-dot"></span>
+                    </span>
+                    <span class="chat-float-label">Case AI</span>
+                    <span class="chat-float-badge">qwen2.5</span>
+                </button>
         </main>
     </div>
     <!-- Create New Case Wizard Modal -->
