@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setCurrentCaseId: (id) => { currentCaseId = id || null; },
         getCurrentCaseId: () => currentCaseId,
         refreshCases: () => fetchCases(),
-        refreshStats: () => { updateStats(casesData); populateFilters(casesData); renderCasesList(casesData); },
+        refreshStats: () => { populateFilters(casesData); renderCasesList(casesData); },
         selectCaseFn: (c, options) => selectCase(c, options),
         clearSelectedCase: () => {
             selectedCase = null;
@@ -79,7 +79,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const caseDetailsContentEl = document.getElementById("case-details-content");
 
     // Stats elements
-    const statTotalVal = document.getElementById("stat-total-val");
 
     // Tabs logic
     const tabButtons = document.querySelectorAll(".tab-btn");
@@ -180,8 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 link.href = "/";
             });
         }
-        const intro = document.getElementById("global-preloader");
-        if (intro) setupDashboardIntro(intro);
+        document.documentElement.classList.add("dashboard-ready");
         try {
             // The decision tree is fetched lazily on the first Tree-tab
             // activation (see tab handler), so the initial page load only
@@ -196,80 +194,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function setupDashboardIntro(intro) {
-        const root = document.documentElement;
-        const dashboard = document.querySelector(".app-container");
-        const enter = document.getElementById("docket-intro-enter");
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-        let progress = 0;
-        let touchY;
-        let opening = false;
-
-        function enterDashboard() {
-            if (opening) return;
-            opening = true;
-            const finish = () => {
-                intro.remove();
-                dashboard.inert = false;
-                root.classList.remove("dashboard-intro-active");
-                root.classList.add("dashboard-ready");
-                document.getElementById("docket-title").focus({ preventScroll: true });
-            };
-            if (reduced.matches) {
-                finish();
-                return;
-            }
-            intro.classList.add("is-opening");
-            intro.style.setProperty("--intro-progress", "1");
-            setTimeout(finish, 600);
-        }
-
-        function advance(delta) {
-            if (opening) return;
-            if (reduced.matches && delta > 0) {
-                enterDashboard();
-                return;
-            }
-            progress = Math.max(0, Math.min(1, progress + delta));
-            if (progress >= 1) enterDashboard();
-            else intro.style.setProperty("--intro-progress", progress.toFixed(3));
-        }
-
-        intro.addEventListener("wheel", event => {
-            if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-            event.preventDefault();
-            const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1);
-            advance(pixels / 340);
-        }, { passive: false });
-        intro.addEventListener("touchstart", event => {
-            touchY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
-        }, { passive: true });
-        intro.addEventListener("touchmove", event => {
-            if (touchY === undefined || event.touches.length !== 1) return;
-            const y = event.touches[0].clientY;
-            advance((touchY - y) / 140);
-            touchY = y;
-        }, { passive: true });
-        enter.addEventListener("click", enterDashboard);
-        intro.addEventListener("keydown", event => {
-            if (event.key !== "ArrowDown" && event.key !== "PageDown") return;
-            event.preventDefault();
-            enterDashboard();
-        });
-
-        intro.classList.add("is-interactive");
-        dashboard.inert = true;
-        root.classList.add("dashboard-intro-active");
-        enter.focus({ preventScroll: true });
-    }
-
     async function fetchCases() {
         try {
             const res = await fetch("/api/cases");
             if (!res.ok) throw new Error("Failed to load cases");
             casesData = await res.json();
-            
-            updateStats(casesData);
             populateFilters(casesData);
             renderCasesList(casesData);
         } catch (err) {
@@ -303,89 +232,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Stats calculations — counts and category bars
-    const categoryBarsEl = document.getElementById("category-bars");
-    const docketNoteEl = document.getElementById("docket-note");
-    const mixStripEl = document.getElementById("mix-strip");
-    const mixKeyEl = document.getElementById("mix-key");
-
-    function updateStats(cases) {
-        // Stats count CASES, not raw Excel rows — the whole-case row represents
-        // the case; its evidence rows are per-document detail.
-        const casesOnly = groupBoardCases(cases);
-        const total = casesOnly.length;
-        const high = casesOnly.filter(c => c.Predicted_Priority === "High").length;
-        const medium = casesOnly.filter(c => c.Predicted_Priority === "Medium").length;
-        const low = casesOnly.filter(c => c.Predicted_Priority === "Low").length;
-
-        statTotalVal.textContent = total;
-
-        renderMixBand(high, medium, low, total);
-        renderCategoryBars(casesOnly);
-        if (docketNoteEl) {
-            // Cases without a priority verdict exist while a case is still being
-            // prepared, so say how many actually carry a ranking.
-            const ranked = high + medium + low;
-            const cases_ = `case${total === 1 ? "" : "s"}`;
-            docketNoteEl.textContent = total === 0
-                ? "No cases on record yet"
-                : ranked === total
-                    ? `${total} ${cases_} on record · all ranked`
-                    : `${total} ${cases_} on record · ${ranked} ranked`;
-        }
-    }
-
-    // Show the share of cases in each priority band.
-    function renderMixBand(high, medium, low, total) {
-        const counts = [high, medium, low];
-        const segs = ["mix-seg-high", "mix-seg-medium", "mix-seg-low"].map((id) => document.getElementById(id));
-        const names = ["High", "Medium", "Low"];
-        segs.forEach((seg, i) => {
-            if (!seg) return;
-            const pct = total > 0 ? (counts[i] / total) * 100 : 0;
-            seg.style.width = pct + "%";
-            seg.hidden = pct === 0;   // a zero-width segment would still draw its gap
-        });
-        if (mixStripEl) mixStripEl.classList.toggle("is-empty", total === 0);
-        if (mixKeyEl) {
-            mixKeyEl.innerHTML = names.map((name, i) => {
-                const pct = total > 0 ? Math.round((counts[i] / total) * 100) : 0;
-                return `<li class="mix-key-item" title="${name} priority — ${pct}% of cases on record">`
-                    + `<span class="legend-swatch swatch-${name.toLowerCase()}"></span>`
-                    + `${name} <strong>${pct}%</strong></li>`;
-            }).join("");
-        }
-    }
-
-    function renderCategoryBars(cases) {
-        if (!categoryBarsEl) return;
-        const counts = {};
-        cases.forEach(c => {
-            const cat = c.Category || "General Civil";
-            counts[cat] = (counts[cat] || 0) + 1;
-        });
-        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-        if (sorted.length === 0) {
-            categoryBarsEl.innerHTML = `<div class="loader">No cases yet.</div>`;
-            return;
-        }
-        const max = sorted[0][1];
-        categoryBarsEl.innerHTML = sorted.map(([cat, n], i) => `
-            <div class="cat-bar-row" title="${escHtml(cat)} — ${n} case${n === 1 ? "" : "s"}">
-                <span class="cat-bar-rank">${i + 1}</span>
-                <span class="cat-bar-name">${escHtml(cat)}</span>
-                <div class="cat-bar-track"><div class="cat-bar-fill" data-w="${Math.max(4, Math.round((n / max) * 100))}" style="width:0%"></div></div>
-                <span class="cat-bar-count">${n}</span>
-            </div>
-        `).join("");
-        // Animate bar widths after paint
-        requestAnimationFrame(() => {
-            categoryBarsEl.querySelectorAll(".cat-bar-fill").forEach(f => {
-                f.style.width = f.getAttribute("data-w") + "%";
-            });
-        });
-    }
-
     // Dropdown filters population
     function populateFilters(cases) {
         const categories = [...new Set(cases.map(c => c.Category).filter(Boolean))];
@@ -396,35 +242,6 @@ document.addEventListener("DOMContentLoaded", () => {
             opt.textContent = cat;
             filterCategory.appendChild(opt);
         });
-    }
-
-    // Group raw Excel rows into ONE board entry per case. A registry case with a
-    // whole-case verdict collapses all its evidence rows into that verdict row, so
-    // the board shows the case's combined priority (Decision Tree over ALL
-    // evidence) instead of one card per evidence. Per-evidence rows are attached
-    // as ``_evidence_rows`` (auditable detail — they never decide the case).
-    function groupBoardCases(rows) {
-        const groups = new Map();   // Case_ID -> rows
-        const singles = [];         // rows without a Case_ID (standalone PDF uploads)
-        rows.forEach(r => {
-            if (r && r.Case_ID) {
-                if (!groups.has(r.Case_ID)) groups.set(r.Case_ID, []);
-                groups.get(r.Case_ID).push(r);
-            } else {
-                singles.push(r);
-            }
-        });
-        const entries = [];
-        groups.forEach(groupRows => {
-            const whole = groupRows.find(r => String(r.Document_Type || "").toLowerCase() === "whole case");
-            if (whole) {
-                entries.push({ ...whole, _evidence_rows: groupRows.filter(r => r !== whole) });
-            } else {
-                entries.push(groupRows[0]);
-            }
-        });
-        entries.push(...singles);
-        return entries;
     }
 
     // Render Cases Sidebar
@@ -520,7 +337,6 @@ document.addEventListener("DOMContentLoaded", () => {
                         showEmptyDetail();
                     }
                     renderCasesList(casesData);
-                    updateStats(casesData);
                 } catch (err) {
                     alert("Delete failed: " + err.message);
                 }
@@ -564,7 +380,6 @@ document.addEventListener("DOMContentLoaded", () => {
             selectedCase = null;
             showEmptyDetail();
             renderCasesList(casesData);
-            updateStats(casesData);
             if (failed) alert(`${failed} case(s) could not be removed.`);
         });
     }
@@ -835,7 +650,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             // Update filters dropdown, totals, and list
-            updateStats(casesData);
             populateFilters(casesData);
             renderCasesList(casesData);
             
@@ -883,6 +697,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Case Selection
     async function selectCase(c, { openAnalysis = true, savedPath } = {}) {
+        document.getElementById("main-content").hidden = false;
         const detailsTabBtn = document.querySelector('.tab-btn[data-tab="details-tab"]');
         if (openAnalysis && detailsTabBtn && !detailsTabBtn.classList.contains('active')) {
             activateTab(detailsTabBtn);

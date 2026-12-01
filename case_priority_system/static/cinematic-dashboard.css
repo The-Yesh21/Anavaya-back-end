@@ -285,73 +285,8 @@ body::before {
     }
 }
 
-/* Let the docket open on the courthouse, then settle behind the live register. */
-.docket-head {
-    isolation: isolate;
-    position: relative;
-    min-height: clamp(10rem, 18vw, 16rem);
-    color: #fff8e9;
-    background: #171c22;
-}
-.docket-head::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(95deg, #10151cf2, #151c24a8 54%, #10151c38),
-        url("assets/courthouse.png") center 42% / cover;
-    transform-origin: 68% 50%;
-}
-.docket-head .docket-note { color: #e6dcc9; }
-.docket-head .docket-heading h2 {
-    font-size: clamp(2rem, 5vw, 4.25rem);
-    letter-spacing: -0.035em;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .dashboard-ready .docket-head::before {
-        animation: courthouse-arrival 1800ms cubic-bezier(.16, 1, .3, 1) both;
-    }
-    .dashboard-ready .docket-heading {
-        animation: cinematic-panel-in 680ms var(--ease-out) both;
-    }
-    @keyframes courthouse-arrival {
-        from { transform: scale(1.09); opacity: .55; }
-        to { transform: scale(1); opacity: 1; }
-    }
-}
-
-.docket-head {
-    grid-template-columns: minmax(0, 1fr);
-    padding: clamp(20px, 4vw, 56px);
-}
-.docket-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 20px;
-}
-.docket-links a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 6px 16px;
-    border: 1px solid #b5a994;
-    border-radius: 8px;
-    background: #191e25;
-    color: #fff8e9;
-    font-weight: 750;
-    text-decoration: none;
-}
-.docket-links a:first-child {
-    background: #f2d997;
-    border-color: #f2d997;
-    color: #241e12;
-}
-.docket-links a:hover { text-decoration: underline; }
-.docket-links a:focus-visible { outline: 3px solid white; outline-offset: 2px; }
-#case-browser-title, #docket-summary, #main-content { scroll-margin-top: 110px; }
+.dashboard-grid[hidden] { display: none; }
+#main-content { scroll-margin-top: 110px; }
 @media (max-width: 720px) {
-    #case-browser-title, #docket-summary, #main-content { scroll-margin-top: 12px; }
-    .docket-links a { flex: 1 1 auto; padding-inline: 10px; }
+    #main-content { scroll-margin-top: 12px; }
 }

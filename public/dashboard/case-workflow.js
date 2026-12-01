@@ -368,6 +368,7 @@ document.addEventListener("DOMContentLoaded", () => {
  * @param {string} caseId - System case identifier (ANV-YYYY-NNNN).
  */
 async function openCaseWorkspace(caseId) {
+        $("main-content").hidden = false;
         currentWorkspaceCaseId = caseId;
         UI.setCurrentCaseId(caseId);
         setAnalysisWholeCaseVisible(false);
@@ -1434,6 +1435,8 @@ async function openCaseWorkspace(caseId) {
             $("case-workspace").style.display = "none";
             $("case-workspace-empty").style.display = "block";
             setAnalysisWholeCaseVisible(false);
+            $("main-content").hidden = true;
+            $("case-browser-title").focus();
             currentWorkspaceCaseId = null;
             $("active-workspace-label").textContent = "";
             UI.setCurrentCaseId("");
