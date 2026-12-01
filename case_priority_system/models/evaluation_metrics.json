@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-11-14T06:22:31+00:00",
+  "generated_at": "2026-12-01T13:00:20+00:00",
   "model": {
     "type": "DecisionTreeClassifier (CART)",
     "max_depth": 8,
-    "actual_depth": 7,
-    "leaves": 17,
+    "actual_depth": 8,
+    "leaves": 21,
     "n_features": 241,
     "classes": [
       "High",
@@ -13,50 +13,50 @@
     ]
   },
   "corpus": {
-    "total_rows": 4177,
-    "synthetic_and_templates": 2580,
+    "total_rows": 4207,
+    "synthetic_and_templates": 2610,
     "real_judgments": 426,
     "constitutional": 1532,
     "class_distribution": {
-      "Medium": 2169,
-      "High": 1146,
-      "Low": 862
+      "Medium": 2179,
+      "High": 1164,
+      "Low": 864
     }
   },
   "deployed_model": {
-    "accuracy": 0.999281781182667,
-    "macro_f1": 0.9992853223724282,
+    "accuracy": 0.9997623009270263,
+    "macro_f1": 0.9997307050929171,
     "per_class": {
       "High": {
-        "precision": 0.9991273996509599,
-        "recall": 0.9991273996509599,
-        "f1-score": 0.9991273996509599,
-        "support": 1146.0
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 1164.0
       },
       "Low": {
-        "precision": 0.9988412514484357,
+        "precision": 0.9988439306358381,
         "recall": 1.0,
-        "f1-score": 0.9994202898550725,
-        "support": 862.0
+        "f1-score": 0.9994216310005783,
+        "support": 864.0
       },
       "Medium": {
-        "precision": 0.9995387453874539,
-        "recall": 0.9990779160903642,
-        "f1-score": 0.9993082776112521,
-        "support": 2169.0
+        "precision": 1.0,
+        "recall": 0.9995410738871042,
+        "f1-score": 0.999770484278173,
+        "support": 2179.0
       },
-      "accuracy": 0.999281781182667,
+      "accuracy": 0.9997623009270263,
       "macro avg": {
-        "precision": 0.9991691321622831,
-        "recall": 0.9994017719137748,
-        "f1-score": 0.9992853223724282,
-        "support": 4177.0
+        "precision": 0.9996146435452794,
+        "recall": 0.9998470246290347,
+        "f1-score": 0.9997307050929171,
+        "support": 4207.0
       },
       "weighted avg": {
-        "precision": 0.9992819481670909,
-        "recall": 0.999281781182667,
-        "f1-score": 0.9992817677744502,
-        "support": 4177.0
+        "precision": 0.9997625757236425,
+        "recall": 0.9997623009270263,
+        "f1-score": 0.9997623423880768,
+        "support": 4207.0
       }
     },
     "confusion_matrix": {
@@ -67,19 +67,19 @@
       ],
       "matrix": [
         [
-          1145,
+          1164,
           0,
-          1
-        ],
-        [
-          0,
-          862,
           0
         ],
         [
+          0,
+          864,
+          0
+        ],
+        [
+          0,
           1,
-          1,
-          2167
+          2178
         ]
       ]
     }
@@ -87,25 +87,25 @@
   "cross_validation": {
     "folds": 5,
     "per_fold": [
-      0.9976076555023924,
-      0.9964114832535885,
-      0.9988023952095808,
       1.0,
-      0.9976047904191617
+      1.0,
+      0.9940546967895363,
+      0.9988109393579072,
+      1.0
     ],
-    "mean_accuracy": 0.9980852648769447,
-    "std": 0.001219917853576649
+    "mean_accuracy": 0.9985731272294889,
+    "std": 0.002305674129567806
   },
   "out_of_domain_holdout": {
     "available": true,
     "rows": 426,
-    "accuracy": 0.9741784037558685,
-    "macro_f1": 0.9366273386019507,
+    "accuracy": 0.9671361502347418,
+    "macro_f1": 0.9302511680735176,
     "per_class": {
       "High": {
-        "precision": 0.7878787878787878,
-        "recall": 0.8666666666666667,
-        "f1-score": 0.8253968253968254,
+        "precision": 0.6818181818181818,
+        "recall": 1.0,
+        "f1-score": 0.8108108108108109,
         "support": 30.0
       },
       "Low": {
@@ -115,22 +115,22 @@
         "support": 40.0
       },
       "Medium": {
-        "precision": 0.9886685552407932,
-        "recall": 0.9803370786516854,
-        "f1-score": 0.9844851904090268,
+        "precision": 1.0,
+        "recall": 0.9606741573033708,
+        "f1-score": 0.9799426934097422,
         "support": 356.0
       },
-      "accuracy": 0.9741784037558685,
+      "accuracy": 0.9671361502347418,
       "macro avg": {
-        "precision": 0.9255157810398603,
-        "recall": 0.9490012484394507,
-        "f1-score": 0.9366273386019507,
+        "precision": 0.8939393939393939,
+        "recall": 0.9868913857677902,
+        "f1-score": 0.9302511680735176,
         "support": 426.0
       },
       "weighted avg": {
-        "precision": 0.9755924162020798,
-        "recall": 0.9741784037558685,
-        "f1-score": 0.9747385740552073,
+        "precision": 0.9775928297055058,
+        "recall": 0.9671361502347418,
+        "f1-score": 0.9699153126248651,
         "support": 426.0
       }
     }
@@ -138,7 +138,7 @@
   "baseline": {
     "strategy": "majority_class",
     "majority_class": "Medium",
-    "accuracy": 0.5192722049317692
+    "accuracy": 0.5179462800095079
   },
   "caveat": "Ground-truth labels are produced by infer_priority_label(), a codified court-priority policy derived from CONSTITUTION_GUIDELINES.md - not by human judicial annotation. These scores therefore measure how faithfully the tree reproduces that written policy, which is exactly the auditability property the system is designed for. They are not a claim about agreement with judges."
 }

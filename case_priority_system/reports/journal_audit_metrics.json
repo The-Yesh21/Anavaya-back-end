@@ -1,0 +1,929 @@
+{
+  "generated_at": "2026-12-01T13:01:53.997989+00:00",
+  "dataset_reconciliation": {
+    "sources": {
+      "synthetic_cases_raw": {
+        "path": "case_priority_system/data/synthetic_cases.csv",
+        "sha256_prefix": "c3534b4761f2ac88",
+        "rows": 2500
+      },
+      "synthetic_plus_80_templates": {
+        "raw_rows": 2610,
+        "exact_6col_duplicates": 247,
+        "duplicate_rate_pct": 9.46,
+        "description_only_duplicates": 251,
+        "unique_feature_tuples": 79
+      },
+      "constitutional_training_cases": {
+        "path": "case_priority_system/data/constitutional_training_cases.csv",
+        "sha256_prefix": "817925d621c77356",
+        "raw_rows": 1532,
+        "exact_6col_duplicates": 110,
+        "duplicate_rate_pct": 7.18,
+        "description_only_duplicates": 115,
+        "unique_feature_tuples": 123
+      },
+      "real_report_training_cases": {
+        "path": "case_priority_system/data/real_report_training_cases.csv",
+        "sha256_prefix": "c7257ae7556df96a",
+        "local_pdfs": 16,
+        "hf_high_court_judgments": 410,
+        "raw_rows": 426,
+        "exact_6col_duplicates": 0,
+        "duplicate_rate_pct": 0.0,
+        "description_only_duplicates": 0,
+        "unique_feature_tuples": 34
+      },
+      "combined_raw_rows": 4568,
+      "reconciled_dedup_rows": 4207,
+      "duplicates_removed_total": 361
+    },
+    "extended_unseen_hc_benchmark": {
+      "path": "case_priority_system/data/real_high_court_benchmark.csv",
+      "sha256_prefix": "cfa261ac7d927212",
+      "rows": 1050,
+      "unique_courts": 7,
+      "source_file_overlap_with_train": 0,
+      "desc_hash_overlap_with_train": 0,
+      "class_distribution": {
+        "Medium": 836,
+        "Low": 137,
+        "High": 77
+      },
+      "docket_distribution": {
+        "Other-HC-Matter": 589,
+        "Constitutional/Writ": 188,
+        "Civil/Commercial": 183,
+        "Tax/Revenue/Customs": 40,
+        "Serious-Criminal-Appeal": 39,
+        "Liberty/Bail/Criminal-Misc": 11
+      }
+    }
+  },
+  "generalisation_and_mcnemar": {
+    "n_eval": 1050,
+    "n_train_non_real": 3781,
+    "ood_models": {
+      "CART Decision Tree (max_depth=8)": {
+        "accuracy": 0.9724,
+        "accuracy_95ci": [
+          0.9606,
+          0.9807
+        ],
+        "macro_f1": 0.9407,
+        "high_recall": 0.987,
+        "high_precision": 0.7308,
+        "medium_recall": 0.9665,
+        "low_recall": 1.0,
+        "fit_ms": 32.76,
+        "infer_ms_total": 2.548,
+        "infer_us_per_case": 2.43
+      },
+      "Logistic Regression (L2 Balanced)": {
+        "accuracy": 0.981,
+        "accuracy_95ci": [
+          0.9708,
+          0.9876
+        ],
+        "macro_f1": 0.9543,
+        "high_recall": 0.9091,
+        "high_precision": 0.8434,
+        "medium_recall": 0.9844,
+        "low_recall": 1.0,
+        "fit_ms": 59.22,
+        "infer_ms_total": 2.62,
+        "infer_us_per_case": 2.5
+      },
+      "Random Forest (100 trees)": {
+        "accuracy": 0.94,
+        "accuracy_95ci": [
+          0.924,
+          0.9528
+        ],
+        "macro_f1": 0.878,
+        "high_recall": 0.8701,
+        "high_precision": 0.7444,
+        "medium_recall": 0.9749,
+        "low_recall": 0.7664,
+        "fit_ms": 269.73,
+        "infer_ms_total": 8.159,
+        "infer_us_per_case": 7.77
+      },
+      "Gradient Boosting (100 trees)": {
+        "accuracy": 0.9819,
+        "accuracy_95ci": [
+          0.9719,
+          0.9884
+        ],
+        "macro_f1": 0.9596,
+        "high_recall": 1.0,
+        "high_precision": 0.8021,
+        "medium_recall": 0.9773,
+        "low_recall": 1.0,
+        "fit_ms": 10501.82,
+        "infer_ms_total": 11.184,
+        "infer_us_per_case": 10.65
+      },
+      "Linear SVM (L2 Balanced)": {
+        "accuracy": 0.98,
+        "accuracy_95ci": [
+          0.9696,
+          0.9869
+        ],
+        "macro_f1": 0.9523,
+        "high_recall": 0.9091,
+        "high_precision": 0.8333,
+        "medium_recall": 0.9833,
+        "low_recall": 1.0,
+        "fit_ms": 46.02,
+        "infer_ms_total": 4.374,
+        "infer_us_per_case": 4.17
+      },
+      "Majority Class Baseline": {
+        "accuracy": 0.7962,
+        "accuracy_95ci": [
+          0.7708,
+          0.8195
+        ],
+        "macro_f1": 0.2955,
+        "high_recall": 0.0,
+        "high_precision": 0.0,
+        "medium_recall": 1.0,
+        "low_recall": 0.0,
+        "fit_ms": 0.58,
+        "infer_ms_total": 0.051,
+        "infer_us_per_case": 0.05
+      }
+    },
+    "shipped_deployed_dt_on_unseen_hc": {
+      "accuracy": 1.0,
+      "accuracy_95ci": [
+        0.9964,
+        1.0
+      ],
+      "macro_f1": 1.0,
+      "per_class": {
+        "High": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 77
+        },
+        "Low": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 137
+        },
+        "Medium": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 836
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "High",
+          "Low",
+          "Medium"
+        ],
+        "matrix": [
+          [
+            77,
+            0,
+            0
+          ],
+          [
+            0,
+            137,
+            0
+          ],
+          [
+            0,
+            0,
+            836
+          ]
+        ]
+      }
+    },
+    "mcnemar_vs_ood_dt": [
+      {
+        "baseline": "Majority Class Baseline",
+        "both_correct": 808,
+        "dt_only_correct": 213,
+        "baseline_only_correct": 28,
+        "both_wrong": 1,
+        "chi2_edwards": 140.4813,
+        "p_value_chi2": 0.0,
+        "p_value_exact_binomial": 2.0748021415046542e-36
+      },
+      {
+        "baseline": "Logistic Regression (L2 Balanced)",
+        "both_correct": 1013,
+        "dt_only_correct": 8,
+        "baseline_only_correct": 17,
+        "both_wrong": 12,
+        "chi2_edwards": 2.56,
+        "p_value_chi2": 0.10959858339911566,
+        "p_value_exact_binomial": 0.10775214433670044
+      },
+      {
+        "baseline": "Random Forest (100 trees)",
+        "both_correct": 978,
+        "dt_only_correct": 43,
+        "baseline_only_correct": 9,
+        "both_wrong": 20,
+        "chi2_edwards": 20.9423,
+        "p_value_chi2": 4.733246030896865e-06,
+        "p_value_exact_binomial": 2.0377698612961126e-06
+      },
+      {
+        "baseline": "Gradient Boosting (100 trees)",
+        "both_correct": 1021,
+        "dt_only_correct": 0,
+        "baseline_only_correct": 10,
+        "both_wrong": 19,
+        "chi2_edwards": 8.1,
+        "p_value_chi2": 0.004426525857919805,
+        "p_value_exact_binomial": 0.001953125
+      },
+      {
+        "baseline": "Linear SVM (L2 Balanced)",
+        "both_correct": 1013,
+        "dt_only_correct": 8,
+        "baseline_only_correct": 16,
+        "both_wrong": 13,
+        "chi2_edwards": 2.0417,
+        "p_value_chi2": 0.15304188415881603,
+        "p_value_exact_binomial": 0.15158963203430176
+      }
+    ],
+    "interpretability_metrics": {
+      "actual_depth": 8,
+      "total_leaves": 17,
+      "mean_rules_per_prediction": 5.04,
+      "median_rules_per_prediction": 5,
+      "max_rules_per_prediction": 8,
+      "active_features_used": 14,
+      "rf_estimator_count": 100,
+      "rf_total_leaves_approx": 4076
+    }
+  },
+  "fairness_and_error_analysis": {
+    "subgroups": {
+      "vulnerability": {
+        "High": {
+          "n": 183,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9794,
+            1.0
+          ],
+          "ood_accuracy": 0.9563,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 59,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.3224
+        },
+        "Low": {
+          "n": 867,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9956,
+            1.0
+          ],
+          "ood_accuracy": 0.9758,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 18,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.0208
+        }
+      },
+      "influence": {
+        "High": {
+          "n": 883,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9957,
+            1.0
+          ],
+          "ood_accuracy": 0.9706,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 72,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.0815
+        },
+        "Low": {
+          "n": 167,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9775,
+            1.0
+          ],
+          "ood_accuracy": 0.982,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 5,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.0299
+        }
+      },
+      "crime_type": {
+        "Financial": {
+          "n": 56,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9358,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "Non-Violent": {
+          "n": 706,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9946,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "Property": {
+          "n": 214,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9824,
+            1.0
+          ],
+          "ood_accuracy": 0.9533,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 22,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.1028
+        },
+        "Violent": {
+          "n": 74,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9506,
+            1.0
+          ],
+          "ood_accuracy": 0.7432,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 55,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.7432
+        }
+      },
+      "severity": {
+        "Fatal": {
+          "n": 58,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9379,
+            1.0
+          ],
+          "ood_accuracy": 0.9828,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 58,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 1.0
+        },
+        "Major": {
+          "n": 29,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.883,
+            1.0
+          ],
+          "ood_accuracy": 0.6897,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 19,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.6552
+        },
+        "Minor": {
+          "n": 20,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.8389,
+            1.0
+          ],
+          "ood_accuracy": 0.7,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "No Injury": {
+          "n": 943,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9959,
+            1.0
+          ],
+          "ood_accuracy": 0.9862,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        }
+      },
+      "case_category": {
+        "Company/Winding Up": {
+          "n": 62,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9417,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "Constitutional/Writ": {
+          "n": 459,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9917,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 10,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.0218
+        },
+        "Criminal/Violent": {
+          "n": 64,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9434,
+            1.0
+          ],
+          "ood_accuracy": 0.7031,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 45,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.7031
+        },
+        "Customs/Import-Export": {
+          "n": 13,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.7719,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "Excise/Tax": {
+          "n": 182,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9793,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "Insolvency/Debt": {
+          "n": 56,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9358,
+            1.0
+          ],
+          "ood_accuracy": 1.0,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 0,
+          "high_priority_recall_tpr": null,
+          "high_priority_fnr": null,
+          "pct_predicted_high": 0.0
+        },
+        "Property/Land": {
+          "n": 214,
+          "shipped_accuracy": 1.0,
+          "accuracy_95ci": [
+            0.9824,
+            1.0
+          ],
+          "ood_accuracy": 0.9533,
+          "macro_f1_shipped": 1.0,
+          "high_priority_support": 22,
+          "high_priority_recall_tpr": 1.0,
+          "high_priority_fnr": 0.0,
+          "pct_predicted_high": 0.1028
+        }
+      }
+    },
+    "parity_summary": {
+      "vulnerability_accuracy_gap": 0.0,
+      "influence_accuracy_gap": 0.0,
+      "influence_high_prediction_gap": 0.0516,
+      "note_on_high_vulnerability": "Earlier draft reported 87.5% on a smaller slice of High-Vulnerability cases; this expanded analysis reports exact Wilson CIs, FNR, and confusion errors across all subgroups."
+    },
+    "error_analysis_shipped_dt": {
+      "total_errors": 0,
+      "error_rate": 0.0,
+      "confusion_transitions": {},
+      "sample_error_cases": []
+    },
+    "error_analysis_ood_dt": {
+      "total_errors": 29,
+      "error_rate": 0.0276,
+      "confusion_transitions": {
+        "Medium -> High": 28,
+        "High -> Medium": 1
+      },
+      "sample_error_cases": [
+        {
+          "case_id": "HCBENCH_00038",
+          "source_file": "GJHC240207711994_1_2002-04-10.json",
+          "court_name": "High Court of Gujarat",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00062",
+          "source_file": "RJHC010124772002_1_2005-12-07.json",
+          "court_name": "High Court of Rajasthan",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00069",
+          "source_file": "RJHC010125852002_1_2005-02-15.json",
+          "court_name": "High Court of Rajasthan",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Fatal",
+          "vulnerability": "Low",
+          "true_priority": "High",
+          "predicted_priority": "Medium"
+        },
+        {
+          "case_id": "HCBENCH_00101",
+          "source_file": "RJHC010280802003_1_2005-03-10.json",
+          "court_name": "High Court of Rajasthan",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00132",
+          "source_file": "RJHC010289962004_1_2005-12-07.json",
+          "court_name": "High Court of Rajasthan",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00252",
+          "source_file": "BRHC010071092010_1_2010-08-25.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00257",
+          "source_file": "BRHC010071152010_1_2010-08-18.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00259",
+          "source_file": "BRHC010071202010_1_2010-08-16.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00303",
+          "source_file": "KLHC010439222012_1_2012-01-31.json",
+          "court_name": "High Court of Kerala",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00381",
+          "source_file": "KLHC010440352012_1_2012-03-28.json",
+          "court_name": "High Court of Kerala",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00436",
+          "source_file": "GAHC010186982015_1_2015-08-19.json",
+          "court_name": "Gauhati High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00466",
+          "source_file": "BRHC010817202018_1_2018-12-03.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "Minor",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00481",
+          "source_file": "BRHC010834102016_1_2018-05-14.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "Minor",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00532",
+          "source_file": "BRHC010834622018_1_2018-12-14.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00543",
+          "source_file": "BRHC010834792015_1_2018-08-13.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00584",
+          "source_file": "BRHC010039032020_1_2020-01-16.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00621",
+          "source_file": "BRHC010039592020_1_2020-03-02.json",
+          "court_name": "Patna High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "Minor",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00661",
+          "source_file": "HCMA010772732022_1_2022-06-01.json",
+          "court_name": "Madras High Court",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00697",
+          "source_file": "HCMA010747112022_1_2022-06-06.json",
+          "court_name": "Madras High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00711",
+          "source_file": "HCMA010773892022_1_2022-06-24.json",
+          "court_name": "Madras High Court",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00719",
+          "source_file": "HCMA010747242022_1_2022-05-20.json",
+          "court_name": "Madras High Court",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00724",
+          "source_file": "HCMA010774002022_1_2022-06-01.json",
+          "court_name": "Madras High Court",
+          "case_category": "Property/Land",
+          "crime_type": "Property",
+          "severity": "Major",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00757",
+          "source_file": "GJHC240240282000_1_2002-01-18.json",
+          "court_name": "High Court of Gujarat",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "No Injury",
+          "vulnerability": "Low",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00758",
+          "source_file": "GJHC240239842000_1_2002-09-02.json",
+          "court_name": "High Court of Gujarat",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "Minor",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        },
+        {
+          "case_id": "HCBENCH_00774",
+          "source_file": "GJHC240242412000_1_2002-08-20.json",
+          "court_name": "High Court of Gujarat",
+          "case_category": "Criminal/Violent",
+          "crime_type": "Violent",
+          "severity": "Minor",
+          "vulnerability": "High",
+          "true_priority": "Medium",
+          "predicted_priority": "High"
+        }
+      ]
+    },
+    "registry_docket_proxy_alignment": {
+      "Civil/Commercial": {
+        "n": 183,
+        "pred_distribution": {
+          "Medium": 140,
+          "Low": 32,
+          "High": 11
+        },
+        "policy_distribution": {
+          "Medium": 140,
+          "Low": 32,
+          "High": 11
+        }
+      },
+      "Constitutional/Writ": {
+        "n": 188,
+        "pred_distribution": {
+          "Medium": 167,
+          "Low": 16,
+          "High": 5
+        },
+        "policy_distribution": {
+          "Medium": 167,
+          "Low": 16,
+          "High": 5
+        }
+      },
+      "Liberty/Bail/Criminal-Misc": {
+        "n": 11,
+        "pred_distribution": {
+          "Medium": 9,
+          "Low": 1,
+          "High": 1
+        },
+        "policy_distribution": {
+          "Medium": 9,
+          "Low": 1,
+          "High": 1
+        }
+      },
+      "Other-HC-Matter": {
+        "n": 589,
+        "pred_distribution": {
+          "Medium": 466,
+          "Low": 78,
+          "High": 45
+        },
+        "policy_distribution": {
+          "Medium": 466,
+          "Low": 78,
+          "High": 45
+        }
+      },
+      "Serious-Criminal-Appeal": {
+        "n": 39,
+        "pred_distribution": {
+          "Medium": 21,
+          "High": 15,
+          "Low": 3
+        },
+        "policy_distribution": {
+          "Medium": 21,
+          "High": 15,
+          "Low": 3
+        }
+      },
+      "Tax/Revenue/Customs": {
+        "n": 40,
+        "pred_distribution": {
+          "Medium": 33,
+          "Low": 7
+        },
+        "policy_distribution": {
+          "Medium": 33,
+          "Low": 7
+        }
+      }
+    }
+  },
+  "blind_expert_packet_path": "case_priority_system/reports/judicial_expert_blind_eval_packet.csv"
+}

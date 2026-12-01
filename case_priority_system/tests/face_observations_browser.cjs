@@ -84,6 +84,38 @@ const modelSmoke = process.argv.includes('--model-smoke');
                 now+=50;F.onResults({faceLandmarks:[]});
                 const missing = document.getElementById('fm-expression').textContent;
                 const score = document.getElementById('face-score').textContent;
+                const video = document.getElementById('face-video');
+                const canvas = document.getElementById('face-overlay');
+                const stream = document.createElement('canvas').captureStream();
+                const stage = document.createElement('div');
+                stage.innerHTML = '<video></video><canvas id="stage-face-mesh" hidden></canvas>';
+                document.body.append(stage);
+                stage.querySelector('video').srcObject = stream;
+                video.srcObject = stream;
+                const stageMesh = stage.querySelector('canvas');
+                const ctx = canvas.getContext('2d');
+                const lineTo = ctx.lineTo.bind(ctx);
+                let edges = 0;
+                ctx.lineTo = (x, y) => { edges++; lineTo(x, y); };
+                for (const [width, height] of [[1080, 1920], [1920, 1080]]) {
+                    Object.defineProperty(video, 'videoWidth', { configurable: true, value: width });
+                    Object.defineProperty(video, 'videoHeight', { configurable: true, value: height });
+                    edges = 0;
+                    now += 50;
+                    F.onResults(make({}));
+                    if (stageMesh.hidden || stageMesh.width !== canvas.width || stageMesh.height !== canvas.height)
+                        throw new Error('Selected stage mesh does not follow the camera');
+                    if (canvas.width / canvas.height !== width / height || edges < 1200)
+                        throw new Error('Dense mesh or source aspect ratio missing');
+                }
+                delete video.videoWidth;
+                delete video.videoHeight;
+                F.onResults({faceLandmarks: []});
+                if (!stageMesh.hidden) throw new Error('Stale stage mesh after tracking loss');
+                stream.getTracks().forEach(track => track.stop());
+                stage.remove();
+                video.srcObject = null;
+                ctx.lineTo = lineTo;
                 F.stop(false);
                 return {calibrated,action,stress,missing,score,speaking,withheld,speechActivity,multiple};
             } finally { Date.now = originalNow; delete performance.now; }
@@ -108,6 +140,13 @@ const modelSmoke = process.argv.includes('--model-smoke');
             const count = await page.evaluate(() => {
                 const model = window.__anavayaFace.state.landmarker;
                 const canvas = document.createElement('canvas'); canvas.width=640;canvas.height=480;
+                const stream = document.createElement('canvas').captureStream();
+                const stage = document.createElement('div');
+                stage.innerHTML = '<video></video><canvas id="stage-face-mesh" hidden></canvas>';
+                document.body.append(stage);
+                stage.querySelector('video').srcObject = stream;
+                video.srcObject = stream;
+                const stageMesh = stage.querySelector('canvas');
                 const ctx = canvas.getContext('2d');ctx.fillStyle='#808080';ctx.fillRect(0,0,640,480);
                 const result = model.detectForVideo(canvas, performance.now());
                 model.close();

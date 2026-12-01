@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-01T13:02:13.573793+00:00",
+  "evidence_verification_benchmark": {
+    "total_test_cases": 150,
+    "mode": "Layer 1 Deterministic Offline Rule Engine (use_llm=False)",
+    "accuracy": 0.9867,
+    "macro_f1": 0.9933,
+    "mean_latency_ms": 0.084,
+    "p95_latency_ms": 0.112,
+    "confusion_labels": [
+      "lie",
+      "evasive",
+      "missing_evidence",
+      "consistent"
+    ],
+    "confusion_matrix": [
+      [
+        39,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        36,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        35,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        38
+      ]
+    ],
+    "per_verdict": {
+      "lie": {
+        "precision": 1.0,
+        "recall": 0.975,
+        "f1": 0.9873,
+        "support": 40
+      },
+      "evasive": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 36
+      },
+      "missing_evidence": {
+        "precision": 1.0,
+        "recall": 0.9722,
+        "f1": 0.9859,
+        "support": 36
+      },
+      "consistent": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 38
+      }
+    },
+    "blind_annotator_sheet": "case_priority_system/reports/evidence_verification_blind_eval.csv"
+  },
+  "courtroom_runtime_benchmark": {
+    "trial_emotion_mlp_backend": {
+      "iterations": 400,
+      "mean_ms": 0.162,
+      "p95_ms": 0.179,
+      "p99_ms": 0.255,
+      "max_theoretical_fps": 6160.5
+    },
+    "transcript_and_pdf_pipeline": {
+      "statements_analyzed": 10,
+      "layer1_analysis_ms": 0.39,
+      "two_pass_pdf_generation_ms": 111.1,
+      "pdf_size_bytes": 160194
+    }
+  }
+}

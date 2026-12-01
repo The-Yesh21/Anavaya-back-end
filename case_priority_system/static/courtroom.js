@@ -2088,6 +2088,7 @@
             tile.className = "stage-tile" + (isMe ? " is-me" : "") + (camOff ? " cam-off" : "") + (companionStandby ? " companion-standby" : "") + (isTargetOfAnalysis ? " analyzing-face" : "");
             tile.dataset.pid = p.participant_id;
             tile.innerHTML = `
+                ${isTargetOfAnalysis ? `<canvas id="stage-face-mesh" aria-hidden="true" hidden></canvas>` : ""}
                 <div class="stage-overlay">
                     <span class="stage-pill-avatar role-bg-${role}">${initials}</span>
                     <span class="stage-name">${escapeHtml(p.name)}${isMe ? " (you)" : ""}</span>
@@ -4103,7 +4104,7 @@
         if (!landmarker) throw new Error("FaceLandmarker failed to initialise.");
         const video = faceEl("face-video");
         const overlay = faceEl("face-overlay");
-        if (overlay) { overlay.width = 640; overlay.height = 480; }
+
         if (face.camera) { try { face.camera.stop(); } catch (_) {} }
         face.camera = {
             stop: () => { if (face._raf) cancelAnimationFrame(face._raf); face._raf = null; },
@@ -4137,7 +4138,7 @@
             if (!face.landmarker || !face.camera) return;
             const now = performance.now();
             let ranInference = false;
-            if (video && video.readyState >= 2 && !video.paused) {
+            if (face.analyzing && video && video.readyState >= 2 && !video.paused) {
                 if (video.currentTime !== lastVideoTime && now - lastTs >= FACE_INFERENCE_INTERVAL_MS) {
                     lastVideoTime = video.currentTime;
                     lastNewFrameAt = now;
@@ -4421,6 +4422,17 @@
     function onFaceMeshResults(results) {
         const overlay = faceEl("face-overlay");
         if (!overlay) return;
+        // Match the video aspect ratio so CSS object-fit crops both layers equally.
+        const source = faceEl("face-video");
+        if (source?.videoWidth && source.videoHeight) {
+            const scale = Math.min(1, 960 / Math.max(source.videoWidth, source.videoHeight));
+            const width = Math.max(1, Math.round(source.videoWidth * scale));
+            const height = Math.max(1, Math.round(source.videoHeight * scale));
+            if (overlay.width !== width || overlay.height !== height) {
+                overlay.width = width;
+                overlay.height = height;
+            }
+        }
         const ctx = overlay.getContext("2d");
         ctx.clearRect(0, 0, overlay.width, overlay.height);
         if (!face.analyzing) return;
@@ -4511,6 +4523,8 @@
     function renderFaceLive(out) {
         if (!out || typeof out !== "object") out = { status: "unavailable", reason: "Waiting for measurements", active: [], actions: {} };
         const ready = out.status === "ready";
+        const stageMesh = faceEl("stage-face-mesh");
+        if (stageMesh && out.status === "unavailable") stageMesh.hidden = true;
         const labels = window.AnavayaFaceObservations.labels;
         const actionText = keys => {
             if (!ready) return "—";
@@ -4599,42 +4613,22 @@
     ];
     const FACE_MESH_LIPS_OUTER = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146];
     const FACE_MESH_LIPS_INNER = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
-    const FACE_MESH_WIREFRAME = [
-        // Forehead & brow bridge
-        [10, 151], [151, 9], [9, 8], [8, 168],
-        [109, 108], [108, 151], [338, 337], [337, 151],
-        [103, 104], [104, 69], [69, 108], [69, 105], [104, 63],
-        [332, 333], [333, 299], [299, 337], [299, 334], [333, 293],
-        [54, 68], [68, 104], [21, 71], [71, 68], [71, 70],
-        [284, 298], [298, 333], [251, 301], [301, 298], [301, 300],
-        [107, 9], [9, 336], [107, 55], [55, 8], [336, 285], [285, 8],
-        // Temples & periorbital struts
-        [127, 162], [162, 139], [139, 70], [139, 156], [156, 33], [156, 46],
-        [356, 389], [389, 368], [368, 300], [368, 383], [383, 263], [383, 276],
-        [33, 130], [130, 226], [226, 113], [113, 46],
-        [263, 359], [359, 446], [446, 342], [342, 276],
-        [133, 128], [128, 193], [193, 168], [193, 55],
-        [362, 357], [357, 417], [417, 168], [417, 285],
-        // Midface, cheekbones & nasolabial triangles
-        [234, 116], [116, 143], [143, 33], [143, 111], [111, 117], [117, 118],
-        [454, 345], [345, 372], [372, 263], [372, 340], [340, 346], [346, 347],
-        [123, 116], [123, 147], [147, 187], [187, 207], [207, 206], [206, 98],
-        [352, 345], [352, 376], [376, 411], [411, 427], [427, 426], [426, 327],
-        [50, 101], [101, 36], [36, 142], [142, 129], [36, 205],
-        [280, 330], [330, 266], [266, 371], [371, 358], [266, 425],
-        [6, 122], [122, 188], [188, 114], [6, 351], [351, 412], [412, 343],
-        [195, 134], [134, 131], [131, 49], [195, 363], [363, 360], [360, 279],
-        // Lower face, mouth & chin mesh
-        [93, 132], [132, 58], [58, 138], [138, 135], [135, 169], [169, 170], [170, 140], [140, 152],
-        [323, 361], [361, 288], [288, 367], [367, 364], [364, 394], [394, 395], [395, 369], [369, 152],
-        [205, 61], [206, 61], [212, 61], [202, 57], [57, 61], [57, 43], [43, 106], [106, 182],
-        [425, 291], [426, 291], [432, 291], [422, 287], [287, 291], [287, 273], [273, 335], [335, 406],
-        [2, 164], [164, 0], [97, 99], [99, 60], [60, 165], [165, 92], [92, 61],
-        [326, 328], [328, 290], [290, 391], [391, 322], [322, 291],
-        [17, 18], [18, 200], [200, 199], [199, 175], [175, 152],
-        [181, 83], [83, 18], [83, 171], [171, 148],
-        [405, 313], [313, 18], [313, 396], [396, 377]
-    ];
+    // The runtime supplies the same landmark numbering used by detectForVideo.
+    // Adjacent triangles share edges, so cache each undirected edge once.
+    let meshEdges;
+    function getMeshEdges() {
+        if (meshEdges) return meshEdges;
+        const triangles = window.Vision?.FaceLandmarker?.FACE_LANDMARKS_TESSELATION;
+        if (!triangles?.length) return [];
+        const seen = new Set();
+        meshEdges = triangles.filter(({ start, end }) => {
+            const key = Math.min(start, end) * 468 + Math.max(start, end);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+        return meshEdges;
+    }
 
     function drawFaceOverlay(ctx, lm) {
         if (!ctx || !lm || lm.length < 468) return;
@@ -4655,12 +4649,11 @@
         };
 
         // 1. Subtle triangulated mesh wireframe (single batched draw call)
-        ctx.lineWidth = 0.75;
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.18)";
+        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = "rgba(108, 247, 222, 0.68)";
         ctx.beginPath();
-        for (let i = 0; i < FACE_MESH_WIREFRAME.length; i++) {
-            const pair = FACE_MESH_WIREFRAME[i];
-            const a = lm[pair[0]], b = lm[pair[1]];
+        for (const { start, end } of getMeshEdges()) {
+            const a = lm[start], b = lm[end];
             if (!a || !b) continue;
             ctx.moveTo(a.x * W, a.y * H);
             ctx.lineTo(b.x * W, b.y * H);
@@ -4734,6 +4727,20 @@
         ctx.fill();
 
         ctx.restore();
+
+        const stageMesh = faceEl("stage-face-mesh");
+        if (!stageMesh) return;
+        const stageTrack = stageMesh.parentElement.querySelector("video")?.srcObject?.getVideoTracks()[0];
+        const sourceTrack = faceEl("face-video")?.srcObject?.getVideoTracks()[0];
+        stageMesh.hidden = !stageTrack || stageTrack !== sourceTrack;
+        if (stageMesh.hidden) return;
+        if (stageMesh.width !== W || stageMesh.height !== H) {
+            stageMesh.width = W;
+            stageMesh.height = H;
+        }
+        const stageCtx = stageMesh.getContext("2d");
+        stageCtx.globalCompositeOperation = "copy";
+        stageCtx.drawImage(ctx.canvas, 0, 0);
     }
 
     // ---- logging to the official record ----

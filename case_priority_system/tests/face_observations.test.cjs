@@ -122,3 +122,14 @@ test('sustained smile remains visible during speech and eye calibration', () => 
     assert.ok(d.run(1000, smile).active.includes('smile'));
     assert.ok(!d.run(1000).active.includes('smile'));
 });
+
+test('cheek puff and lip pucker require sustained model output and pause during speech', () => {
+    const d = driver();
+    const markers = { ...blend, cheekPuff: .85, mouthPucker: .9 };
+    assert.equal(d.run(2500).actions.cheek_puff, null);
+    const out = d.run(1100, { blendshapes: markers });
+    assert.ok(out.active.includes('cheek_puff') && out.active.includes('lip_pucker'));
+    const speech = d.step({ blendshapes: markers, speaking: true });
+    assert.equal(speech.actions.cheek_puff, null);
+    assert.equal(speech.actions.lip_pucker, null);
+});
