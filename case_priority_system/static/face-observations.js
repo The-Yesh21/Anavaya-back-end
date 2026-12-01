@@ -5,6 +5,7 @@
     const labels = {
         smile: "Smile (lip corners raised)", brow_raise: "Brows raised", brow_lower: "Brows lowered",
         eye_wide: "Eyes widened", eye_squint: "Eyes narrowed", nose_wrinkle: "Nose wrinkled",
+        cheek_puff: "Cheeks puffed", lip_pucker: "Lips pursed",
         lip_press: "Lips pressed", mouth_open: "Mouth open", mouth_frown: "Lip corners lowered",
     };
     const required = ["ear", "lipOpen", "gazeX"];
@@ -97,6 +98,7 @@
             const raw = {
                 smile: pair("mouthSmile"), brow_raise: Math.max(b("browInnerUp"), pair("browOuterUp")),
                 brow_lower: pair("browDown"), eye_wide: pair("eyeWide"), eye_squint: pair("eyeSquint"),
+                cheek_puff: b("cheekPuff"), lip_pucker: b("mouthPucker"),
                 nose_wrinkle: pair("noseSneer"), lip_press: pair("mouthPress"),
                 mouth_open: b("jawOpen"), mouth_frown: pair("mouthFrown"),
             };
@@ -108,6 +110,7 @@
                 brow_lower: supplied("browDownLeft", "browDownRight"),
                 eye_wide: supplied("eyeWideLeft", "eyeWideRight"),
                 eye_squint: supplied("eyeSquintLeft", "eyeSquintRight"),
+                cheek_puff: supplied("cheekPuff"), lip_pucker: supplied("mouthPucker"),
                 nose_wrinkle: supplied("noseSneerLeft", "noseSneerRight"),
                 lip_press: supplied("mouthPressLeft", "mouthPressRight"),
                 mouth_open: supplied("jawOpen"),
@@ -115,7 +118,7 @@
             };
             const hasBlend = Object.values(available).some(Boolean);
             for (const [key, value] of Object.entries(raw)) {
-                const mouth = ["lip_press", "mouth_open", "mouth_frown", "nose_wrinkle"].includes(key);
+                const mouth = ["cheek_puff", "lip_pucker", "lip_press", "mouth_open", "mouth_frown", "nose_wrinkle"].includes(key);
                 if (!available[key] || (speaking && mouth)) {
                     this.smoothed[key] = 0; this.held[key] = 0; actions[key] = null; continue;
                 }
