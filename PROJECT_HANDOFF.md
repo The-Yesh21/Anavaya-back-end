@@ -256,6 +256,7 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | Restored the scroll and swipe zoom intro before Case files. |
 | 2026-12-01 | Dashboard opens directly on Case files. Selecting a case reveals its workspace and analysis tabs. Removed the docket intro, summary, and category charts. |
 | 2026-12-01 | The dashboard opens on the courthouse docket with direct links to case search, register statistics, and the case workspace on desktop and mobile. |
 | 2026-12-01 | Chakshu draws the MediaPipe triangle mesh in video coordinates on the observation panel and matching courtroom tile. |
