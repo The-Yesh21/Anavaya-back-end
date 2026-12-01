@@ -256,6 +256,7 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-12-01 | Chakshu draws the MediaPipe triangle mesh in video coordinates on the observation panel and matching courtroom tile. |
 | 2026-11-29 | Decision-tree feature cards, leaf and trail badges, and priority labels now follow the dashboard theme. |
 | 2026-11-29 | The dashboard docket opens on the courthouse. Chakshu reports sustained facial actions from usable frames, including smiles during speech and eye calibration. The phone gives guidance after persistent tracking loss. |
 | 2026-11-27 | Key features and System Comparison use a React Bits-style stack driven by page scroll. Judicial oversight and Model Verification retain the swipeable depth carousel. |
