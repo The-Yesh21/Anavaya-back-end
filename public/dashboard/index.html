@@ -144,6 +144,18 @@
             </div>
         </header>
 
+        <section class="docket-head" aria-labelledby="docket-title">
+            <div class="docket-heading">
+                <h2 id="docket-title" tabindex="-1">Case docket</h2>
+                <p class="docket-note" id="docket-note">Reading the register…</p>
+                <nav class="docket-links" aria-label="Docket navigation">
+                    <a href="#case-browser-title">Browse cases</a>
+                    <a href="#docket-summary">View summary</a>
+                    <a href="#main-content">Case workspace</a>
+                </nav>
+            </div>
+        </section>
+
         <section class="case-browser" id="case-browser" aria-labelledby="case-browser-title">
             <div class="case-browser-tools">
                 <h2 id="case-browser-title" tabindex="-1">Case files</h2>
@@ -193,22 +205,7 @@
             <div class="cases-list case-document-list" id="cases-list-container" hidden></div>
         </section>
 
-        <section class="docket" aria-labelledby="docket-title">
-            <div class="docket-head">
-                <div class="docket-heading">
-                    <h2 id="docket-title">Case docket</h2>
-                    <p class="docket-note" id="docket-note">Reading the register…</p>
-                </div>
-                <div class="docket-files" aria-hidden="true">
-                    <span class="docket-file docket-file-back"></span>
-                    <span class="docket-file docket-file-middle"></span>
-                    <span class="docket-file docket-file-front">
-                        <span class="docket-file-rules"></span>
-                        <span class="docket-file-seal"></span>
-                    </span>
-                </div>
-            </div>
-
+        <section class="docket" id="docket-summary" tabindex="-1" aria-label="Docket summary">
             <div class="stats-container">
                 <!-- Register size + how it splits across the three bands -->
                 <article class="stat-card total">
@@ -251,7 +248,7 @@
         </section>
 
         <!-- Main Body Grid -->
-        <main class="dashboard-grid" id="main-content">
+        <main class="dashboard-grid" id="main-content" tabindex="-1">
             <!-- Main Panel: Case Details & Tree Visualizer -->
             <section class="details-panel">
                 <div class="case-workspace-nav">

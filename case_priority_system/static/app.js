@@ -213,7 +213,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 dashboard.inert = false;
                 root.classList.remove("dashboard-intro-active");
                 root.classList.add("dashboard-ready");
-                document.getElementById("case-browser-title").focus({ preventScroll: true });
+                document.getElementById("docket-title").focus({ preventScroll: true });
             };
             if (reduced.matches) {
                 finish();
