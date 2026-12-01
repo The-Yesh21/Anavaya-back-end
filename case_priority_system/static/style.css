@@ -2254,140 +2254,94 @@ body {
   }
 }
 
-/* ScrollExpand-style frame, driven by wheel or touch progress. */
+/* The live workbench becomes the preview, then returns to document flow. */
+.dashboard-preview { display: contents; }
 .dashboard-intro-active { overflow: hidden; }
+.dashboard-intro-active body { background: #101720; }
+.dashboard-intro-active .dashboard-preview {
+    --preview-scale: calc(.34 + .66 * var(--intro-progress, 0));
+    display: block;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    padding: inherit;
+    background: var(--bg-app);
+    transform: scale(var(--preview-scale));
+    border-radius: calc(72px * (1 - var(--intro-progress, 0)));
+    box-shadow: 0 0 0 2px #d9bc854d, 0 36px 110px #050a1459;
+    transition: transform 240ms ease-out, border-radius 240ms ease-out;
+    animation: preview-arrives 850ms cubic-bezier(.19,1,.22,1) both;
+}
+@keyframes preview-arrives {
+    from { translate: 0 30vh; opacity: 0; }
+    to { translate: 0 0; opacity: 1; }
+}
 .docket-intro {
-    --intro-inset-x: 21%;
-    --intro-progress: 0;
     position: fixed;
     inset: 0;
     z-index: 10000;
     display: grid;
     place-items: center;
-    overflow: hidden;
-    background: var(--bg-app);
+    background: #101720;
+    color: #fff4dd;
+    text-align: center;
     pointer-events: none;
     animation: docket-intro-expire 1ms 5s step-end forwards;
 }
 .docket-intro.is-interactive {
+    background: rgb(12 18 26 / calc(.32 * (1 - var(--intro-progress, 0))));
     pointer-events: auto;
     touch-action: pinch-zoom;
     animation: none;
 }
-.docket-intro-frame {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    clip-path: inset(
-        calc(24% * (1 - var(--intro-progress)))
-        calc(var(--intro-inset-x) * (1 - var(--intro-progress)))
-        round calc(20px * (1 - var(--intro-progress)))
-    );
-    background: var(--docket-ink);
-}
-.docket-intro-art {
-    position: absolute;
-    inset: 0;
-    transform: scale(calc(1.25 - 0.25 * var(--intro-progress)));
-    background:
-        repeating-linear-gradient(90deg, transparent 0 79px, #c5a05919 79px 80px),
-        repeating-linear-gradient(0deg, transparent 0 31px, #c5a05919 31px 32px);
-}
-.docket-intro-page {
-    position: absolute;
-    left: calc(50% + min(10vw, 120px));
-    top: 51%;
-    width: clamp(96px, 17vw, 230px);
-    aspect-ratio: 1.4;
-    border: 1px solid var(--docket-gold);
-    border-radius: 4px 10px 10px 4px;
-    background: #66543b;
-    transform: rotate(-13deg) translate(-20%, 6%);
-    box-shadow: 0 12px 32px #070a1470;
-}
-.docket-intro-page:nth-child(2) {
-    background: var(--docket-gold);
-    transform: rotate(12deg) translate(12%, 12%);
-}
-.docket-intro-page:nth-child(3) {
-    background: var(--docket-paper);
-    transform: rotate(-3deg);
-}
-.docket-intro-page:nth-child(3)::before {
-    content: "";
-    position: absolute;
-    inset: 19% 24% 24% 13%;
-    background: repeating-linear-gradient(0deg, #82735a57 0 1px, transparent 1px 9px);
-}
-.docket-intro-seal {
-    position: absolute;
-    right: 11%;
-    bottom: 12%;
-    width: 26%;
-    aspect-ratio: 1;
-    border: 4px double var(--docket-crimson);
-    border-radius: 50%;
-    background: #e11d4812;
-}
 .docket-intro-title {
-    position: relative;
+    font: 600 clamp(2rem, 8.8vw, 10rem)/1 var(--font-heading);
+    letter-spacing: -.05em;
+    text-shadow: 0 2px 20px #080c16b3;
+    animation: intro-title-arrives 420ms ease-out both;
+}
+@keyframes intro-title-arrives {
+    from { translate: 0 .18em; opacity: 0; }
+    to { translate: 0 0; opacity: 1; }
+}
+.docket-intro-controls {
+    position: absolute;
+    inset-inline: 12px;
+    bottom: max(7%, env(safe-area-inset-bottom));
     display: grid;
+    justify-items: center;
     gap: 8px;
-    text-align: center;
-    color: var(--docket-paper);
-    text-shadow: 0 2px 16px var(--docket-ink);
+    font-size: .875rem;
 }
-.docket-intro-title strong {
-    font: 600 clamp(2.25rem, 6vw, 4.5rem)/1 var(--font-heading);
-}
-.docket-intro-title span {
-    color: var(--docket-caption);
-    font-size: 0.875rem;
+.docket-intro-content {
+    opacity: clamp(0, calc(1 - var(--intro-progress, 0) * 2), 1);
+    transition: opacity 240ms ease-out;
 }
 #docket-intro-enter {
-    justify-self: center;
     min-height: 44px;
-    margin-top: 4px;
-    padding: 8px 16px;
-    border: 1px solid var(--docket-gold);
-    border-radius: 8px;
-    background: var(--docket-ink);
-    color: var(--docket-paper);
+    padding: 8px 18px;
+    border: 1px solid #ccb58b;
+    border-radius: 999px;
+    background: #182332;
+    color: #fff4dd;
     font: inherit;
-    font-size: 0.875rem;
-    font-weight: 700;
     cursor: pointer;
 }
-#docket-intro-enter:is(:hover, :focus-visible) {
-    background: var(--docket-paper);
-    color: var(--docket-ink);
-}
-.docket-intro.is-interactive.is-opening {
-    animation: docket-intro-clear 600ms var(--ease-out) both;
-}
-.is-opening .docket-intro-frame {
-    transition: clip-path 430ms var(--ease-out);
-}
-.is-opening .docket-intro-art {
-    transition: transform 430ms var(--ease-out);
-}
-.is-opening .docket-intro-title {
-    animation: docket-intro-lift 310ms var(--ease-out) both;
-}
-@keyframes docket-intro-lift { to { opacity: 0; transform: translateY(-24px); } }
-@keyframes docket-intro-clear {
-    0%, 55% { opacity: 1; }
-    100% { opacity: 0; visibility: hidden; }
+#docket-intro-enter:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+html.intro-finishing .dashboard-preview {
+    transition-duration: 520ms;
 }
 @keyframes docket-intro-expire { to { visibility: hidden; } }
-
 @media (max-width: 640px) {
-    .docket-intro { --intro-inset-x: 6%; }
-    .docket-intro-page { top: 55%; }
+    .dashboard-intro-active .dashboard-preview {
+        --preview-scale: calc(.5 + .5 * var(--intro-progress, 0));
+    }
 }
 @media (prefers-reduced-motion: reduce) {
-    .docket-intro-frame { clip-path: inset(0); }
-    .docket-intro-art { transform: none; }
+    .dashboard-intro-active .dashboard-preview, .docket-intro-title {
+        animation: none;
+        transition: none;
+    }
 }
 
 /* ============================================================

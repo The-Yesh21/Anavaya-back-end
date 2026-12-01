@@ -209,7 +209,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const finish = () => {
                 intro.remove();
                 dashboard.inert = false;
-                root.classList.remove("dashboard-intro-active");
+                root.classList.remove("dashboard-intro-active", "intro-finishing");
+                root.style.removeProperty("--intro-progress");
                 root.classList.add("dashboard-ready");
                 document.getElementById("case-browser-title").focus({ preventScroll: true });
             };
@@ -217,8 +218,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 finish();
                 return;
             }
-            intro.classList.add("is-opening");
-            intro.style.setProperty("--intro-progress", "1");
+            root.classList.add("intro-finishing");
+            root.style.setProperty("--intro-progress", "1");
             setTimeout(finish, 600);
         }
 
@@ -230,7 +231,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             progress = Math.max(0, Math.min(1, progress + delta));
             if (progress >= 1) enterDashboard();
-            else intro.style.setProperty("--intro-progress", progress.toFixed(3));
+            else root.style.setProperty("--intro-progress", progress.toFixed(3));
         }
 
         intro.addEventListener("wheel", event => {
