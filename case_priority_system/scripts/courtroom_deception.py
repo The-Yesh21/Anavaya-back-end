@@ -65,8 +65,9 @@ VERDICT_LABELS = {
 
 
 EVASIVE_PATTERNS = re.compile(
-    r"\b(?:i (?:do(?:es)? not|don't|did not|didn't) (?:know|remember|recall)"
-    r"|i (?:am not|'m not) (?:aware|sure)|no idea|cannot say|can't say"
+    r"\b(?:i (?:do(?:es)? not|don't|did not|didn't|cannot|can't|could not|couldn't) (?:know|remember|recall)"
+    r"|i (?:am not|'m not) (?:aware|sure)"
+    r"|i (?:am |'m )?(?:unable to|not able to) (?:recall|remember|say|answer)|no idea|cannot say|can't say"
     r"|i was not present|i wasn't there|i don't remember anything"
     r"|i did not see anything|i didn't see anything|ask (?:him|her|them|my)"
     r"|i cannot answer|no recollection)\b",

@@ -100,7 +100,8 @@ def extract_dates(text: str):
 _NEGATION_RE = re.compile(
     r"\b(?:did\s+not|didn'?t|never|wasn'?t|was\s+not|weren'?t|were\s+not|"
     r"don'?t|do\s+not|doesn'?t|does\s+not|haven'?t|have\s+not|hasn'?t|has\s+not|"
-    r"cannot|couldn'?t|could\s+not|denied?|refus(?:ed|es|ing))\b",
+    r"cannot|couldn'?t|could\s+not|denied?|refus(?:ed|es|ing)|"
+    r"nowhere\s+near|absent\s+from|rather\s+than|not\s+(?:in|at|near|present))\b",
     re.IGNORECASE,
 )
 

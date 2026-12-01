@@ -41,5 +41,41 @@ class TestModelInference(unittest.TestCase):
         priority = predict_priority(self.model_data, features, text)
         self.assertEqual(priority, "Low")
 
+    def test_property_fatal_low_influence_elevated_to_high(self):
+        features = {
+            "crime_type": "Property",
+            "severity": "Fatal",
+            "vulnerability": "Low",
+            "influence": "Low",
+            "case_category": "Property/Land",
+        }
+        text = "Co-sharers clashed over ancestral agricultural boundary resulting in fatal attack and homicide FIR."
+        priority = predict_priority(self.model_data, features, text)
+        self.assertEqual(priority, "High")
+
+    def test_property_fatal_high_vulnerability_low_influence_elevated_to_high(self):
+        features = {
+            "crime_type": "Property",
+            "severity": "Fatal",
+            "vulnerability": "High",
+            "influence": "Low",
+            "case_category": "Property/Land",
+        }
+        text = "Forcible eviction of indigent senior citizen tenant culminated in fatal bodily harm."
+        priority = predict_priority(self.model_data, features, text)
+        self.assertEqual(priority, "High")
+
+    def test_tax_non_fatal_legal_idiom_stays_medium(self):
+        features = {
+            "crime_type": "Non-Violent",
+            "severity": "No Injury",
+            "vulnerability": "High",
+            "influence": "High",
+            "case_category": "Excise/Tax",
+        }
+        text = "GST adjudication appeal arguing omission of hearing was a fatal procedural infirmity in revenue assessment without bodily harm."
+        priority = predict_priority(self.model_data, features, text)
+        self.assertEqual(priority, "Medium")
+
 if __name__ == "__main__":
     unittest.main()

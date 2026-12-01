@@ -50,12 +50,12 @@ export type ModelMetrics = {
 };
 
 export const MODEL_METRICS: ModelMetrics = {
-  "generatedAt": "2026-11-14T06:22:31+00:00",
+  "generatedAt": "2026-12-01T13:00:20+00:00",
   "model": {
     "type": "DecisionTreeClassifier (CART)",
     "max_depth": 8,
-    "actual_depth": 7,
-    "leaves": 17,
+    "actual_depth": 8,
+    "leaves": 21,
     "n_features": 241,
     "classes": [
       "High",
@@ -64,26 +64,26 @@ export const MODEL_METRICS: ModelMetrics = {
     ]
   },
   "corpus": {
-    "total_rows": 4177,
-    "synthetic_and_templates": 2580,
+    "total_rows": 4207,
+    "synthetic_and_templates": 2610,
     "real_judgments": 426,
     "constitutional": 1532,
     "class_distribution": {
-      "Medium": 2169,
-      "High": 1146,
-      "Low": 862
+      "Medium": 2179,
+      "High": 1164,
+      "Low": 864
     }
   },
   "headline": {
-    "holdoutAccuracy": 0.9741784037558685,
+    "holdoutAccuracy": 0.9671361502347418,
     "holdoutRows": 426,
-    "holdoutMacroF1": 0.9366273386019507,
-    "cvMeanAccuracy": 0.9980852648769447,
-    "cvStd": 0.001219917853576649,
+    "holdoutMacroF1": 0.9302511680735176,
+    "cvMeanAccuracy": 0.9985731272294889,
+    "cvStd": 0.002305674129567806,
     "cvFolds": 5,
-    "policyFidelity": 0.999281781182667,
-    "policyMacroF1": 0.9992853223724282,
-    "baselineAccuracy": 0.5192722049317692,
+    "policyFidelity": 0.9997623009270263,
+    "policyMacroF1": 0.9997307050929171,
+    "baselineAccuracy": 0.5179462800095079,
     "baselineClass": "Medium"
   },
   "confusionMatrix": {
@@ -94,51 +94,51 @@ export const MODEL_METRICS: ModelMetrics = {
     ],
     "matrix": [
       [
-        1145,
+        1164,
         0,
-        1
-      ],
-      [
-        0,
-        862,
         0
       ],
       [
+        0,
+        864,
+        0
+      ],
+      [
+        0,
         1,
-        1,
-        2167
+        2178
       ]
     ]
   },
   "perClass": [
     {
       "label": "High",
-      "precision": 0.9991273996509599,
-      "recall": 0.9991273996509599,
-      "f1": 0.9991273996509599,
-      "support": 1146
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 1164
     },
     {
       "label": "Low",
-      "precision": 0.9988412514484357,
+      "precision": 0.9988439306358381,
       "recall": 1.0,
-      "f1": 0.9994202898550725,
-      "support": 862
+      "f1": 0.9994216310005783,
+      "support": 864
     },
     {
       "label": "Medium",
-      "precision": 0.9995387453874539,
-      "recall": 0.9990779160903642,
-      "f1": 0.9993082776112521,
-      "support": 2169
+      "precision": 1.0,
+      "recall": 0.9995410738871042,
+      "f1": 0.999770484278173,
+      "support": 2179
     }
   ],
   "holdoutPerClass": [
     {
       "label": "High",
-      "precision": 0.7878787878787878,
-      "recall": 0.8666666666666667,
-      "f1": 0.8253968253968254,
+      "precision": 0.6818181818181818,
+      "recall": 1.0,
+      "f1": 0.8108108108108109,
       "support": 30
     },
     {
@@ -150,18 +150,18 @@ export const MODEL_METRICS: ModelMetrics = {
     },
     {
       "label": "Medium",
-      "precision": 0.9886685552407932,
-      "recall": 0.9803370786516854,
-      "f1": 0.9844851904090268,
+      "precision": 1.0,
+      "recall": 0.9606741573033708,
+      "f1": 0.9799426934097422,
       "support": 356
     }
   ],
   "cvPerFold": [
-    0.9976076555023924,
-    0.9964114832535885,
-    0.9988023952095808,
     1.0,
-    0.9976047904191617
+    1.0,
+    0.9940546967895363,
+    0.9988109393579072,
+    1.0
   ],
   "caveat": "Ground-truth labels are produced by infer_priority_label(), a codified court-priority policy derived from CONSTITUTION_GUIDELINES.md - not by human judicial annotation. These scores therefore measure how faithfully the tree reproduces that written policy, which is exactly the auditability property the system is designed for. They are not a claim about agreement with judges."
 };

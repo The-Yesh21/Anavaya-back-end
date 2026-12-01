@@ -1,84 +1,96 @@
-Training rows (deduplicated): 4177
-  synthetic + legal templates: 2219
+Training rows (deduplicated): 4207
+  synthetic + legal templates: 2249
   constitutional training rows: 1532
   real judgment rows: 426 (root PDFs + downloaded High Court judgments)
 
 ===== HONEST EVALUATION: out-of-domain real-judgment holdout =====
-Holdout rows: 426 | Accuracy: 0.9742
+Holdout rows: 426 | Accuracy: 0.9671
               precision    recall  f1-score   support
 
-        High       0.79      0.87      0.83        30
+        High       0.68      1.00      0.81        30
          Low       1.00      1.00      1.00        40
-      Medium       0.99      0.98      0.98       356
+      Medium       1.00      0.96      0.98       356
 
     accuracy                           0.97       426
-   macro avg       0.93      0.95      0.94       426
+   macro avg       0.89      0.99      0.93       426
 weighted avg       0.98      0.97      0.97       426
 
 
 ===== HONEST EVALUATION: 5-fold stratified CV =====
-CV per-fold accuracy: ['0.9976', '0.9964', '0.9988', '1.0000', '0.9976']
-CV mean accuracy: 0.9981
+CV per-fold accuracy: ['1.0000', '1.0000', '0.9941', '0.9988', '1.0000']
+CV mean accuracy: 0.9986
 
 ===== In-distribution split (for continuity) =====
-Accuracy: 0.9988
+Accuracy: 1.0000
               precision    recall  f1-score   support
 
-        High       1.00      1.00      1.00       229
+        High       1.00      1.00      1.00       233
          Low       1.00      1.00      1.00       173
-      Medium       1.00      1.00      1.00       434
+      Medium       1.00      1.00      1.00       436
 
-    accuracy                           1.00       836
-   macro avg       1.00      1.00      1.00       836
-weighted avg       1.00      1.00      1.00       836
+    accuracy                           1.00       842
+   macro avg       1.00      1.00      1.00       842
+weighted avg       1.00      1.00      1.00       842
 
 
 ===== Decision Tree Rules =====
 |--- crime_type_Violent <= 0.50
 |   |--- influence_High <= 0.50
 |   |   |--- severity_No Injury <= 0.50
-|   |   |   |--- class: 2
+|   |   |   |--- severity_Minor <= 0.50
+|   |   |   |   |--- severity_Major <= 0.50
+|   |   |   |   |   |--- class: 0
+|   |   |   |   |--- severity_Major >  0.50
+|   |   |   |   |   |--- vulnerability_High <= 0.50
+|   |   |   |   |   |   |--- class: 2
+|   |   |   |   |   |--- vulnerability_High >  0.50
+|   |   |   |   |   |   |--- class: 0
+|   |   |   |--- severity_Minor >  0.50
+|   |   |   |   |--- class: 2
 |   |   |--- severity_No Injury >  0.50
 |   |   |   |--- vulnerability_High <= 0.50
 |   |   |   |   |--- case_category_Property/Land <= 0.50
 |   |   |   |   |   |--- case_category_Insolvency/Debt <= 0.50
-|   |   |   |   |   |   |--- dispute concerning <= 0.21
+|   |   |   |   |   |   |--- concerning <= 0.21
 |   |   |   |   |   |   |   |--- class: 1
-|   |   |   |   |   |   |--- dispute concerning >  0.21
+|   |   |   |   |   |   |--- concerning >  0.21
 |   |   |   |   |   |   |   |--- class: 1
 |   |   |   |   |   |--- case_category_Insolvency/Debt >  0.50
-|   |   |   |   |   |   |--- vulnerability_Low <= 0.50
-|   |   |   |   |   |   |   |--- class: 2
-|   |   |   |   |   |   |--- vulnerability_Low >  0.50
+|   |   |   |   |   |   |--- vulnerability_Medium <= 0.50
 |   |   |   |   |   |   |   |--- class: 1
+|   |   |   |   |   |   |--- vulnerability_Medium >  0.50
+|   |   |   |   |   |   |   |--- dispute <= 0.12
+|   |   |   |   |   |   |   |   |--- class: 2
+|   |   |   |   |   |   |   |--- dispute >  0.12
+|   |   |   |   |   |   |   |   |--- class: 2
 |   |   |   |   |--- case_category_Property/Land >  0.50
 |   |   |   |   |   |--- vulnerability_Low <= 0.50
 |   |   |   |   |   |   |--- class: 2
 |   |   |   |   |   |--- vulnerability_Low >  0.50
-|   |   |   |   |   |   |--- justice <= 0.03
+|   |   |   |   |   |   |--- eviction <= 0.03
 |   |   |   |   |   |   |   |--- class: 1
-|   |   |   |   |   |   |--- justice >  0.03
+|   |   |   |   |   |   |--- eviction >  0.03
 |   |   |   |   |   |   |   |--- class: 1
 |   |   |   |--- vulnerability_High >  0.50
-|   |   |   |   |--- question court <= 0.10
-|   |   |   |   |   |--- class: 2
-|   |   |   |   |--- question court >  0.10
-|   |   |   |   |   |--- class: 2
+|   |   |   |   |--- class: 2
 |   |--- influence_High >  0.50
-|   |   |--- fatal <= 0.03
-|   |   |   |--- jurisdiction <= 0.01
+|   |   |--- severity_Fatal <= 0.50
+|   |   |   |--- requiring legal <= 0.11
 |   |   |   |   |--- class: 2
-|   |   |   |--- jurisdiction >  0.01
+|   |   |   |--- requiring legal >  0.11
 |   |   |   |   |--- class: 2
-|   |   |--- fatal >  0.03
-|   |   |   |--- land <= 0.02
-|   |   |   |   |--- class: 2
-|   |   |   |--- land >  0.02
+|   |   |--- severity_Fatal >  0.50
+|   |   |   |--- hon <= 0.02
+|   |   |   |   |--- class: 0
+|   |   |   |--- hon >  0.02
 |   |   |   |   |--- class: 0
 |--- crime_type_Violent >  0.50
 |   |--- severity_No Injury <= 0.50
 |   |   |--- severity_Minor <= 0.50
-|   |   |   |--- class: 0
+|   |   |   |--- court <= 0.01
+|   |   |   |   |--- class: 0
+|   |   |   |--- court >  0.01
+|   |   |   |   |--- class: 0
 |   |   |--- severity_Minor >  0.50
 |   |   |   |--- class: 2
 |   |--- severity_No Injury >  0.50

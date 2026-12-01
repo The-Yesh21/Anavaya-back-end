@@ -112,13 +112,18 @@ def infer_priority_label(features):
 
     return 'Low'
 
-def build_real_report_training_data(pdf_dir='.'):
-    """Turns real PDF reports into labelled training rows using tuned extraction rules.
+def build_real_report_training_data(pdf_dir='.', rescan_pdfs=False):
+    """Loads the curated real-report training CSV (410 High Court judgments + 16 legal PDFs).
 
-    MERGES into the existing CSV (which also contains the downloaded real-judgment
-    rows from `build_real_judgment_dataset.py`) instead of overwriting it, and
-    returns the full merged frame.
+    When `rescan_pdfs=True`, also parses PDFs from `pdf_dir` and merges them in;
+    disabled by default so non-case documentation/brochure PDFs in repo root never
+    pollute judicial training features.
     """
+    if not rescan_pdfs and os.path.exists(REAL_TRAINING_DATA_PATH):
+        existing = pd.read_csv(REAL_TRAINING_DATA_PATH)
+        if not existing.empty:
+            return existing
+
     rows = []
     pdf_paths = sorted({
         os.path.abspath(path)
@@ -277,11 +282,89 @@ def enrich_synthetic_data(df):
          "A family law dispute concerning divorce, child custody, maintenance, and alimony. Vulnerability of spouse and children considered."),
     ]
 
+    # Cross-category Article 21 boundary exemplars & non-fatal legal-idiom controls:
+    # Ensures CART learns structured `severity == Fatal -> High` across civil/property/debt
+    # categories (even when `influence == Low`), and does not misfire on idioms like "fatal defect".
+    boundary_templates = [
+        ("Property/Land", "Property", "Fatal", "Low", "Low", "High",
+         "Agricultural boundary dispute escalated into a fatal attack during harvest crop demarcation, causing loss of life."),
+        ("Property/Land", "Property", "Fatal", "Low", "Low", "High",
+         "Illegal structural demolition over a disputed residential plot caused a fatal wall collapse killing the occupant."),
+        ("Property/Land", "Property", "Fatal", "Low", "Low", "High",
+         "Co-sharers in a rural partition suit clashed over land possession, resulting in a fatal injury recorded in post-mortem."),
+        ("Property/Land", "Property", "Fatal", "High", "Low", "High",
+         "Forcible eviction of an elderly widow tenant from ancestral homestead caused fatal trauma and loss of life under Article 21."),
+        ("Property/Land", "Property", "Fatal", "High", "Low", "High",
+         "Dispossession violence targeting scheduled-tribe marginal landholders resulted in fatal arson of the family dwelling."),
+        ("Property/Land", "Property", "Fatal", "High", "Low", "High",
+         "Disputed agricultural tenement assault against an indigent minor family culminated in fatal injuries requiring immediate listing."),
+        ("Property/Land", "Property", "Major", "High", "Low", "High",
+         "Vulnerable elderly occupier sustained grievous fractures during unlawful eviction from disputed residential premises."),
+        ("Property/Land", "Property", "Major", "High", "Low", "High",
+         "Scheduled-caste smallholder suffered major bodily trauma during forcible blockade of homestead property rights."),
+        ("Property/Land", "Property", "Major", "High", "Low", "High",
+         "Dependent child and female tenant suffered severe burn injuries during illegal demolition dispute over leased land."),
+        ("General Civil", "Non-Violent", "Fatal", "Low", "Low", "High",
+         "Wrongful death compensation appeal under Fatal Accidents Act arising from uninsulated high-tension overhead cable collapse."),
+        ("General Civil", "Non-Violent", "Fatal", "Low", "Low", "High",
+         "Civil tort negligence claim alleging post-operative clinical failure resulted in fatal patient death at nursing home."),
+        ("General Civil", "Non-Violent", "Fatal", "Low", "Low", "High",
+         "Public works contractor safety lapse during trench excavation triggered a fatal collapse under Article 21 duty of care."),
+        ("Insolvency/Debt", "Financial", "Fatal", "Low", "Low", "High",
+         "Unlawful coercive recovery harassment against defaulting small borrower precipitated a fatal medical crisis."),
+        ("Insolvency/Debt", "Financial", "Fatal", "Low", "Low", "High",
+         "Wrongful confiscation of essential medical life-support clinic hardware during credit default led to fatal patient harm."),
+        ("Insolvency/Debt", "Financial", "Fatal", "Low", "Low", "High",
+         "Intimidating recovery blockade around agrarian borrower premises resulted in fatal cardiac emergency during seizure."),
+        ("Constitutional/Writ", "Non-Violent", "Fatal", "Low", "High", "High",
+         "Article 21 writ petition seeking judicial inquiry into fatal custodial death during preventive police detention."),
+        ("Constitutional/Writ", "Non-Violent", "Fatal", "Low", "High", "High",
+         "Writ of mandamus invoking right to life after fatal starvation and denial of statutory ration card assistance."),
+        ("Constitutional/Writ", "Non-Violent", "Fatal", "Low", "High", "High",
+         "Article 226 urgent petition addressing fatal hospital oxygen disruption at state-run district medical ward."),
+        ("Excise/Tax", "Non-Violent", "No Injury", "High", "High", "Medium",
+         "GST adjudication appeal contending that omission of mandatory hearing constitutes a fatal procedural flaw in demand notice without physical harm."),
+        ("Excise/Tax", "Non-Violent", "No Injury", "High", "High", "Medium",
+         "Customs tariff tribunal petition arguing fatal jurisdictional delay invalidates fiscal confiscation order with zero physical injury."),
+        ("Excise/Tax", "Non-Violent", "No Injury", "Low", "High", "Medium",
+         "Manufacturer appeals central excise show-cause demand claiming fatal breach of statutory limitation period without any bodily harm."),
+        ("Excise/Tax", "Non-Violent", "No Injury", "Low", "High", "Medium",
+         "Assessee challenges CENVAT reversal demand on the ground of fatal absence of prior sanction, purely monetary tax dispute."),
+        ("Insolvency/Debt", "Financial", "No Injury", "Low", "High", "Medium",
+         "Commercial IBC resolution appeal arguing fatal non-service of demand notice under Section 8 with no physical injury."),
+        ("Insolvency/Debt", "Financial", "No Injury", "Low", "High", "Medium",
+         "Corporate borrower disputes DRT auction order citing fatal procedural defect under SARFAESI notices with zero harm."),
+        ("Insolvency/Debt", "Financial", "No Injury", "Low", "Low", "Low",
+         "Ordinary bilateral debt recovery suit contested over fatal court-fee deficiency and purely pecuniary accounting difference."),
+        ("Insolvency/Debt", "Financial", "No Injury", "Low", "Low", "Low",
+         "Civil money decree objection alleging fatal lack of territorial jurisdiction on commercial invoice ledger, no injury."),
+        ("Property/Land", "Property", "Major", "Low", "Low", "Medium",
+         "Commercial leasehold boundary demolition caused grievous fracture injuries to adult site supervisor with low vulnerability and balanced standing."),
+        ("Property/Land", "Property", "Major", "Medium", "Low", "Medium",
+         "Suburban partition wall failure inflicted severe spinal trauma on adult co-owner with moderate vulnerability and neutral influence."),
+        ("General Civil", "Non-Violent", "Major", "Low", "Low", "Medium",
+         "Civil highway compensation suit following warehouse collision causing serious orthopedic disability to insured adult appellant with low vulnerability."),
+        ("General Civil", "Non-Violent", "Major", "Medium", "Low", "Medium",
+         "Bilateral factory liability claim involving incapacitating surgical burns to adult contractor with medium vulnerability and low party influence."),
+    ]
+
     rows = []
     for idx in range(80):
         category, crime, severity, vulnerability, influence, priority, description = templates[idx % len(templates)]
         rows.append({
             'case_id': f"LEGAL_SYN_{idx:04d}",
+            'description': description,
+            'case_category': category,
+            'crime_type': crime,
+            'severity': severity,
+            'vulnerability': vulnerability,
+            'influence': influence,
+            'priority': priority,
+        })
+
+    for idx, (category, crime, severity, vulnerability, influence, priority, description) in enumerate(boundary_templates):
+        rows.append({
+            'case_id': f"LEGAL_BOUND_{idx:04d}",
             'description': description,
             'case_category': category,
             'crime_type': crime,
