@@ -74,3 +74,4 @@ case_priority_system/certs/
 case_priority_system/data/additional_judgments.csv
 case_priority_system/data/external_policy_holdout.csv
 case_priority_system/models/priority_candidate/
+case_priority_system/data/expanded_judgments.csv

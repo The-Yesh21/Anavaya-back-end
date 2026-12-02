@@ -256,6 +256,7 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | Added 1,484 scrubbed judgments from 20 courts and evaluated an expanded offline priority tree. |
 | 2026-12-03 | Added a missing-severity retry audit and dashboard evidence verification prompts. |
 | 2026-12-03 | Trained and evaluated an offline CART candidate with historical judgments, noisy reports and a resolved-review importer. See docs/priority_candidate.md for results and limitations. |
 | 2026-12-01 | The intro frames the live dashboard behind the Anavaya Dashboard title, then expands into Case files on scroll or swipe. |

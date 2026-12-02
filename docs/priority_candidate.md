@@ -48,3 +48,13 @@ The importer checks recorded split membership and logs disagreements by digest. 
 The severity_retry audit removes the generated summary and category vocabulary before masking severity. It measures a second pass of the existing extractor on the remaining excerpt. Only Major or Fatal suggestions are tried. The simulation accepts all proposals. Human confirmation remains necessary because keywords can refer to negated, historical or unrelated harm. The reference policy also uses this extractor, which limits independence.
 
 On 1,050 benchmark records, High recall rose from 55/77 to 63/77, with 20 false High flags in each run. Three of 45 proposals disagreed with recorded severity. On the separate 229 word-filtered records, both runs caught eight of nine High cases. Each set still had one High-to-Low error. The dashboard prompts reviewers to verify unknown or No Injury values because earlier extraction used No Injury as a default. This prompt is advisory.
+
+## Expanded historical snapshot
+
+Run python -m case_priority_system.scripts.expand_priority_judgments after the original collection, then python -m case_priority_system.scripts.train_priority_candidate --expanded. Expanded output goes to models/priority_candidate/expanded under case_priority_system. The snapshot is local and frozen. Source throttling limited the last batches. Future downloads may differ.
+
+The collector caps contributions at 125 per court, strips generated summaries and category terms, and excludes matching source hashes, available court/docket pairs and excerpts with at least 80% Jaccard overlap of four-word sequences. Some earlier partitions lack docket metadata. Counts describe records, and related proceedings may remain.
+
+The batch adds 1,484 judgments across 20 courts and seven extracted categories. Constitutional/writ accounts for 665, customs for eight and General Civil for zero. The priority-stratified split adds 1,187 training records (67 High) and 297 test records (17 High). The resulting 3,382 historical records include 16 legacy local PDFs whose provenance was not independently verified. Training contains 1,766 and evaluation 1,616.
+
+On the 297 new holdouts the expanded tree matched all complete policy labels. With simulated noise it matched 278, compared with 274 for the original candidate and 257 for the serving tree. With severity blank it caught eight of 17 High cases, compared with ten for both earlier trees. The expanded candidate remains offline. Human-assigned priorities are still needed for independent validation.

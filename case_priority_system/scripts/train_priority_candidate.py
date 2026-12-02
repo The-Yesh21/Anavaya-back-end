@@ -186,17 +186,24 @@ def balance(df):
     return pd.concat(groups, ignore_index=True)
 
 
-def run(out, feedback):
+def partition(name):
+    cases = historical(name, "judgment")
+    membership = read(DATA / name).split
+    if set(membership) != {"train", "test"} or cases.source_digest.duplicated().any():
+        raise ValueError("Invalid historical partition: " + name)
+    return cases[membership.eq("train")], cases[membership.eq("test")]
+
+
+def run(out, feedback, expanded=False):
     baseline = pickle.loads(Path(MODEL_PATH).read_bytes())
     categories = baseline["ohe"].categories_
     benchmark = historical("real_high_court_benchmark.csv", "judgment")
-    extra = historical("additional_judgments.csv", "judgment")
-    membership = read(DATA / "additional_judgments.csv").split
-    if not membership.isin(["train", "test"]).all():
-        raise ValueError("Unknown historical partition")
-    fresh_test = extra[membership.eq("test")]
-    real = pd.concat([historical("real_report_training_cases.csv", "legacy PDF"),
-                      extra[membership.eq("train")]], ignore_index=True)
+    extra_train, fresh_test = partition("additional_judgments.csv")
+    training = [historical("real_report_training_cases.csv", "legacy PDF"), extra_train]
+    if expanded:
+        expansion_train, expansion_test = partition("expanded_judgments.csv")
+        training.append(expansion_train)
+    real = pd.concat(training, ignore_index=True)
     reviews = reviewed(feedback, categories)
     human_test = reviews[reviews.split.eq("test")]
     human_train = reviews[reviews.split.eq("train")]
@@ -208,7 +215,10 @@ def run(out, feedback):
     if not previous.items() <= assignments.items():
         raise ValueError("Previously imported cases disappeared or changed split")
     external = historical("external_policy_holdout.csv", "judgment")
-    reserved = pd.concat([benchmark, fresh_test, external, human_test])
+    holdouts = [benchmark, fresh_test, external, human_test]
+    if expanded:
+        holdouts.append(expansion_test)
+    reserved = pd.concat(holdouts)
     if human_test.source_digest.isin(real.source_digest).any():
         raise ValueError("Human holdout includes a historical training source")
     protected = set(reserved.description.map(scrub)) - {""}
@@ -261,6 +271,10 @@ def run(out, feedback):
     tests["external_noisy_policy"] = noisy(external, 95)
     for missing in ["severity", "vulnerability"]:
         tests["missing_" + missing] = benchmark.assign(**{missing: ""})
+    if expanded:
+        tests["expansion_policy"] = expansion_test
+        tests["expansion_noisy"] = noisy(expansion_test, 97)
+        tests["expansion_missing_severity"] = expansion_test.assign(severity="")
     if len(human_test):
         tests["human"] = human_test
     report = {
@@ -284,6 +298,9 @@ def run(out, feedback):
         "real_policy_slices": {k: {name: metrics(candidate, d) for name, d in benchmark.groupby(k)}
                                for k in ["region", "case_category", "vulnerability"]},
     }
+    if expanded:
+        report["expansion_holdout"] = counts(expansion_test)
+        report["expansion_training"] = counts(real[real.source_digest.isin(expansion_train.source_digest)])
     out.mkdir(parents=True, exist_ok=True)
     if feedback:
         pending = ledger.with_suffix(".tmp")
@@ -302,6 +319,10 @@ def run(out, feedback):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reviews", type=Path)
-    parser.add_argument("--out", type=Path, default=Path("case_priority_system/models/priority_candidate"))
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--expanded", action="store_true", help="Include the frozen expansion partition")
     args = parser.parse_args()
-    run(args.out, args.reviews)
+    default_out = Path("case_priority_system/models/priority_candidate")
+    if args.expanded:
+        default_out /= "expanded"
+    run(args.out or default_out, args.reviews, args.expanded)
