@@ -47,11 +47,20 @@ document.addEventListener("DOMContentLoaded", () => {
         };
     }
 
+    // Older records also use "No Injury" when extraction found no harm details.
+    function severityReview(value) {
+        const severity = String(value || "").trim().toLowerCase();
+        if (["fatal", "major", "minor"].includes(severity)) return "";
+        if (severity === "no injury") return "Verify no injury in the evidence";
+        return "Severity unknown. Check the evidence";
+    }
+
     // Bridge so the separately-loaded case-workflow module (wizard, case
     // workspace) can interact with the dashboard state without
     // being inside this closure.
     let currentCaseId = null;
     window.AnavayaUI = {
+        severityReview,
         getSelectedCase: () => selectedCase,
         getCasesData: () => casesData,
         setCurrentCaseId: (id) => { currentCaseId = id || null; },
@@ -1100,7 +1109,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Parameters
         document.getElementById("param-model-cat").textContent = c.Broad_Model_Category || "N/A";
-        document.getElementById("param-severity").textContent = c.Severity || "N/A";
+        document.getElementById("param-severity").textContent = severityReview(c.Severity) || c.Severity;
         document.getElementById("param-vulnerability").textContent = c.Vulnerability || "N/A";
         document.getElementById("param-influence").textContent = c.Influence || "N/A";
 

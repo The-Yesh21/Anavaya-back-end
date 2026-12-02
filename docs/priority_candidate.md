@@ -42,3 +42,9 @@ python -m case_priority_system.scripts.train_priority_candidate --reviews D:/pri
 ```
 
 The importer checks recorded split membership and logs disagreements by digest. Training disagreements receive one extra copy before balancing. Test disagreements stay in evaluation. Review every missed High and subgroup support before considering deployment. The repository's expert packet had zero completed priority ratings at this run. The weekly import is operator-run and requires a real adjudicated export.
+
+## Missing severity follow-up
+
+The severity_retry audit removes the generated summary and category vocabulary before masking severity. It measures a second pass of the existing extractor on the remaining excerpt. Only Major or Fatal suggestions are tried. The simulation accepts all proposals. Human confirmation remains necessary because keywords can refer to negated, historical or unrelated harm. The reference policy also uses this extractor, which limits independence.
+
+On 1,050 benchmark records, High recall rose from 55/77 to 63/77, with 20 false High flags in each run. Three of 45 proposals disagreed with recorded severity. On the separate 229 word-filtered records, both runs caught eight of nine High cases. Each set still had one High-to-Low error. The dashboard prompts reviewers to verify unknown or No Injury values because earlier extraction used No Injury as a default. This prompt is advisory.

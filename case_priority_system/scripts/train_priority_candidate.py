@@ -139,6 +139,38 @@ def metrics(bundle, df):
     }
 
 
+def severity_retry_audit(candidate, records):
+    """Measure an offline second pass. Exclude generated severity and category hints."""
+    from case_priority_system.scripts.inference_pipeline import fast_extract_features, tune_case_features
+
+    excerpts = []
+    suggestions = []
+    for row in records.itertuples():
+        marker = LEGAL_CATEGORY_TO_TEXT[row.case_category]
+        if marker not in row.description:
+            marker = scrub(marker)
+        # Fail closed when the prefix cannot be reliably separated.
+        excerpt = row.description.rpartition(marker)[2] if marker in row.description else ""
+        excerpts.append(excerpt)
+        proposal = ""
+        if excerpt.strip():
+            features = tune_case_features(fast_extract_features(excerpt, ""), excerpt)
+            if features["severity"] in {"Major", "Fatal"}:
+                proposal = features["severity"]
+        suggestions.append(proposal)
+    masked = records.assign(description=excerpts, severity="")
+    retry = masked.assign(severity=suggestions)
+    proposed = retry.severity.ne("")
+    return {
+        "usable_excerpts": sum(bool(t.strip()) for t in excerpts),
+        "proposals": int(proposed.sum()),
+        "severity_mismatches": int((proposed & retry.severity.ne(records.severity)).sum()),
+        "unresolved": int((~proposed).sum()),
+        "masked": metrics(candidate, masked),
+        "retry_simulation": metrics(candidate, retry),
+    }
+
+
 def counts(df):
     return df.priority.value_counts().to_dict()
 
@@ -232,6 +264,10 @@ def run(out, feedback):
     if len(human_test):
         tests["human"] = human_test
     report = {
+        "severity_retry": {
+            "benchmark": severity_retry_audit(candidate, benchmark),
+            "external_scrubbed": severity_retry_audit(candidate, external),
+        },
         "class_order": TIERS, "training": counts(base), "balanced": counts(train),
         "historical_training": counts(real), "review_training": counts(human_train),
         "review_holdout": counts(human_test), "review_disagreements": len(disagreements),

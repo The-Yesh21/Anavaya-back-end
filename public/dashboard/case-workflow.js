@@ -452,6 +452,12 @@ async function openCaseWorkspace(caseId) {
         } else {
             $("workspace-rationale").textContent = "All documents analysed — run “Analyze All Documents” to compute the whole-case verdict.";
         }
+        const review = verdictReady && UI.severityReview(c.case_level.features?.severity);
+        if (review) {
+            $("workspace-rationale").prepend(
+                review + ". If harm is documented, attach the relevant report and reanalyze the case. "
+            );
+        }
         setWorkspaceAction(c);
         $("workspace-doc-count").textContent = `${docs.length} doc${docs.length === 1 ? "" : "s"}`;
         renderDocuments(docs, c.case_id);
