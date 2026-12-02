@@ -69,3 +69,9 @@ case_priority_system/courtroom_turn.json
 case_priority_system/certs/
 *.pem
 !case_priority_system/certs/.gitkeep
+
+# Local judgment extracts, trained candidates and private reviewer records
+case_priority_system/data/additional_judgments.csv
+case_priority_system/data/external_policy_holdout.csv
+case_priority_system/models/priority_candidate/
+case_priority_system/data/expanded_judgments.csv
