@@ -1,56 +1,5 @@
 import { useState } from "react";
-import { Bot, FileText, FolderKanban, Network, Pause, Play, Video } from "lucide-react";
-import { Reveal } from "./Reveal";
-import { ScrollStack } from "./ScrollStack";
-
-const features = [
-  {
-    icon: Bot,
-    title: "Hybrid AI Pipeline",
-    text: "Extract facts from filings and see the rules behind each priority.",
-  },
-  {
-    icon: Network,
-    title: "Live D3.js Dashboard",
-    text: "Open any decision node to inspect its split and outcomes.",
-  },
-  {
-    icon: FolderKanban,
-    title: "Case Management",
-    text: "Attach multiple filings and run a single Decision Tree verdict across the combined evidence.",
-  },
-  {
-    icon: Video,
-    title: "Live Courtroom",
-    text: "Run a mock trial with role-based video, transcription, and session export.",
-  },
-  {
-    icon: FileText,
-    title: "Auto-Generated Reports",
-    text: "Download the decision path and constitutional analysis as a PDF.",
-  },
-];
-
-export function Features() {
-  return (
-    <section className="snap-section px-6 py-16 md:px-10 md:py-24">
-      <div className="mx-auto max-w-6xl">
-        <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <p className="eyebrow">Capabilities</p>
-              <h2 className="heading-section mt-5 text-foreground">
-                Key <span className="text-glass">features</span>
-              </h2>
-            </div>
-          </div>
-        </Reveal>
-
-        <ScrollStack items={features} label="Key features" />
-      </div>
-    </section>
-  );
-}
+import { Pause, Play } from "lucide-react";
 
 const stack = [
   "Python",

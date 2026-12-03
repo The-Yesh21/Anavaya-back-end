@@ -256,6 +256,7 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | Landing opens on an animated courtroom cutaway with five scroll-linked features. The standalone model is assets/models/anavaya-courtroom.glb. |
 | 2026-12-03 | Published the React judicial workbench, case and analysis panels, theme, and dashboard routing. |
 | 2026-12-03 | Added 1,484 scrubbed judgments from 20 courts and evaluated an expanded offline priority tree. |
 | 2026-12-03 | Added a missing-severity retry audit and dashboard evidence verification prompts. |
