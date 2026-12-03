@@ -12,6 +12,7 @@ import appCss from "../styles.css?url";
 import { THEME_INIT_SCRIPT } from "../components/landing/ThemeToggle";
 import { Preloader } from "../components/preloader/Preloader";
 import { SITE_CONFIG, canonicalUrl } from "../lib/site-config";
+import { APP_URL } from "../components/landing/constants";
 
 // First-paint preloader guard. Preloader.tsx can only mount AFTER hydration, so
 // on a first visit the landing used to paint first and the curtain arrived a beat
@@ -60,7 +61,7 @@ function NotFoundComponent() {
             Back to Anavaya Home
           </Link>
           <a
-            href="/"
+            href={APP_URL}
             className="inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-background px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
             Open Case Dashboard

@@ -256,6 +256,8 @@ When anything in this project changes, append an entry here (date · what change
 
 | Date | Change |
 |---|---|
+| 2026-12-03 | Landing opens on an animated courtroom cutaway with five scroll-linked features. The standalone model is assets/models/anavaya-courtroom.glb. |
+| 2026-12-03 | Published the React judicial workbench, case and analysis panels, theme, and dashboard routing. |
 | 2026-12-03 | Added 1,484 scrubbed judgments from 20 courts and evaluated an expanded offline priority tree. |
 | 2026-12-03 | Added a missing-severity retry audit and dashboard evidence verification prompts. |
 | 2026-12-03 | Trained and evaluated an offline CART candidate with historical judgments, noisy reports and a resolved-review importer. See docs/priority_candidate.md for results and limitations. |
@@ -264,6 +266,7 @@ When anything in this project changes, append an entry here (date · what change
 | 2026-12-01 | Dashboard opens directly on Case files. Selecting a case reveals its workspace and analysis tabs. Removed the docket intro, summary, and category charts. |
 | 2026-12-01 | The dashboard opens on the courthouse docket with direct links to case search, register statistics, and the case workspace on desktop and mobile. |
 | 2026-12-01 | Chakshu draws the MediaPipe triangle mesh in video coordinates on the observation panel and matching courtroom tile. |
+| 2026-12-01 | Mock hearing PDF exports carry draft review markings. Pairing a companion phone leaves facial observation logging off until explicitly started. |
 | 2026-11-29 | Decision-tree feature cards, leaf and trail badges, and priority labels now follow the dashboard theme. |
 | 2026-11-29 | The dashboard docket opens on the courthouse. Chakshu reports sustained facial actions from usable frames, including smiles during speech and eye calibration. The phone gives guidance after persistent tracking loss. |
 | 2026-11-27 | Key features and System Comparison use a React Bits-style stack driven by page scroll. Judicial oversight and Model Verification retain the swipeable depth carousel. |

@@ -48,6 +48,11 @@ export default defineConfig(({ mode, command }) => {
       ...(httpsEnabled
         ? { https: { key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) } }
         : {}),
+      proxy: {
+        "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
+        "/court": { target: "http://127.0.0.1:8000", changeOrigin: true },
+        "/ws": { target: "ws://127.0.0.1:8000", ws: true },
+      },
     },
     resolve: {
       alias: { "@": `${process.cwd()}/src` },
@@ -73,6 +78,17 @@ export default defineConfig(({ mode, command }) => {
     // Order matters: tailwind and path resolution must run before TanStack Start
     // generates the route tree and server entry, and React last.
     plugins: [
+      {
+        name: "serve-dashboard-index",
+        configureServer(server) {
+          server.middlewares.use((req, _res, next) => {
+            if (req.url === "/dashboard" || req.url === "/dashboard/") {
+              req.url = "/dashboard/index.html";
+            }
+            next();
+          });
+        },
+      },
       tailwindcss(),
       tsConfigPaths({ projects: ["./tsconfig.json"] }),
       tanstackStart({

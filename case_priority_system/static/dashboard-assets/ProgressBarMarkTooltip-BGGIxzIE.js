@@ -1,0 +1,1 @@
+import{gt as e}from"./gestures-D9HjuR8O.js";import{t}from"./Tooltip-D5fdIzB8.js";var n=e();function r({content:e,children:r}){return(0,n.jsx)(t,{content:e,placement:`above`,focusTrigger:`always`,children:r})}export{r as default};

@@ -2891,9 +2891,9 @@ def download_transcript_pdf(room_id: str):
 <body>
 
 <div class="page-banner">
-    <div class="banner-kicker">REPUBLIC OF INDIA &#183; JUDICIAL AUTOMATION &amp; TRIAGE SYSTEM</div>
-    <h1 class="banner-title">Official Transcript of Court Proceedings</h1>
-    <div class="banner-sub">Autonomous Courtroom Recording, Biometric Demeanor Log &amp; Colloquy Record</div>
+    <div class="banner-kicker">ANAVAYA RESEARCH PROTOTYPE</div>
+    <h1 class="banner-title">DRAFT — FOR HUMAN REVIEW ONLY</h1>
+    <div class="banner-sub">Mock hearing transcript</div>
     <div class="banner-meta">
         Room <strong>#{esc(room.room_id)}</strong> &#183; Presiding / Host: <strong>{esc(room.created_by)}</strong> &#183; Opened: <strong>{esc(created_str)}</strong>
     </div>
@@ -2923,7 +2923,7 @@ def download_transcript_pdf(room_id: str):
             <td class="p-val">{len(room.transcript)} events recorded</td>
         </tr>
         <tr>
-            <td class="p-lbl">AUTHENTICATION DATE</td>
+            <td class="p-lbl">EXPORT DATE</td>
             <td class="p-val">{esc(now_str)}</td>
         </tr>
     </table>
@@ -2935,7 +2935,7 @@ def download_transcript_pdf(room_id: str):
         <thead>
             <tr>
                 <th style="width: 32%;">ROLE / DESIGNATION</th>
-                <th style="width: 46%;">OFFICIAL / COUNSEL NAME</th>
+                <th style="width: 46%;">PARTICIPANT NAME</th>
                 <th style="width: 22%;">RECORD STATUS</th>
             </tr>
         </thead>
@@ -2952,28 +2952,7 @@ def download_transcript_pdf(room_id: str):
     </div>
 </div>
 
-<div class="attestation-box">
-    <table class="attest-table">
-        <tr>
-            <td class="attest-main">
-                <div class="attest-heading">AUTHENTICATION OF PROCEEDINGS</div>
-                <div class="attest-body">
-                    This official transcript is generated directly from the Anavaya Virtual Courtroom runtime.
-                    It documents verbatim spoken testimony, procedural motions, biometric demeanor cues captured via
-                    the Chakshu AI engine, and judicial rulings in chronological sequence.
-                </div>
-            </td>
-            <td class="attest-seal-col">
-                <div class="seal-container">
-                    <div class="seal-stars">&#9733; &#9733; &#9733;</div>
-                    <div class="seal-court">ANAVAYA DIGITAL BENCH</div>
-                    <div class="seal-date">{esc(now_str)}</div>
-                    <div class="seal-verified">OFFICIAL RECORD CERTIFIED</div>
-                </div>
-            </td>
-        </tr>
-    </table>
-</div>
+<p>Prepared by the Anavaya research prototype for participant review.</p>
 
 </body>
 </html>
@@ -3407,7 +3386,7 @@ def download_transcript_pdf(room_id: str):
             )
             page.insert_text(
                 fitz.Point(margin_x, r.height - 20),
-                "ANAVAYA VIRTUAL COURTROOM · OFFICIAL PROCEEDINGS RECORD",
+                "ANAVAYA VIRTUAL COURTROOM · DRAFT FOR HUMAN REVIEW",
                 fontsize=7.2,
                 color=(0.42, 0.46, 0.52),
                 fontname="helv",
@@ -3437,7 +3416,7 @@ def download_transcript_pdf(room_id: str):
                     color=(0.42, 0.46, 0.52),
                     fontname="helv",
                 )
-                h_right = "OFFICIAL RECORD"
+                h_right = "DRAFT FOR REVIEW"
                 page.insert_text(
                     fitz.Point(r.width - margin_x - len(h_right) * 5.2, 23),
                     h_right,
@@ -3768,10 +3747,13 @@ def read_index():
 @app.get("/landing")
 @app.get("/landing/")
 def read_landing(request: Request):
-    """Fallback route for landing page when accessed directly without nginx proxy."""
-    # When behind the nginx reverse proxy, nginx serves :8084 directly.
-    # If hit on the standalone FastAPI server, redirect to Vite landing or index.
-    return RedirectResponse(url="/", status_code=302)
+    """Redirect standalone FastAPI users to the Vite landing page when available."""
+    explicit_url = os.environ.get("ANAVAYA_LANDING_URL")
+    if explicit_url:
+        return RedirectResponse(url=explicit_url, status_code=302)
+    host = (request.headers.get("host") or "127.0.0.1:8000").split(":")[0]
+    landing_scheme = "https" if TLS_ENABLED else "http"
+    return RedirectResponse(url=f"{landing_scheme}://{host}:8080/", status_code=302)
 
 # Branded 404. StaticFiles answers an unknown path with a bare "Not Found",
 # which is what a mistyped tunnel URL used to show. Serve static/404.html to

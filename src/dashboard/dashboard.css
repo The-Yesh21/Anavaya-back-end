@@ -1,0 +1,244 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/core/tailwind-theme.css";
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@layer components {
+  :root {
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ---- 21st.dev Cursor Spotlight & Stagger ---- */
+  .magic-spotlight {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    --spot-x: -999px;
+    --spot-y: -999px;
+  }
+
+  .magic-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms var(--ease-out-quint);
+    background: radial-gradient(
+      260px circle at var(--spot-x) var(--spot-y),
+      color-mix(in srgb, var(--color-accent) 14%, transparent),
+      transparent 75%
+    );
+  }
+
+  .magic-spotlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms var(--ease-out-quint);
+    background: radial-gradient(
+      220px circle at var(--spot-x) var(--spot-y),
+      color-mix(in srgb, var(--color-accent) 75%, transparent),
+      transparent 72%
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .magic-spotlight:hover::before,
+    .magic-spotlight:hover::after {
+      opacity: 1;
+    }
+  }
+
+  .magic-shimmer {
+    display: inline-block;
+    background: linear-gradient(
+      110deg,
+      var(--color-text-secondary) 32%,
+      var(--color-accent) 50%,
+      var(--color-text-secondary) 68%
+    );
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: magic-shimmer-sweep 2.1s linear infinite;
+  }
+
+  @keyframes magic-shimmer-sweep {
+    0% { background-position: 120% 0; }
+    100% { background-position: -120% 0; }
+  }
+
+  /* ---- MotionSites Choreography ---- */
+  @keyframes ms-blur-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: blur(0);
+    }
+  }
+
+  @keyframes ms-tab-settle {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.992);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes ms-media-settle {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes ms-draw-stroke {
+    from {
+      stroke-dashoffset: 100;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes ms-node-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    70% {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes ms-leaf-halo {
+    0%, 100% {
+      transform: scale(1);
+      opacity: 0.45;
+    }
+    50% {
+      transform: scale(1.55);
+      opacity: 0.12;
+    }
+  }
+
+  .ms-blur-rise {
+    animation: ms-blur-rise 680ms var(--ease-out-expo) var(--ms-d, 0ms) both;
+  }
+
+  .ms-tab-stage {
+    animation: ms-tab-settle 480ms var(--ease-out-expo) both;
+  }
+
+  .ms-media-settle {
+    animation: ms-media-settle 1.3s var(--ease-out-expo) both;
+  }
+
+  .ms-mark-draw path {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: ms-draw-stroke 950ms var(--ease-out-expo) 80ms forwards;
+  }
+
+  .ms-tree-link-trace {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: ms-draw-stroke 650ms var(--ease-out-expo) var(--trace-d, 0ms) forwards;
+  }
+
+  .ms-tree-node-trace {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ms-node-pop 520ms var(--ease-out-expo) var(--trace-d, 0ms) both;
+  }
+
+  .ms-leaf-pulse-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ms-leaf-halo 2.4s var(--ease-out-quint) infinite;
+  }
+
+  .ms-gauge-arc {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: ms-draw-stroke 900ms var(--ease-out-expo) 120ms forwards;
+  }
+
+  .ms-gauge-needle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ms-node-pop 540ms var(--ease-out-expo) 520ms both;
+  }
+
+  .magic-stagger > * {
+    animation: ms-blur-rise 460ms var(--ease-out-expo) both;
+  }
+  .magic-stagger > *:nth-child(1) { animation-delay: 40ms; }
+  .magic-stagger > *:nth-child(2) { animation-delay: 85ms; }
+  .magic-stagger > *:nth-child(3) { animation-delay: 130ms; }
+  .magic-stagger > *:nth-child(4) { animation-delay: 175ms; }
+  .magic-stagger > *:nth-child(5) { animation-delay: 220ms; }
+  .magic-stagger > *:nth-child(6) { animation-delay: 265ms; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .magic-shimmer {
+      animation: none;
+      background: none;
+      color: var(--color-text-secondary);
+    }
+    .magic-spotlight::before,
+    .magic-spotlight::after {
+      display: none;
+    }
+    .ms-blur-rise,
+    .ms-tab-stage,
+    .ms-media-settle,
+    .ms-mark-draw path,
+    .ms-tree-link-trace,
+    .ms-tree-node-trace,
+    .ms-leaf-pulse-ring,
+    .ms-gauge-arc,
+    .ms-gauge-needle,
+    .magic-stagger > * {
+      animation: none !important;
+      stroke-dashoffset: 0 !important;
+      opacity: 1 !important;
+      transform: none !important;
+      filter: none !important;
+    }
+  }
+}
