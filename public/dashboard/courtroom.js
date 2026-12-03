@@ -4940,14 +4940,14 @@
         updateCompanionStatus();
         renderStage();
         if (state.me?.role !== "Judge") return;
+        if (face.analyzing) stopFaceAnalysis(true);
+        face.autoStartPending = false;
         populateFaceSourceSelect();
         const select = faceEl("face-source");
         if (select) select.value = pid;
         face.source = pid;
         resetFaceMetricsUI();
-        setupFaceForCurrentSource().then(() => {
-            if (face.source === pid && !face.analyzing) startFaceAnalysis();
-        });
+        setupFaceForCurrentSource();
     }
 
     async function openCompanionModal() {
