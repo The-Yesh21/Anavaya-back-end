@@ -4,28 +4,7 @@ import { TechText } from "@/components/ui/TechText";
 import { SideRays } from "@/components/ui/SideRays";
 import { APP_URL } from "./constants";
 
-function HeroVisual() {
-  return (
-    <figure className="triage-desk">
-      <div className="triage-stage" role="img" aria-label="A case folder rises from a waiting stack and moves into the High tray of a three-tier priority rack.">
-        <div className="triage-plane">
-          <div className="waiting-pile"><span>Incoming cases</span></div>
-          <div className="filing-rack">
-            {["Low", "Medium", "High"].map((priority, index) => (
-              <div className="filing-tray" key={priority} style={{transform: `translateZ(${index * 45}px)`}}>
-                <span>{priority}</span>
-              </div>
-            ))}
-          </div>
-          <div className="travelling-file"><span>Case file</span><i /><b className="priority-seal">High priority</b></div>
-        </div>
-      </div>
-      <figcaption className="mx-auto max-w-xs text-center text-sm leading-relaxed text-muted-foreground">
-        From the waiting stack to a priority queue. The decision tree assigns each case a place.
-      </figcaption>
-    </figure>
-  );
-}
+import { CourtroomScene } from "./CourtroomScene";
 
 export function Hero() {
   return (
@@ -122,9 +101,7 @@ export function Hero() {
           </Reveal>
         </div>
 
-        <Reveal delay={200}>
-          <HeroVisual />
-        </Reveal>
+        <CourtroomScene />
       </div>
     </section>
   );
