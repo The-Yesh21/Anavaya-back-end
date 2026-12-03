@@ -3747,10 +3747,13 @@ def read_index():
 @app.get("/landing")
 @app.get("/landing/")
 def read_landing(request: Request):
-    """Fallback route for landing page when accessed directly without nginx proxy."""
-    # When behind the nginx reverse proxy, nginx serves :8084 directly.
-    # If hit on the standalone FastAPI server, redirect to Vite landing or index.
-    return RedirectResponse(url="/", status_code=302)
+    """Redirect standalone FastAPI users to the Vite landing page when available."""
+    explicit_url = os.environ.get("ANAVAYA_LANDING_URL")
+    if explicit_url:
+        return RedirectResponse(url=explicit_url, status_code=302)
+    host = (request.headers.get("host") or "127.0.0.1:8000").split(":")[0]
+    landing_scheme = "https" if TLS_ENABLED else "http"
+    return RedirectResponse(url=f"{landing_scheme}://{host}:8080/", status_code=302)
 
 # Branded 404. StaticFiles answers an unknown path with a bare "Not Found",
 # which is what a mistyped tunnel URL used to show. Serve static/404.html to
