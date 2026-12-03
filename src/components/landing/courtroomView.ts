@@ -1,17 +1,8 @@
 import * as T from "three";
 import { buildCourtroom } from "./courtroomModel";
 
-const views = [
-  { eye: [9, 8, 13], at: [0, 1.2, 0], width: 17.4 },
-  { eye: [7, 7, 11], at: [0, 1.35, -2.4], width: 12.1 },
-  { eye: [5, 6.2, 11], at: [-0.5, 1, -0.2], width: 13.5 },
-  { eye: [6, 5, 10], at: [-1.1, 1.3, -1.6], width: 14 },
-  { eye: [8, 8.4, 13], at: [0, 1.1, 0], width: 17.4 },
-];
-
 export function mountCourtroom(
   host: HTMLDivElement,
-  progress: () => number,
   paused: () => boolean,
 ) {
   const renderer = new T.WebGLRenderer({
@@ -38,9 +29,6 @@ export function mountCourtroom(
   const camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 80);
   const mixer = new T.AnimationMixer(room);
   mixer.clipAction(clip).play();
-  const eye = new T.Vector3(),
-    target = new T.Vector3(),
-    next = new T.Vector3();
   let frame = 0,
     last = 0,
     visible = false,
@@ -50,22 +38,17 @@ export function mountCourtroom(
   function draw(now: number) {
     frame = 0;
     if (disposed || !visible || document.hidden) return;
-    const t = Math.min(4, Math.max(0, progress() * 4));
-    const i = Math.floor(t),
-      a = views[i]!,
-      b = views[Math.min(i + 1, 4)]!;
-    const u = reduced.matches ? 0 : T.MathUtils.smootherstep(t - i, 0, 1);
-    eye.fromArray(a.eye).lerp(next.fromArray(b.eye), u);
-    target.fromArray(a.at).lerp(next.fromArray(b.at), u);
-    const width = Math.max(T.MathUtils.lerp(a.width, b.width, u), 11.4 * aspect);
+    if (!paused() && !reduced.matches) mixer.update(last ? Math.min((now - last) / 1000, 0.08) : 0);
+    const phase = reduced.matches ? 0 : mixer.time * (2 * Math.PI / 32);
+    const yaw = 0.60 + 0.12 * Math.sin(phase);
+    const width = Math.max(17.4, 11.4 * aspect);
     camera.left = -width / 2;
     camera.right = width / 2;
     camera.top = width / (2 * aspect);
     camera.bottom = -camera.top;
-    camera.position.copy(eye);
-    camera.lookAt(target);
+    camera.position.set(15.8 * Math.sin(yaw), 8, 15.8 * Math.cos(yaw));
+    camera.lookAt(0, 1.2, 0);
     camera.updateProjectionMatrix();
-    if (!paused() && !reduced.matches) mixer.update(last ? Math.min((now - last) / 1000, 0.08) : 0);
     last = now;
     renderer.render(world, camera);
     host.dataset["ready"] = "true";

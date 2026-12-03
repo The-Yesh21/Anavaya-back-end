@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CourtroomTour } from "@/components/landing/CourtroomTour";
+import { Hero } from "@/components/landing/Hero";
 import { SiteHeader } from "@/components/landing/SiteHeader";
 import { ProgressiveSection } from "@/components/landing/ProgressiveSection";
 import { LoadBalancerHud } from "@/components/landing/LoadBalancerHud";
@@ -36,6 +36,9 @@ const WhyItMatters = lazy(() =>
 );
 const LawyerReviews = lazy(() =>
   import("@/components/landing/LawyerReviews").then((m) => ({ default: m.LawyerReviews }))
+);
+const Features = lazy(() =>
+  import("@/components/landing/Features").then((m) => ({ default: m.Features }))
 );
 const TechStack = lazy(() =>
   import("@/components/landing/Features").then((m) => ({ default: m.TechStack }))
@@ -143,7 +146,27 @@ function Index() {
       <AmbientParticles />
       <SiteHeader />
       <main id="main" className="relative z-10">
-        <div id="top"><CourtroomTour /></div>
+        <nav
+          aria-label="Breadcrumb"
+          className="mx-auto flex max-w-6xl items-center gap-2 px-6 pt-20 text-xs text-muted-foreground md:px-10"
+        >
+          <a href="/" className="transition-colors hover:text-foreground">
+            Judicial Dashboard
+          </a>
+          <span aria-hidden="true">/</span>
+          <span className="font-medium text-foreground">Anavaya Overview</span>
+          <span aria-hidden="true" className="mx-1">·</span>
+          <a href="#triage-sandbox" className="transition-colors hover:text-foreground">
+            Triage Sandbox
+          </a>
+          <span aria-hidden="true" className="mx-1">·</span>
+          <a href="#how-priority-is-given" className="transition-colors hover:text-foreground">
+            Decision Logic
+          </a>
+        </nav>
+
+        {/* Above-the-fold Hero loads immediately */}
+        <Hero />
 
         {/* Below-the-fold sections staged sequentially via Load Balancer + lazy chunks */}
         <ProgressiveSection id="case-flow" priority={1} minHeight={450} fallbackTitle="Case Flow Analysis">
@@ -197,6 +220,12 @@ function Index() {
         <ProgressiveSection id="lawyer-reviews" priority={10} minHeight={450} fallbackTitle="Bench & Bar Field Audits">
           <Suspense fallback={null}>
             <LawyerReviews />
+          </Suspense>
+        </ProgressiveSection>
+
+        <ProgressiveSection id="features" priority={11} minHeight={500} fallbackTitle="Platform Capabilities">
+          <Suspense fallback={null}>
+            <Features />
           </Suspense>
         </ProgressiveSection>
 
