@@ -1,0 +1,376 @@
+import type {
+  CaseDetail,
+  CaseInsights,
+  ChatTurn,
+  CourtroomSession,
+  DelayPrecedent,
+  ExcelCaseRow,
+  PathInfo,
+  RegistryCase,
+  SystemStatusInfo,
+  TreeNode,
+  WholeCaseAnalysis,
+} from "./types";
+
+async function fetchJsonWithFallback<T>(
+  primaryUrl: string,
+  fallbackUrl?: string
+): Promise<{ data: T; fromFallback: boolean }> {
+  try {
+    const res = await fetch(primaryUrl, { cache: "no-store" });
+    if (res.ok) {
+      return { data: (await res.json()) as T, fromFallback: false };
+    }
+  } catch {
+    // Backend unavailable; try static snapshot if provided.
+  }
+
+  if (fallbackUrl) {
+    const res = await fetch(fallbackUrl, { cache: "no-store" });
+    if (res.ok) {
+      return { data: (await res.json()) as T, fromFallback: true };
+    }
+  }
+  throw new Error(`Request failed for ${primaryUrl}`);
+}
+
+export async function fetchCaseRegistry(): Promise<{
+  cases: RegistryCase[];
+  offline: boolean;
+}> {
+  const { data, fromFallback } = await fetchJsonWithFallback<RegistryCase[]>(
+    "/api/case-registry",
+    "./api/case-registry.json"
+  );
+  return { cases: data, offline: fromFallback };
+}
+
+export async function fetchExcelCases(): Promise<ExcelCaseRow[]> {
+  try {
+    const { data } = await fetchJsonWithFallback<ExcelCaseRow[]>(
+      "/api/cases",
+      "./api/cases.json"
+    );
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchCaseDetail(caseId: string): Promise<CaseDetail> {
+  const encoded = encodeURIComponent(caseId);
+  const { data } = await fetchJsonWithFallback<CaseDetail>(
+    `/api/cases/${encoded}`,
+    `./api/cases/${encoded}.json`
+  );
+  return data;
+}
+
+export async function fetchCaseAnalysis(
+  caseId: string
+): Promise<WholeCaseAnalysis | null> {
+  try {
+    const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/case-analysis`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as WholeCaseAnalysis;
+    return data.has_analysis ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchCaseInsights(caseId: string): Promise<CaseInsights | null> {
+  try {
+    const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/case-insights`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as CaseInsights;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDelayPrecedents(): Promise<DelayPrecedent[]> {
+  try {
+    const { data } = await fetchJsonWithFallback<DelayPrecedent[]>(
+      "/api/delay-precedents",
+      "./api/delay-precedents.json"
+    );
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchDecisionTree(): Promise<TreeNode> {
+  const { data } = await fetchJsonWithFallback<TreeNode>(
+    "/api/tree",
+    "./api/tree.json"
+  );
+  return data;
+}
+
+export async function fetchDocumentDecisionPath(
+  caseFile: string
+): Promise<PathInfo | null> {
+  try {
+    const res = await fetch(`/api/cases/${encodeURIComponent(caseFile)}/decision-path`);
+    if (!res.ok) return null;
+    return (await res.json()) as PathInfo;
+  } catch {
+    return null;
+  }
+}
+
+export async function createCase(title?: string, firFile?: File | null): Promise<CaseDetail> {
+  const fd = new FormData();
+  if (title?.trim()) fd.append("case_title", title.trim());
+  if (firFile) fd.append("fir_file", firFile);
+
+  const res = await fetch("/api/cases", { method: "POST", body: fd });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Case creation failed" }));
+    throw new Error(err.detail || "Case creation failed");
+  }
+  return (await res.json()) as CaseDetail;
+}
+
+export async function uploadSingleCaseDocument(file: File): Promise<unknown> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch("/api/upload", { method: "POST", body: fd });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Upload failed" }));
+    throw new Error(err.detail || "Upload failed");
+  }
+  return res.json();
+}
+
+export async function uploadCaseDocument(
+  caseId: string,
+  file: File,
+  docType: string
+): Promise<unknown> {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("doc_type", docType);
+  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/documents`, {
+    method: "POST",
+    body: fd,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Document upload failed" }));
+    throw new Error(err.detail || "Document upload failed");
+  }
+  return res.json();
+}
+
+export async function deleteCaseDocument(caseId: string, docId: string): Promise<void> {
+  const res = await fetch(
+    `/api/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(docId)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Delete failed" }));
+    throw new Error(err.detail || "Could not remove document");
+  }
+}
+
+export async function analyzeCase(caseId: string): Promise<unknown> {
+  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/analyze`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Analysis failed" }));
+    throw new Error(err.detail || "Analysis failed");
+  }
+  return res.json();
+}
+
+export async function deleteCase(caseId: string): Promise<void> {
+  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Delete failed" }));
+    throw new Error(err.detail || "Could not delete case");
+  }
+}
+
+export async function sendCaseChatMessage(
+  caseId: string,
+  message: string,
+  history: ChatTurn[]
+): Promise<string> {
+  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, history }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Case chat request failed" }));
+    throw new Error(err.detail || `Server responded with ${res.status}`);
+  }
+  const data = (await res.json()) as { reply?: string };
+  return data.reply || "No response received from case assistant.";
+}
+
+export async function fetchCourtrooms(): Promise<CourtroomSession[]> {
+  try {
+    const res = await fetch("/api/court/rooms", { cache: "no-store" });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { rooms?: CourtroomSession[] } | CourtroomSession[];
+    if (Array.isArray(data)) return data;
+    return Array.isArray(data.rooms) ? data.rooms : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function createCourtroomSession(payload: {
+  case_title: string;
+  created_by: string;
+  case_id: string;
+}): Promise<CourtroomSession> {
+  const res = await fetch("/api/court/rooms", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to create room" }));
+    throw new Error(err.detail || "Failed to create room");
+  }
+  return (await res.json()) as CourtroomSession;
+}
+
+export async function deleteCourtroomSession(roomId: string): Promise<void> {
+  const res = await fetch(`/api/court/rooms/${encodeURIComponent(roomId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to delete room" }));
+    throw new Error(err.detail || "Failed to delete room");
+  }
+}
+
+export async function buildInviteUrl(roomId: string): Promise<string> {
+  const roomUrl = `/court/${encodeURIComponent(roomId)}`;
+  const hostname = window.location.hostname;
+  const isLoopback =
+    !hostname ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "0.0.0.0";
+
+  if (!isLoopback) return window.location.origin + roomUrl;
+
+  try {
+    const res = await fetch("/api/court/invite-info");
+    if (res.ok) {
+      const data = (await res.json()) as { lan_ip?: string };
+      if (data.lan_ip && data.lan_ip !== "127.0.0.1") {
+        const scheme = window.location.protocol === "https:" ? "https:" : "http:";
+        const port = window.location.port ? `:${window.location.port}` : "";
+        return `${scheme}//${data.lan_ip}${port}${roomUrl}`;
+      }
+    }
+  } catch {
+    // Keep origin fallback.
+  }
+
+  return window.location.origin + roomUrl;
+}
+
+export async function warmupOllama(): Promise<void> {
+  try {
+    await fetch("/api/ollama/warmup", { method: "POST" });
+  } catch {
+    // Non-fatal in offline preview mode.
+  }
+}
+
+export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
+  const fallback: SystemStatusInfo = {
+    gpuAvailable: false,
+    ollamaRunning: false,
+    llmEnabled: false,
+    modelName: "qwen2.5:3b",
+    offlineMode: true,
+  };
+  try {
+    const [gpuRes, ollamaRes] = await Promise.all([
+      fetch("/api/gpu-status"),
+      fetch("/api/ollama/status"),
+    ]);
+    const gpu = gpuRes.ok
+      ? ((await gpuRes.json()) as { gpu_available?: boolean; gpu_name?: string })
+      : {};
+    const ollama = ollamaRes.ok
+      ? ((await ollamaRes.json()) as {
+          daemon_running?: boolean;
+          llm_enabled?: boolean;
+          model?: string;
+        })
+      : {};
+    return {
+      gpuAvailable: Boolean(gpu.gpu_available),
+      gpuName: gpu.gpu_name,
+      ollamaRunning: Boolean(ollama.daemon_running),
+      llmEnabled: Boolean(ollama.llm_enabled),
+      modelName: ollama.model || "qwen2.5:3b",
+      offlineMode: !gpuRes.ok && !ollamaRes.ok,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Safely parses arrays that FastAPI/Excel sometimes serialize as Python-style
+ * stringified lists (`"[{'article': 'Article 21'}]"`) instead of pure JSON.
+ */
+export function parseStructuredList<T>(value: T[] | string | undefined | null): T[] {
+  if (!value) return [];
+  if (Array.isArray(value)) return value;
+  if (typeof value !== "string") return [];
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("[")) return [];
+  try {
+    return JSON.parse(trimmed) as T[];
+  } catch {
+    try {
+      const normalized = trimmed
+        .replace(/:\s*True\b/g, ": true")
+        .replace(/:\s*False\b/g, ": false")
+        .replace(/:\s*None\b/g, ": null")
+        .replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, (_, inner: string) =>
+          JSON.stringify(inner.replace(/\\'/g, "'"))
+        );
+      return JSON.parse(normalized) as T[];
+    } catch {
+      return [];
+    }
+  }
+}
+
+export function priorityBadgeVariant(
+  priority: string | null | undefined
+): "error" | "warning" | "success" | "neutral" {
+  const normalized = String(priority || "").toLowerCase();
+  if (normalized === "high") return "error";
+  if (normalized === "medium") return "warning";
+  if (normalized === "low") return "success";
+  return "neutral";
+}
+
+export function cleanFileTitle(name: string | undefined): string {
+  return String(name || "")
+    .replace(/\[WHOLE CASE\]\s*/i, "")
+    .replace(/_/g, " ")
+    .replace(/\.[a-z0-9]+$/i, "");
+}
