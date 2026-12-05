@@ -578,6 +578,8 @@
 
     async function handleMessage(msg) {
         switch (msg.type) {
+            case "phone_face_request": phoneCapture.request(msg); return;
+            case "phone_face_sample": receivePhoneSample(msg); return;
             case "room_state": {
                 // First message after a successful join.
                 state.me = msg.me;
@@ -1865,6 +1867,7 @@
         renderPhaseButtons();
         // Face & Expression analysis is a Judge-only tool: the panel exists for
         // no other role (the server also rejects their behavior logs).
+        document.getElementById("phone-tracking-control").hidden = isJudge || !state.clientDevice.isMobile;
         if (isJudge) initFacePanel();
         initTranscriptControl(isJudge);
         syncMeetControls();
@@ -3556,30 +3559,7 @@
     // ====================================================================
     // FACIAL ACTION OBSERVATIONS (MediaPipe landmarks and blendshapes).
     // No inferred stress, nervousness, intentions, recall, or truthfulness.
-    const FACE_LANDMARKS = {
-        leftEye: [33, 160, 158, 133, 153, 144],
-        rightEye: [362, 385, 387, 263, 373, 380],
-        leftIris: 468,
-        rightIris: 473,
-        lipLeftCorner: 61,
-        lipRightCorner: 291,
-        lipUpper: 13,      // inner upper lip
-        lipLower: 14,      // inner lower lip
-        lipMidUpper: 0,    // outer upper lip centre
-        lipMidLower: 17,   // outer lower lip centre
-        browInnerL: 107,
-        browInnerR: 336,
-        browOuterL: 70,
-        browOuterR: 300,
-        eyeTopL: 159,
-        eyeTopR: 386,
-        eyeOuterL: 33,
-        eyeOuterR: 263,
-        noseTip: 4,
-        upperLipBase: 164,
-        chinBottom: 152,
-    };
-
+    const { FACE_LANDMARKS, extractFaceSignals, extractFaceBlendshapes, ensureFacePipeLibs } = window.ChakshuCapture;
 
     const face = {
         source: "self",          // "self" or a remote participant_id to analyze
@@ -3589,7 +3569,8 @@
         landmarker: null,        // Vision.FaceLandmarker instance (lazy)
         camera: null,            // { stop() } — frame-loop handle for the landmarker
         _raf: null,
-        mediaPipePromise: null,
+        phoneSampleAt: -Infinity,
+        phoneRequestAt: -Infinity,
         analyzing: false,
         calibrated: false,
         observer: null,
@@ -3606,6 +3587,11 @@
         remoteMeter: null,          // { ctx, analyser, buf, stream } for remote feed level
         sessionStartIso: "",
     };
+
+    const phoneCapture = window.ChakshuCapture.bindPhone(
+        () => state.videoEnabled && state.localStream,
+        () => state.ws
+    );
 
     const CUE_LABELS = Object.fromEntries(Object.entries(window.AnavayaFaceObservations.labels).map(([key, label]) => [key, { label, icon: "scan-face", sev: "mild" }]));
 
@@ -3672,6 +3658,7 @@
         const isMe = targetPid === state.me.participant_id || targetPid === "self";
         const sourceVal = isMe ? "self" : targetPid;
 
+        if (face.analyzing && face.source !== sourceVal) stopFaceAnalysis(true);
         face.source = sourceVal;
         const sel = faceEl("face-source");
         if (sel) sel.value = sourceVal;
@@ -3763,31 +3750,6 @@
     }
 
     // ---- MediaPipe lazy-load (mirrors the dashboard Chakshu pattern) ----
-    function loadScript(src) {
-        return new Promise((resolve, reject) => {
-            const s = document.createElement("script");
-            s.src = src;
-            s.async = true;
-            s.onload = () => resolve();
-            s.onerror = () => reject(new Error("Failed to load " + src));
-            document.head.appendChild(s);
-        });
-    }
-
-    // Loads the official, maintained @mediapipe/tasks-vision bundle (local with CDN fallback).
-    function ensureFacePipeLibs() {
-        if (typeof window.Vision !== "undefined" && window.Vision.FaceLandmarker) return Promise.resolve();
-        if (!face.mediaPipePromise) {
-            face.mediaPipePromise = loadScript("/mediapipe/vision_bundle.js")
-                .catch(() => loadScript("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/vision_bundle.js"))
-                .catch(error => {
-                    face.mediaPipePromise = null;
-                    throw error;
-                });
-        }
-        return face.mediaPipePromise;
-    }
-
     // Which feed the analyzer watches: repopulated from the roster. The
     // selected feed is mirrored onto the panel's #face-video monitor element,
     // so the landmarker always reads one element regardless of source.
@@ -4031,69 +3993,12 @@
     // loaded, so there is no race sending frames too early). Falls back to the
     // CPU delegate if GPU is unavailable (headless / software rendering).
     async function ensureFaceLandmarker() {
-        if (face.landmarker) return face.landmarker;
-        if (face._landmarkerPromise) return face._landmarkerPromise;
-        face._landmarkerPromise = (async () => {
-            await ensureFacePipeLibs();
-            let fileset;
-            try {
-                fileset = await Vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
-            } catch (err) {
-                console.warn("Local MediaPipe wasm resolver failed, trying CDN:", err);
-                fileset = await Vision.FilesetResolver.forVisionTasks(
-                    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm"
-                );
-            }
-            const modelPaths = [
-                "/mediapipe/face_landmarker.task",
-                "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
-            ];
-            const make = async (delegate) => {
-                let lastErr = null;
-                for (const path of modelPaths) {
-                    try {
-                        return await Vision.FaceLandmarker.createFromOptions(fileset, {
-                            baseOptions: {
-                                modelAssetPath: path,
-                                delegate,
-                            },
-                            runningMode: "VIDEO",
-                            numFaces: 2,
-                            minFaceDetectionConfidence: 0.5,
-                            minFacePresenceConfidence: 0.5,
-                            minTrackingConfidence: 0.5,
-                            outputFaceBlendshapes: true,
-                            outputFacialTransformationMatrixes: false,
-                        });
-                    } catch (e) {
-                        lastErr = e;
-                        console.warn(`FaceLandmarker createFromOptions failed with path ${path}:`, e);
-                    }
-                }
-                throw lastErr || new Error("Failed to load FaceLandmarker from all model paths");
-            };
-            const makeWithTimeout = (delegate, ms = 25000) => new Promise((resolve, reject) => {
-                let expired = false;
-                const timer = setTimeout(() => { expired = true; reject(new Error(`${delegate} initialization timed out`)); }, ms);
-                make(delegate).then(model => {
-                    clearTimeout(timer);
-                    if (expired) {
-                        try { model.close(); } catch (_) {}
-                    } else {
-                        resolve(model);
-                    }
-                }, error => { clearTimeout(timer); reject(error); });
-            });
-            try {
-                face.landmarker = await makeWithTimeout("GPU", 25000);
-            } catch (e) {
-                console.warn("GPU FaceLandmarker unavailable or timed out — trying CPU delegate.", e);
-                face.landmarker = await makeWithTimeout("CPU", 35000);
-            }
-            return face.landmarker;
-        })();
-        try { return await face._landmarkerPromise; }
-        catch (error) { face._landmarkerPromise = null; throw error; }
+        if (!face._landmarkerPromise) {
+            face._landmarkerPromise = window.ChakshuCapture.createLandmarker()
+                .then(model => (face.landmarker = model))
+                .catch(error => { face._landmarkerPromise = null; throw error; });
+        }
+        return face._landmarkerPromise;
     }
 
     // Starts a requestAnimationFrame loop feeding the monitor <video> (local or
@@ -4137,6 +4042,17 @@
         const loop = () => {
             if (!face.landmarker || !face.camera) return;
             const now = performance.now();
+            if (face.analyzing && face.source !== "self") {
+                if (now - face.phoneRequestAt > 1000 && state.ws?.readyState === WebSocket.OPEN) {
+                    face.phoneRequestAt = now;
+                    state.ws.send(JSON.stringify({ type: "phone_face_request", target_participant_id: face.source, session: face.sessionStartIso }));
+                }
+                if (now - face.phoneSampleAt < 1000) {
+                    face._raf = requestAnimationFrame(loop);
+                    return;
+                }
+                if (Number.isFinite(face.phoneSampleAt)) resetCaptureReference();
+            }
             let ranInference = false;
             if (face.analyzing && video && video.readyState >= 2 && !video.paused) {
                 if (video.currentTime !== lastVideoTime && now - lastTs >= FACE_INFERENCE_INTERVAL_MS) {
@@ -4234,6 +4150,8 @@
             face.visualTalking = false;
             face.speaking = false;
             face.lastSpeakingSeenAt = 0;
+            face.phoneSampleAt = -Infinity;
+            face.phoneRequestAt = -Infinity;
             face.sessionStartIso = new Date().toISOString();
             attachSpeechMeter();
 
@@ -4271,6 +4189,7 @@
     function stopFaceAnalysis(sendSummary = true) {
         if (!face.analyzing) return;
         face.analyzing = false;
+        face.phoneSampleAt = -Infinity;
         face.targetLandmarks = null;
         face.smoothLandmarks = null;
 
@@ -4356,67 +4275,39 @@
         return { amplitude: window.length < 3 ? 0 : stddev(window) };
     }
 
-    function lmDist(a, b) {
-        return Math.hypot(a.x - b.x, a.y - b.y);
-    }
-    function eyeAspectRatio(lm, idxs) {
-        const v1 = lmDist(lm[idxs[1]], lm[idxs[5]]);
-        const v2 = lmDist(lm[idxs[2]], lm[idxs[4]]);
-        const h = lmDist(lm[idxs[0]], lm[idxs[3]]);
-        return (v1 + v2) / (2.0 * h);
-    }
-
-    // Signed HORIZONTAL gaze position for one eye: how far the iris sits from
-    // the eye's centre, measured in half eye-widths along the HORIZONTAL axis.
-    // +1 = iris at the image-right corner, -1 = image-left corner, 0 = centred.
-    // x/y only (the old metric mixed in depth, read one eye, and had no sign,
-    // so it could never say which way the person looked).
-    function eyeGazeX(lm, eyeIdxs, irisIdx) {
-        const a = lm[eyeIdxs[0]];            // outer corner of this eye
-        const b = lm[eyeIdxs[3]];            // inner corner of this eye
-        const iris = lm[irisIdx];
-        if (!a || !b || !iris) return 0;    // iris landmarks missing -> neutral
-        const half = Math.abs(b.x - a.x) / 2;
-        if (half < 1e-4) return 0;
-        return (iris.x - (a.x + b.x) / 2) / half;
+    function resetCaptureReference() {
+        face.phoneSampleAt = -Infinity;
+        face.history = { lipOpen: [], lipSamples: [] };
+        face.targetLandmarks = null;
+        face.smoothLandmarks = null;
+        face.activeCues.clear();
+        face.calibrated = false;
+        face.observer?.resetReference();
+        const overlay = faceEl("face-overlay");
+        if (overlay) overlay.getContext("2d").clearRect(0, 0, overlay.width, overlay.height);
+        const mesh = faceEl("stage-face-mesh");
+        if (mesh) mesh.hidden = true;
     }
 
-    // ---- per-frame signal extraction ------------------------------------
-    // Landmark measurements for ONE frame, normalised by the inter-ocular
-    // distance so they do not depend on how close the subject sits.
-    function extractFaceSignals(lm, aspectRatio = 1) {
-        lm = lm.map(point => ({ ...point, y: point.y * aspectRatio }));
-        const L = FACE_LANDMARKS;
-        // Stable per-face scale: distance between the outer eye corners.
-        const unit = Math.max(1e-4, lmDist(lm[L.eyeOuterL], lm[L.eyeOuterR]));
-
-        const lipOpen = lmDist(lm[L.lipUpper], lm[L.lipLower]) / unit;
-        const ear = (eyeAspectRatio(lm, L.leftEye) + eyeAspectRatio(lm, L.rightEye)) / 2;
-        // Average image-relative iris offsets. Head rotation and occlusion can
-        // still bias this approximation; this is not calibrated gaze tracking.
-        const gazeX = (eyeGazeX(lm, L.leftEye, L.leftIris) + eyeGazeX(lm, L.rightEye, L.rightIris)) / 2;
-
-        // Geometric landmark cues for subtle expression refinement
-        const browL = ((lm[L.eyeTopL].y - lm[L.browInnerL].y) + (lm[L.eyeTopL].y - lm[L.browOuterL].y)) / 2;
-        const browR = ((lm[L.eyeTopR].y - lm[L.browInnerR].y) + (lm[L.eyeTopR].y - lm[L.browOuterR].y)) / 2;
-        const browEyeRatio = ((browL + browR) / 2) / unit;
-        const lipCenterY = (lm[L.lipUpper].y + lm[L.lipLower].y) / 2;
-        const cornersAvgY = (lm[L.lipLeftCorner].y + lm[L.lipRightCorner].y) / 2;
-        const lipCornerSlope = (lipCenterY - cornersAvgY) / unit;
-        const jawRatio = lmDist(lm[L.noseTip], lm[L.chinBottom]) / unit;
-
-        return { lipOpen, ear, gazeX, geometric: { browEyeRatio, lipCornerSlope, jawRatio } };
-    }
-
-    // Helper: extracts MediaPipe face blendshapes into a fast key-value map
-    function extractFaceBlendshapes(results) {
-        const map = {};
-        if (results && results.faceBlendshapes && results.faceBlendshapes.length && results.faceBlendshapes[0].categories) {
-            for (const cat of results.faceBlendshapes[0].categories) {
-                map[cat.categoryName] = cat.score;
-            }
+    function receivePhoneSample(msg) {
+        if (!face.analyzing || face.source !== msg.from_participant_id || msg.session !== face.sessionStartIso) return;
+        const data = msg.data;
+        if (!data || typeof data.visible !== "boolean") return;
+        if (data.visible && (!data.signals || !["ear", "gazeX", "lipOpen"].every(k => Number.isFinite(data.signals[k])))) return;
+        if (!Number.isFinite(face.phoneSampleAt)) resetCaptureReference();
+        face.phoneSampleAt = performance.now();
+        if (!data.visible) {
+            face.activeCues.clear();
+            face.calibrated = false;
+            face.history = { lipOpen: [], lipSamples: [] };
         }
-        return map;
+        const out = data.visible ? ingestFaceSignals(data.signals, data.blendshapes || {})
+            : face.observer.pause(Date.now(), "Waiting for one clear face");
+        renderFaceLive(out);
+        if (performance.now() - face.lastCameraFeedback >= 500) {
+            face.lastCameraFeedback = performance.now();
+            sendAlignmentFeedback(data.visible ? {status: "tracking"} : {status: "searching", guidance: "Bring one face into view"});
+        }
     }
 
     function onFaceMeshResults(results) {
@@ -4533,6 +4424,8 @@
         };
 
         setMetric(faceEl("face-state"), ready ? "Observing" : out.status === "calibrating" ? "Calibrating eyes" : "Tracking unavailable");
+        const captureLabel = faceEl("face-input-mode");
+        if (captureLabel) captureLabel.textContent = !face.analyzing ? "" : face.source === "self" ? "Local camera" : Number.isFinite(face.phoneSampleAt) ? "Phone camera · before streaming" : "Streamed video";
         setMetric(faceEl("fm-expression"), Object.values(out.actions).some(Number.isFinite) ? (out.active.map(k => labels[k]).join(", ") || "No sustained action") : "Not assessable");
         setMetric(faceEl("face-score"), ready && out.activity !== null ? `${out.activity}/100` : "—");
         const fill = faceEl("face-gauge-fill");

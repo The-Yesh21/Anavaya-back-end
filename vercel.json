@@ -33,7 +33,7 @@
       "destination": "/dashboard/courtroom"
     },
     {
-      "source": "/:file(courtroom\\.js|courtroom\\.css|companion-cam\\.js|node-status\\.js|node-status\\.css|tokens\\.css|tailwind-init\\.js|qrcode\\.min\\.js|invite\\.js|face-observations\\.js|trial-emotion-inference\\.js|trial_emotion_classifier\\.json)",
+      "source": "/:file(courtroom\\.js|courtroom\\.css|companion-cam\\.js|node-status\\.js|node-status\\.css|tokens\\.css|tailwind-init\\.js|qrcode\\.min\\.js|invite\\.js|face-observations\\.js|phone-face-capture\\.js|trial-emotion-inference\\.js|trial_emotion_classifier\\.json)",
       "destination": "/dashboard/:file"
     },
     {

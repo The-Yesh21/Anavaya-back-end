@@ -3502,6 +3502,7 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
                     continue
 
                 bound_participant_id = participant.participant_id
+                websocket.state.court_role = participant.role
                 sockets[participant.participant_id] = websocket
                 session_token = secrets.token_urlsafe(32)
                 _court_session_tokens[(room_id, participant.participant_id)] = session_token
@@ -3535,6 +3536,26 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
                     "type": "error",
                     "detail": "You must join before sending other messages."
                 })
+                continue
+
+            # Local camera measurements are ephemeral and addressed only to a judge.
+            if mtype in ("phone_face_request", "phone_face_sample"):
+                target = msg.get("target_participant_id")
+                session = msg.get("session")
+                if not isinstance(target, str) or not isinstance(session, str) or len(session) > 64:
+                    continue
+                peer = sockets.get(target)
+                if peer is None or peer is websocket:
+                    continue
+                if mtype == "phone_face_request" and websocket.state.court_role != "Judge":
+                    continue
+                if mtype == "phone_face_sample" and (peer.state.court_role != "Judge" or len(raw) > 8192):
+                    continue
+                try:
+                    await peer.send_json({"type": mtype, "from_participant_id": bound_participant_id,
+                                          "session": session, "data": msg.get("data")})
+                except (RuntimeError, WebSocketDisconnect):
+                    pass  # The target may disconnect between lookup and delivery.
                 continue
 
             # --- WebRTC signaling & alignment feedback relay (targeted, not broadcast) --
