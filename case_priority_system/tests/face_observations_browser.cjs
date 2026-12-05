@@ -116,6 +116,19 @@ const modelSmoke = process.argv.includes('--model-smoke');
                 stage.remove();
                 video.srcObject = null;
                 ctx.lineTo = lineTo;
+                // The active judge accepts only the selected phone and current session.
+                F.state.source = "PHONE";
+                const sample = {type: "phone_face_sample", from_participant_id: "PHONE", session: F.state.sessionStartIso,
+                    data: {visible: true, signals: square, blendshapes: base}};
+                await C.pushMessage({...sample, session: "earlier-session"});
+                await C.pushMessage({...sample, from_participant_id: "OTHER"});
+                if (Number.isFinite(F.state.phoneSampleAt)) throw new Error("Accepted unrelated phone sample");
+                now += 50;
+                await C.pushMessage(sample);
+                if (!document.querySelector("#face-input-mode").textContent.includes("before streaming"))
+                    throw new Error("Local phone sample did not drive observations");
+                await C.pushMessage({...sample, data: {visible: false}});
+                if (F.state.observer.lastOutput.status !== "unavailable") throw new Error("Missing phone face retained");
                 F.stop(false);
                 return {calibrated,action,stress,missing,score,speaking,withheld,speechActivity,multiple};
             } finally { Date.now = originalNow; delete performance.now; }
@@ -140,18 +153,49 @@ const modelSmoke = process.argv.includes('--model-smoke');
             const count = await page.evaluate(() => {
                 const model = window.__anavayaFace.state.landmarker;
                 const canvas = document.createElement('canvas'); canvas.width=640;canvas.height=480;
-                const stream = document.createElement('canvas').captureStream();
-                const stage = document.createElement('div');
-                stage.innerHTML = '<video></video><canvas id="stage-face-mesh" hidden></canvas>';
-                document.body.append(stage);
-                stage.querySelector('video').srcObject = stream;
-                video.srcObject = stream;
-                const stageMesh = stage.querySelector('canvas');
                 const ctx = canvas.getContext('2d');ctx.fillStyle='#808080';ctx.fillRect(0,0,640,480);
                 const result = model.detectForVideo(canvas, performance.now());
                 model.close();
                 return result.faceLandmarks.length;
             });
+            // Use a real local MediaStream, model and judge frame loop with a synthetic
+            // transport, so this also exercises opt-in, capture expiry and fallback.
+            await page.evaluate(async () => {
+                const court = window.__anavayaCourt;
+                const face = court.face;
+                face.landmarker = null;
+                face._landmarkerPromise = null;
+                face.camera = null;
+                const canvas = document.createElement("canvas");
+                canvas.width = 320; canvas.height = 240;
+                const stream = canvas.captureStream(12);
+                const context = canvas.getContext("2d");
+                const paint = setInterval(() => context.fillRect(0, 0, 320, 240), 80);
+                const phoneSocket = {readyState: WebSocket.OPEN, bufferedAmount: 0, send(raw) {
+                    const packet = JSON.parse(raw);
+                    if (packet.target_participant_id !== "TEST") throw Error("Wrong observation recipient");
+                    court.pushMessage({...packet, from_participant_id: "PHONE"});
+                }};
+                const phone = window.ChakshuCapture.bindPhone(() => stream, () => phoneSocket);
+                court.state.ws = {readyState: WebSocket.OPEN, send(raw) {
+                    const msg = JSON.parse(raw);
+                    if (msg.type === "phone_face_request") phone.request({...msg, from_participant_id: "TEST"});
+                }};
+                court.state.peers.set("PHONE", {videoTrack:stream.getVideoTracks()[0]});
+                face.source = "PHONE";
+                window.finishCaptureTest = () => {
+                    window.__anavayaFace.stop(false);
+                    clearInterval(paint);
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                await window.__anavayaFace.start();
+            });
+            await page.waitForFunction(() => document.querySelector("#face-input-mode").textContent === "Streamed video");
+            await page.evaluate(() => document.querySelector("#phone-tracking").click());
+            await page.waitForFunction(() => document.querySelector("#face-input-mode").textContent.includes("before streaming"), null, {timeout:45000});
+            await page.evaluate(() => document.querySelector("#phone-tracking").click());
+            await page.waitForFunction(() => document.querySelector("#face-input-mode").textContent === "Streamed video");
+            await page.evaluate(() => window.finishCaptureTest());
             assert.equal(count, 0);
             assert.deepEqual(errors, []);
             console.log('PASS: official MediaPipe runtime/model loaded; real empty-frame inference returns no face. This does not test human accuracy.');

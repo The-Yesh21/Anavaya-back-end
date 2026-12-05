@@ -2,450 +2,92 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#070b12">
-    <title>Chakshu AI — Mobile Optical Feed</title>
-    <meta name="description" content="Connect your mobile camera at 1080p @ 60 FPS to Anavaya's Chakshu AI courtroom engine for high-precision facial mesh and facial movement tracking.">
-    <link rel="canonical" href="https://anavaya.ai/companion-cam.html">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#151715">
+    <title>Chakshu · Phone camera</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="/favicon.ico" sizes="32x32">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <meta property="og:title" content="Chakshu AI — Mobile Optical Feed">
-    <meta property="og:image" content="https://anavaya.ai/og-image.png">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://anavaya.ai/og-image.png">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter+Tight:wght@600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --bg-dark: #070b12;
-            --surface-glass: rgba(15, 23, 42, 0.82);
-            --surface-card: #0f172a;
-            --accent-gold: #c9a227;
-            --accent-gold-glow: rgba(201, 162, 39, 0.35);
-            --emerald: #10b981;
-            --emerald-glow: rgba(16, 185, 129, 0.35);
-            --amber: #f59e0b;
-            --amber-glow: rgba(245, 158, 11, 0.35);
-            --rose: #f43f5e;
-            --cyan: #38bdf8;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --font-display: 'Inter Tight', -apple-system, BlinkMacSystemFont, sans-serif;
-            --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            --font-mono: 'JetBrains Mono', monospace;
-        }
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-        body, html {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: var(--bg-dark);
-            color: var(--text-main);
-            font-family: var(--font-body);
-        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #151715; color: #faf9f2; font: 1rem/1.4 "DM Sans", system-ui, sans-serif; }
         #app-root {
-            position: relative;
-            width: 100%;
-            height: 100vh;
-            height: 100dvh;
-            display: flex;
-            flex-direction: column;
-            overflow: auto;
+            height: 100vh; height: 100dvh; display: grid;
+            grid-template-rows: auto minmax(7rem, 1fr) auto;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
         }
-
-        .companion-header {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 6px 12px;
-            padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-                8px max(14px, env(safe-area-inset-left));
-            border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+        header, footer { padding: 12px clamp(14px, 4vw, 28px); }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        h1 { margin: 0; font: 500 1.25rem Georgia, serif; }
+        .status-pill { display: inline-flex; align-items: center; gap: 7px; font-size: .8rem; color: #dedfd5; }
+        .status-pill::before, .guidance-banner::before {
+            content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a8aca3; flex: none;
         }
-        .header-title {
-            font-family: var(--font-display);
-            font-weight: 800;
-            font-size: 16px;
-        }
-        .camera-status {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 6px 10px;
-        }
+        .online::before, .streaming::before, .optimal::before { background: #91d7ac; }
+        .searching::before { background: #e9c47e; }
+        main { position: relative; min-height: 0; background: #080908; }
+        video { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); display: block; }
+        video.rear { transform: none; }
         #resolution-tag {
-            color: var(--text-muted);
-            font: 500 11px var(--font-mono);
+            position: absolute; right: 10px; bottom: 8px; padding: 3px 7px;
+            background: #101210df; color: #dedfd5; border-radius: 4px; font-size: .68rem;
         }
-        .status-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 10px;
-            border-radius: 17px;
-            background: rgba(15, 23, 42, 0.85);
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-muted);
-            transition: all 0.3s ease;
-            white-space: nowrap;
+        #resolution-tag:empty { display: none; }
+        footer { display: grid; gap: 10px; }
+        .guidance-banner { display: flex; align-items: center; gap: 9px; min-height: 1.6em; font-size: .94rem; }
+        .cam-controls { display: flex; gap: 8px; }
+        button {
+            min-height: 46px; padding: 8px 12px; border: 1px solid #52564d; border-radius: 10px;
+            background: #272a26; color: inherit; line-height: 1.2; font-family: inherit;
+            font-size: .88rem; font-weight: 600; cursor: pointer;
         }
-        .status-pill.online {
-            background: rgba(16, 185, 129, 0.18);
-            border-color: rgba(16, 185, 129, 0.5);
-            color: var(--emerald);
-        }
-        .status-pill.streaming {
-            background: rgba(201, 162, 39, 0.18);
-            border-color: rgba(201, 162, 39, 0.5);
-            color: var(--accent-gold);
-        }
-        .status-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: currentColor;
-            box-shadow: 0 0 8px currentColor;
-        }
-
-        /* Video Stage and Overlay */
-        .stage-container {
-            position: relative;
-            flex: 1 0 0;
-            width: 100%;
-            min-height: 120px;
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: #000000;
-        }
-        #mobile-video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transform: scaleX(-1); /* Front camera mirror by default */
-        }
-        #mobile-video.rear {
-            transform: scaleX(1);
-        }
-        #mobile-hud {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 10;
-        }
-        .emotion-badge {
-            position: absolute;
-            top: 10px;
-            left: max(10px, env(safe-area-inset-left));
-            z-index: 15;
-            display: none;
-            align-items: center;
-            gap: 8px;
-            max-width: calc(100% - 20px);
-            padding: 6px 11px;
-            border-radius: 999px;
-            background: rgba(7, 11, 18, 0.82);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-            font-family: var(--font-mono);
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-main);
-            pointer-events: none;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .emotion-badge.visible {
-            display: inline-flex;
-        }
-        .emotion-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            background: var(--emerald);
-            box-shadow: 0 0 8px currentColor;
-        }
-
-        .guidance-banner {
-            flex: 0 0 auto;
-            margin: 8px max(12px, env(safe-area-inset-right))
-                0 max(12px, env(safe-area-inset-left));
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 8px 10px;
-            background: rgba(10, 14, 23, 0.92);
-            border: 1.5px solid rgba(201, 162, 39, 0.5);
-            border-radius: 16px;
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7), inset 0 1px 1px rgba(255, 255, 255, 0.1);
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            pointer-events: none;
-        }
-        .guidance-banner.optimal {
-            border-color: rgba(16, 185, 129, 0.85);
-            background: rgba(6, 26, 18, 0.94);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8), 0 0 24px rgba(16, 185, 129, 0.35);
-        }
-        .guidance-banner.correcting {
-            border-color: rgba(245, 158, 11, 0.85);
-            background: rgba(28, 18, 6, 0.94);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.8), 0 0 20px rgba(245, 158, 11, 0.28);
-        }
-        .guidance-banner.searching {
-            border-color: rgba(148, 163, 184, 0.45);
-            background: rgba(15, 23, 42, 0.92);
-        }
-        .guidance-icon-box {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            background: rgba(201, 162, 39, 0.15);
-            border: 1px solid rgba(201, 162, 39, 0.4);
-            flex-shrink: 0;
-            transition: all 0.3s ease;
-        }
-        .guidance-banner.optimal .guidance-icon-box {
-            background: rgba(16, 185, 129, 0.22);
-            border-color: rgba(16, 185, 129, 0.6);
-            color: #10b981;
-        }
-        .guidance-banner.correcting .guidance-icon-box {
-            background: rgba(245, 158, 11, 0.22);
-            border-color: rgba(245, 158, 11, 0.6);
-            color: #f59e0b;
-        }
-        .guidance-body {
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-            flex: 1;
-        }
-        .guidance-category {
-            font-size: 10px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: var(--accent-gold);
-            margin-bottom: 2px;
-        }
-        .guidance-banner.optimal .guidance-category {
-            color: #34d399;
-        }
-        .guidance-banner.correcting .guidance-category {
-            color: #fbbf24;
-        }
-        .guidance-text {
-            font-family: var(--font-display);
-            font-size: 14px;
-            font-weight: 800;
-            letter-spacing: 0.02em;
-            color: #ffffff;
-            line-height: 1.3;
-            overflow-wrap: anywhere;
-        }
-
-        .companion-footer {
-            padding: 8px max(12px, env(safe-area-inset-right))
-                max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-        }
-        .cam-controls {
-            display: flex;
-            gap: 6px;
-        }
-        .btn-ctrl {
-            flex: 1 1 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            min-width: 0;
-            min-height: 44px;
-            padding: 4px;
-            border-radius: 21px;
-            background: rgba(15, 23, 42, 0.88);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            color: #ffffff;
-            font-size: 12px;
-            font-weight: 700;
-            cursor: pointer;
-            backdrop-filter: blur(8px);
-            transition: all 0.2s ease;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-        }
-        .btn-ctrl:active {
-            transform: scale(0.96);
-            background: rgba(51, 65, 85, 0.95);
-        }
-        .btn-ctrl.active {
-            background: rgba(201, 162, 39, 0.22);
-            border-color: rgba(201, 162, 39, 0.7);
-            color: #facc15;
-            box-shadow: 0 0 14px rgba(201, 162, 39, 0.3);
-        }
-        .btn-ctrl:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
-        .btn-icon {
-            font-size: 15px;
-        }
-        .btn-ctrl:focus-visible,
-        .btn-grant:focus-visible {
-            outline: 2px solid var(--accent-gold);
-            outline-offset: 2px;
-        }
-        /* Error / Permission Modal */
+        .btn-ctrl { flex: 1; align-items: center; justify-content: center; }
+        #torch-btn { display: none; }
+        button[aria-pressed="true"], #grant-btn { background: #e9d6a9; color: #23251d; }
+        button:disabled { color: #b8bcb1; cursor: default; }
+        button:focus-visible { outline: 3px solid #e9d6a9; outline-offset: 2px; }
         #permission-card {
-            position: absolute;
-            inset: 0;
-            z-index: 60;
-            display: none;
-            flex-direction: column;
-            align-items: center;
-            padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-                max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-            overflow: auto;
-            background: rgba(7, 11, 18, 0.97);
-            text-align: center;
+            display: none; position: fixed; inset: 0; padding: 20px; overflow: auto;
+            background: #151715; flex-direction: column; align-items: center; text-align: center;
         }
-        #permission-card.active {
-            display: flex;
-        }
-        #permission-card > * {
-            flex-shrink: 0;
-        }
-        .perm-icon {
-            font-size: 52px;
-            margin-top: auto;
-            margin-bottom: 16px;
-        }
-        .perm-title {
-            font-family: var(--font-display);
-            font-size: 22px;
-            font-weight: 800;
-            margin-bottom: 8px;
-            color: #ffffff;
-        }
-        .perm-desc {
-            font-size: 14px;
-            color: var(--text-muted);
-            max-width: 330px;
-            line-height: 1.55;
-            margin-bottom: 24px;
-        }
-        .btn-grant {
-            min-height: 44px;
-            margin-bottom: auto;
-            padding: 13px 30px;
-            border-radius: 25px;
-            background: var(--accent-gold);
-            color: #070b12;
-            border: none;
-            font-weight: 800;
-            font-size: 15px;
-            cursor: pointer;
-            box-shadow: 0 6px 20px rgba(201, 162, 39, 0.4);
-            transition: all 0.2s ease;
-        }
-        .btn-grant:active {
-            transform: scale(0.96);
-        }
-        @media (max-width: 380px) {
-            .btn-ctrl {
-                gap: 4px;
-                font-size: 11px;
-                padding: 4px 6px;
-            }
-            .emotion-badge {
-                font-size: 10px;
-                padding: 5px 9px;
-            }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .status-pill, .guidance-banner, .guidance-icon-box, .btn-ctrl, .btn-grant { transition: none; }
+        #permission-card.active { display: flex; }
+        #permission-card h2 { margin: auto 0 0; font: 500 1.7rem Georgia, serif; }
+        #permission-card p { max-width: 32ch; color: #c7c9be; }
+        #grant-btn { margin-bottom: auto; }
+        @media (orientation: landscape) and (max-height: 540px) {
+            #app-root { grid-template-columns: minmax(0, 1fr) minmax(150px, 28%); grid-template-rows: auto 1fr; }
+            main { grid-column: 1; grid-row: 1 / 3; }
+            header, footer { grid-column: 2; flex-wrap: wrap; padding: 8px 12px; }
+            footer { align-content: center; }
+            .cam-controls { flex-direction: column; }
         }
     </style>
 </head>
 <body>
     <div id="app-root">
-        <header class="companion-header">
-            <h1 class="header-title">Phone camera</h1>
-            <div class="camera-status">
-                <span id="resolution-tag"></span>
-                <div id="status-badge" class="status-pill" role="status">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    <span id="status-text">Starting camera…</span>
-                </div>
-            </div>
+        <header>
+            <h1>Chakshu camera</h1>
+            <span id="status-badge" class="status-pill" role="status"><span id="status-text">Starting camera…</span></span>
         </header>
-
-        <!-- Video & HUD Stage -->
-        <main class="stage-container">
+        <main aria-label="Camera preview">
             <video id="mobile-video" autoplay playsinline muted></video>
+            <span id="resolution-tag"></span>
         </main>
-
-        <div id="guidance-banner" class="guidance-banner searching">
-            <div class="guidance-icon-box" id="guidance-icon">🎯</div>
-            <div class="guidance-body">
-                <span class="guidance-category" id="guidance-category">Framing guide</span>
-                <span class="guidance-text" id="guidance-text">Waiting for tracking feedback</span>
-            </div>
-        </div>
-
-        <!-- Bottom Controls -->
-        <footer class="companion-footer">
+        <footer>
+            <div id="guidance-banner" class="guidance-banner waiting" role="status"><span id="guidance-text">Waiting for framing feedback</span></div>
+            <label id="phone-tracking-control"><input type="checkbox" id="phone-tracking"> Use phone camera for tracking</label>
             <div class="cam-controls">
-                <button type="button" id="flip-cam-btn" class="btn-ctrl" title="Switch between front and rear cameras">
-                    <span class="btn-icon">↻</span>
-                    <span>Flip camera</span>
-                </button>
-                <button type="button" id="torch-btn" class="btn-ctrl" title="Toggle flashlight / torch">
-                    <span class="btn-icon">⚡</span>
-                    <span id="torch-label">Torch Off</span>
-                </button>
-                <button type="button" id="footer-voice-btn" class="btn-ctrl active" title="Toggle voice coaching audio">
-                    <span class="btn-icon" id="footer-voice-icon">🔊</span>
-                    <span id="footer-voice-label">Voice Guide</span>
-                </button>
+                <button type="button" id="flip-cam-btn" class="btn-ctrl">Flip camera</button>
+                <button type="button" id="torch-btn" class="btn-ctrl" aria-pressed="false"><span id="torch-label">Torch off</span></button>
+                <button type="button" id="footer-voice-btn" class="btn-ctrl" aria-label="Voice guidance" aria-pressed="false"><span id="footer-voice-label">Voice off</span></button>
             </div>
         </footer>
-
-        <!-- Permissions Card -->
-        <div id="permission-card">
-            <div class="perm-icon" aria-hidden="true">📷</div>
-            <h2 class="perm-title">Camera Permission Required</h2>
-            <p class="perm-desc">Allow camera access to send video to the courtroom.</p>
-            <button type="button" id="grant-btn" class="btn-grant">Enable Camera</button>
-        </div>
+        <section id="permission-card" aria-labelledby="permission-heading">
+            <h2 id="permission-heading">Camera unavailable</h2>
+            <p>Allow camera access in your browser and try again.</p>
+            <button type="button" id="grant-btn">Try camera again</button>
+        </section>
     </div>
-
-
+    <script src="/face-observations.js"></script>
+    <script src="/phone-face-capture.js"></script>
     <script src="/companion-cam.js"></script>
 </body>
 </html>

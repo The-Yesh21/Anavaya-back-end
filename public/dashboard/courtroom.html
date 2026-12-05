@@ -174,6 +174,7 @@
                 <!-- Floating Quick Actions Bar (floats directly above bottom bar) -->
                 <div id="quick-actions-bar" class="quick-actions-bar">
                     <span class="you-are">You are <strong id="you-are-role">—</strong> <span id="device-mode-pill" class="device-mode-pill" style="display:none;"></span></span>
+            <label id="phone-tracking-control" hidden><input type="checkbox" id="phone-tracking"> Use phone camera for tracking</label>
                     <div class="quick-actions" id="quick-actions">
                         <!-- action buttons injected by JS per role -->
                     </div>
@@ -381,6 +382,7 @@
                                 <span class="rail-title">Face &amp; Expression</span>
                                 <i data-lucide="chevron-down" class="rail-chevron"></i>
                             </button>
+                            <small id="face-input-mode"></small>
                             <span id="face-state" class="face-state">Off</span>
                         </div>
                         <div class="panel-collapse face-body" id="face-body">
@@ -490,6 +492,7 @@
     <script src="/invite.js"></script>
     <script src="/face-observations.js"></script>
 
+    <script src="/phone-face-capture.js"></script>
     <script src="/courtroom.js"></script>
     <!-- Google Meet Suite Controller: Syncs drawer, bottom bar, and stage tile enhancements -->
     <script>

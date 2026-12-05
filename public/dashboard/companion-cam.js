@@ -26,11 +26,8 @@
     const torchBtn = document.getElementById("torch-btn");
     const torchLabel = document.getElementById("torch-label");
     const footerVoiceBtn = document.getElementById("footer-voice-btn");
-    const footerVoiceIcon = document.getElementById("footer-voice-icon");
     const footerVoiceLabel = document.getElementById("footer-voice-label");
     const guidanceBanner = document.getElementById("guidance-banner");
-    const guidanceIcon = document.getElementById("guidance-icon");
-    const guidanceCategory = document.getElementById("guidance-category");
     const guidanceText = document.getElementById("guidance-text");
     const resTag = document.getElementById("resolution-tag");
     const permCard = document.getElementById("permission-card");
@@ -58,15 +55,17 @@
         lastBannerKey: "",
 
         // Voice Coaching State
-        voiceEnabled: true,
+        voiceEnabled: false,
         lastSpokenAt: 0,
-        lastGuidanceSpoken: "",
-        speaking: false,
+        correctionSince: 0,
+        correctionSpoken: false,
 
         // Hardware Controls State
         torchActive: false,
         torchSupported: false
     };
+
+    const phoneCapture = window.ChakshuCapture.bindPhone(() => state.localStream, () => state.ws);
 
     function setStatus(text, type = "default") {
         if (!statusText || !statusBadge) return;
@@ -77,107 +76,49 @@
     // =========================================================================
     // VOICE COACHING & AUDIO UNLOCK (Web Speech API)
     // =========================================================================
-    let audioUnlocked = false;
-    function unlockAudioPlayback() {
-        if (audioUnlocked) return;
-        audioUnlocked = true;
-        if ("speechSynthesis" in window) {
-            try {
-                const u = new SpeechSynthesisUtterance("");
-                u.volume = 0;
-                window.speechSynthesis.speak(u);
-            } catch (_) {}
-        }
-    }
-    window.addEventListener("click", unlockAudioPlayback, { once: true, passive: true });
-    window.addEventListener("touchstart", unlockAudioPlayback, { once: true, passive: true });
+    const canSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
     function updateVoiceUI() {
-        if (footerVoiceBtn) {
-            footerVoiceBtn.className = "btn-ctrl " + (state.voiceEnabled ? "active" : "");
-            if (footerVoiceIcon) {
-                footerVoiceIcon.textContent = state.voiceEnabled ? "🔊" : "🔇";
-            }
-            if (footerVoiceLabel) {
-                footerVoiceLabel.textContent = state.voiceEnabled ? "Voice On" : "Voice Muted";
-            }
-        }
+        footerVoiceBtn.disabled = !canSpeak;
+        footerVoiceBtn.setAttribute("aria-pressed", String(state.voiceEnabled));
+        footerVoiceLabel.textContent = canSpeak
+            ? (state.voiceEnabled ? "Voice on" : "Voice off")
+            : "Voice unavailable";
+    }
+
+    function speak(text) {
+        const synth = window.speechSynthesis;
+        if (synth.speaking || synth.pending) return false;
+        const locale = (navigator.languages || [navigator.language]).find(lang => /^en\b/i.test(lang));
+        const english = synth.getVoices().filter(v => /^en\b/i.test(v.lang));
+        const preferred = english.find(v => v.lang.toLowerCase() === locale?.toLowerCase())
+            || english.find(v => v.default) || english.find(v => v.localService) || english[0];
+        const line = new SpeechSynthesisUtterance(text);
+        if (preferred) line.voice = preferred;
+        line.lang = preferred?.lang || locale || "en";
+        line.rate = 0.96;
+        synth.speak(line);
+        state.lastSpokenAt = Date.now();
+        return true;
     }
 
     function toggleVoiceGuide() {
-        unlockAudioPlayback();
         state.voiceEnabled = !state.voiceEnabled;
-        if (!state.voiceEnabled) {
-            if ("speechSynthesis" in window) {
-                try { window.speechSynthesis.cancel(); } catch (_) {}
-            }
-            state.speaking = false;
-        }
         updateVoiceUI();
-    }
-
-    function speakVoiceCommand(spokenText) {
-        if (!state.voiceEnabled) return;
-        if (!spokenText) return;
-        if (!("speechSynthesis" in window)) return;
-
-        const now = Date.now();
-        const timeSince = now - state.lastSpokenAt;
-
-        // Throttle speech to at most once every 3.5 - 4.0 seconds to prevent chatter
-        if (spokenText === state.lastGuidanceSpoken && timeSince < 4000) {
-            return;
-        }
-        if (timeSince < 3500) {
-            return;
-        }
-
-        try {
-            // Cancel previous utterance before speaking a new command
+        if (state.voiceEnabled) {
+            state.correctionSpoken = false;
+            speak("Voice guidance is on.");
+        } else {
             window.speechSynthesis.cancel();
-
-            const utterance = new SpeechSynthesisUtterance(spokenText);
-            utterance.rate = 1.02;
-            utterance.pitch = 1.0;
-            utterance.volume = 1.0;
-            utterance.lang = "en-US";
-
-            utterance.onstart = () => {
-                state.speaking = true;
-                updateVoiceUI();
-            };
-            utterance.onend = () => {
-                state.speaking = false;
-                updateVoiceUI();
-            };
-            utterance.onerror = () => {
-                state.speaking = false;
-                updateVoiceUI();
-            };
-
-            state.lastSpokenAt = now;
-            state.lastGuidanceSpoken = spokenText;
-            window.speechSynthesis.speak(utterance);
-        } catch (e) {
-            console.warn("Speech synthesis failure:", e);
-            state.speaking = false;
-            updateVoiceUI();
         }
     }
 
-    // =========================================================================
-    // GUIDANCE BANNER & HUD LOGIC
-    // =========================================================================
-    function updateGuidanceBannerUI(instruction, mode, icon = "🎯", category = "Biometric Face Alignment") {
-        if (!guidanceBanner || !guidanceText) return;
-        const key = `${mode}|${icon}|${category}|${instruction}`;
+    function updateGuidanceBannerUI(instruction, mode) {
+        const key = mode + instruction;
         if (state.lastBannerKey === key) return;
         state.lastBannerKey = key;
-
         guidanceBanner.className = "guidance-banner " + mode;
         guidanceText.textContent = instruction;
-        if (guidanceIcon) guidanceIcon.textContent = icon;
-        if (guidanceCategory) guidanceCategory.textContent = category;
     }
 
     function handleAlignmentFeedback(alignment) {
@@ -190,13 +131,26 @@
     function processAlignmentFeedback(alignment) {
         if (!alignment) return;
         if (alignment.status === "tracking" || alignment.isOptimal) {
-            updateGuidanceBannerUI("Tracking your face", "optimal", "●", "Camera feed");
+            updateGuidanceBannerUI("Face in frame", "optimal");
             state.lastCorrection = "";
         } else if (alignment.status === "searching") {
-            const prompt = alignment.guidance || "Bring one face into view";
-            updateGuidanceBannerUI(prompt, "searching", "◎", "Camera feed");
-            if (state.lastCorrection !== prompt) speakVoiceCommand(prompt);
-            state.lastCorrection = prompt;
+            const prompts = {
+                "Keep one person in the frame": "Keep just one person in view.",
+                "Adjust the camera so both eyes and the mouth are visible": "Tilt the phone so both eyes and your mouth are in view.",
+                "Bring the face into view and check the lighting": "Face the camera in good light."
+            };
+            const prompt = prompts[alignment.guidance] || alignment.guidance || "Bring your face into view.";
+            updateGuidanceBannerUI(prompt, "searching");
+            const now = Date.now();
+            if (state.lastCorrection !== prompt) {
+                state.lastCorrection = prompt;
+                state.correctionSince = now;
+                state.correctionSpoken = false;
+            }
+            if (state.voiceEnabled && !document.hidden && !state.correctionSpoken
+                && now - state.correctionSince >= 1200 && now - state.lastSpokenAt >= 6000) {
+                state.correctionSpoken = speak(prompt);
+            }
         }
     }
 
@@ -225,6 +179,7 @@
     function updateTorchUI() {
         if (!torchBtn || !torchLabel) return;
         torchBtn.className = "btn-ctrl " + (state.torchActive ? "active" : "");
+        torchBtn.setAttribute("aria-pressed", String(state.torchActive));
         torchLabel.textContent = state.torchActive ? "Torch On" : "Torch Off";
     }
 
@@ -436,7 +391,7 @@
     function resetFeedbackState() {
         clearTimeout(state.feedbackTimer);
         state.lastCorrection = "";
-        updateGuidanceBannerUI("Waiting for tracking feedback", "searching", "◎", "Camera feed");
+        updateGuidanceBannerUI("Waiting for framing feedback", "waiting");
     }
 
     function connectSignaling() {
@@ -500,6 +455,7 @@
 
     async function handleSignalingMessage(msg) {
         switch (msg.type) {
+            case "phone_face_request": phoneCapture.request(msg); return;
             case "room_state": {
                 state.myId = msg.me ? msg.me.participant_id : "";
                 state.sessionToken = msg.session_token || "";
@@ -671,7 +627,6 @@
     // =========================================================================
     if (flipCamBtn) {
         flipCamBtn.addEventListener("click", () => {
-            unlockAudioPlayback();
             state.facingMode = state.facingMode === "user" ? "environment" : "user";
             initCamera();
         });
@@ -679,7 +634,6 @@
 
     if (torchBtn) {
         torchBtn.addEventListener("click", () => {
-            unlockAudioPlayback();
             toggleTorch();
         });
     }
@@ -690,7 +644,6 @@
 
     if (grantBtn) {
         grantBtn.addEventListener("click", () => {
-            unlockAudioPlayback();
             initCamera();
         });
     }
@@ -711,6 +664,8 @@
     });
 
     window.addEventListener("pagehide", () => {
+        clearTimeout(state.feedbackTimer);
+        if (state.voiceEnabled && canSpeak) window.speechSynthesis.cancel();
         if (state.reconnectTimer) {
             clearTimeout(state.reconnectTimer);
             state.reconnectTimer = null;

@@ -29,6 +29,14 @@
             this.windows = [];
             this.lastOutput = this.unavailable("Waiting for a clear face");
         }
+        resetReference() {
+            this.baseline = null;
+            this.samples = [];
+            this.calibrationMs = 0;
+            this.lastValid = null;
+            this.pause(Date.now(), "Camera source changed");
+            this.last = null;
+        }
         unavailable(reason) {
             return { status: "unavailable", reason, stress: null, emotion: null,
                 activity: null, actions: {}, active: [], blinkRate: null, gaze: "Unavailable" };
