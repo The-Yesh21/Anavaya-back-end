@@ -226,7 +226,7 @@ function CaseWorkspaceInner(
                     Select or open a judicial docket
                   </Heading>
                   <Text color="secondary" justify="center">
-                    Choose a case from the docket list, create a structured multi-document dossier, or triage a single court filing directly.
+                    Select an existing case to explore its evidence and priority. Choose Create New Case to start your own, or open the Courtroom tab to join a trial.
                   </Text>
                 </VStack>
 
@@ -335,7 +335,7 @@ function CaseWorkspaceInner(
           Deterministic Triage
         </Heading>
         <Text type="supporting" color="secondary">
-          Deterministically merges facts across documents and executes the CART Decision Tree once.
+          After adding evidence, run the analysis. Open the Analysis tab to see which facts contributed to the case priority.
         </Text>
         <Button
           label="Analyze All Documents"

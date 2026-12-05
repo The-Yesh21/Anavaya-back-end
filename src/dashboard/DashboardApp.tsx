@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { SideNav, SideNavHeading, SideNavItem } from "@astryxdesign/core/SideNav";
@@ -40,7 +40,6 @@ import type {
   CourtroomSession,
   DelayPrecedent,
   ExcelCaseRow,
-  PathInfo,
   RegistryCase,
   SystemStatusInfo,
   TreeNode,
@@ -59,7 +58,6 @@ import {
   fetchCourtrooms,
   fetchDecisionTree,
   fetchDelayPrecedents,
-  fetchDocumentDecisionPath,
   fetchExcelCases,
   fetchSystemStatus,
   priorityBadgeVariant,
@@ -101,7 +99,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const [activeCase, setActiveCase] = useState<CaseDetail | null>(null);
   const [caseAnalysis, setCaseAnalysis] = useState<WholeCaseAnalysis | null>(null);
   const [caseInsights, setCaseInsights] = useState<CaseInsights | null>(null);
-  const [docPathInfo, setDocPathInfo] = useState<PathInfo | null>(null);
+  const bundleRequest = useRef(0);
   const [isLoadingCase, setIsLoadingCase] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>("case-tab");
@@ -182,33 +180,29 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const loadCaseBundle = useCallback(async (caseId: string) => {
     setIsLoadingCase(true);
-    setDocPathInfo(null);
+    const request = ++bundleRequest.current;
     try {
       const detail = await fetchCaseDetail(caseId);
-      setActiveCase(detail);
+      if (request !== bundleRequest.current) return;
 
       const [analysis, insights] = await Promise.all([
         fetchCaseAnalysis(caseId),
         fetchCaseInsights(caseId),
       ]);
+      if (request !== bundleRequest.current) return;
+      setActiveCase(detail);
       setCaseAnalysis(analysis || detail.case_level || null);
       setCaseInsights(insights);
 
-      if (!insights?.path?.path_node_ids?.length && detail.documents.length > 0) {
-        const firstAnalysed = detail.documents.find((d) => d.priority) || detail.documents[0];
-        if (firstAnalysed?.filename) {
-          const fallbackPath = await fetchDocumentDecisionPath(firstAnalysed.filename);
-          setDocPathInfo(fallbackPath);
-        }
-      }
     } catch (err) {
+      if (request !== bundleRequest.current) return;
       showToast({
         body: err instanceof Error ? err.message : `Failed to load case ${caseId}`,
         type: "error",
         uniqueID: `load-${caseId}`,
       });
     } finally {
-      setIsLoadingCase(false);
+      if (request === bundleRequest.current) setIsLoadingCase(false);
     }
   }, [showToast]);
 
@@ -312,24 +306,9 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     activeCase?.aggregate_priority ||
     null;
 
-  const activePathNodeIds = useMemo(() => {
-    if (caseInsights?.path?.path_node_ids?.length) {
-      return caseInsights.path.path_node_ids;
-    }
-    if (caseAnalysis?.path_node_ids?.length) {
-      return caseAnalysis.path_node_ids;
-    }
-    if (docPathInfo?.path_node_ids?.length) {
-      return docPathInfo.path_node_ids;
-    }
-    return [];
-  }, [caseInsights, caseAnalysis, docPathInfo]);
-
-  const activePathSteps = useMemo(() => {
-    if (caseInsights?.path?.path_steps?.length) return caseInsights.path.path_steps;
-    if (caseAnalysis?.path_steps?.length) return caseAnalysis.path_steps;
-    return docPathInfo?.path_steps || [];
-  }, [caseInsights, caseAnalysis, docPathInfo]);
+  const caseDecision = caseAnalysis || activeCase?.case_level;
+  const activePathSteps = caseDecision?.path_steps?.length
+    ? caseDecision.path_steps : caseInsights?.path?.path_steps || [];
 
   async function handleCreateCase(title: string, firFile: File | null) {
     setIsBusy(true);
@@ -808,7 +787,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 isLoading={isLoadingTree}
                 caseTitle={activeCase ? cleanFileTitle(activeCase.title) || activeCase.case_id : undefined}
                 activePriority={activePriority || undefined}
-                activePathNodeIds={activePathNodeIds}
+                key={activeCase?.case_id}
+                decision={caseDecision}
                 activePathSteps={activePathSteps}
               />
             ) : (

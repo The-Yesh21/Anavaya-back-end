@@ -242,3 +242,34 @@
     }
   }
 }
+
+.decision-explorer { display:flex; flex-direction:column; gap:12px; height:100%; min-height:0; padding:clamp(12px,2vw,28px); overflow:auto; }
+.decision-explorer header h2 { font-size:clamp(1.15rem,2vw,1.55rem); margin:0; }
+.decision-explorer header p { max-width:85ch; line-height:1.5; margin:.35rem 0 0; }
+.decision-explorer small { opacity:.82; }
+.decision-tools,.decision-tools > div { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.decision-tools { justify-content:space-between; }
+.decision-tools button { display:inline-flex; gap:6px; align-items:center; min-height:36px; padding:4px 10px; border:1px solid color-mix(in srgb,currentColor 24%,transparent); border-radius:6px; }
+.decision-tools button[aria-pressed=true] { border-color:var(--color-accent); font-weight:650; }
+.decision-viewport { flex:1 0 220px; position:relative; overflow:hidden; isolation:isolate; touch-action:none; overscroll-behavior:contain; user-select:none; cursor:grab; border-block:1px solid color-mix(in srgb,currentColor 20%,transparent); }
+.decision-viewport:active { cursor:grabbing; }
+.decision-world { position:absolute; top:0; left:0; transform-origin:0 0; }
+.decision-world svg { position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.decision-world path { stroke:currentColor; opacity:.6; stroke-width:2; fill:none; }
+.decision-node { display:flex; position:absolute; justify-content:center; align-items:flex-start; flex-direction:column; padding:6px 14px; border-radius:8px; border:1px solid color-mix(in srgb,currentColor 40%,transparent); text-align:left; line-height:1.2; cursor:pointer; }
+.decision-node small { font-size:11px; }
+.decision-node strong { font-size:14px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.decision-node[aria-pressed=true] { border:2px solid var(--color-accent); background:color-mix(in srgb,var(--color-accent) 9%,transparent); }
+.decision-explorer footer p { margin:3px 0; }
+@media(prefers-reduced-motion:no-preference){ .decision-node[data-replay=true] { animation:decision-appear .25s both; } @keyframes decision-appear { from {opacity:0} to {opacity:1} } }
+
+.decision-verdict { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.decision-node[data-priority=high] { border-left:4px solid #ed7467; }
+.decision-node[data-priority=medium] { border-left:4px solid #dba939; }
+.decision-node[data-priority=low] { border-left:4px solid #73ab69; }
+/* Keep the recorded branch legible against the surrounding model. */
+.decision-world[data-has-trace=true] .decision-node[data-case-route=false] { opacity:.55; }
+.decision-world path[data-case-route=true] { stroke:var(--color-accent); stroke-width:4px; vector-effect:non-scaling-stroke; opacity:1; }
+.decision-world .decision-node[data-case-route=true] { border:2px solid var(--color-accent); background:color-mix(in srgb,var(--color-accent) 16%,var(--color-surface,Canvas)); }
+.decision-world .decision-node[data-case-route=true] small { opacity:1; font-weight:650; }
+.decision-tools button:disabled { opacity:.45; }

@@ -98,6 +98,11 @@ export interface RegistryCase {
 }
 
 export interface PathStep {
+  direction?: string;
+  type?: string;
+  result?: string;
+  title?: string;
+  case_value?: string;
   node_id: number;
   feature?: string;
   feature_clean?: string;
