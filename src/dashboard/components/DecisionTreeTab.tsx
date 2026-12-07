@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Maximize2, RotateCcw } from "lucide-react";
 import archivedTree from "../../../public/dashboard/api/tree.json";
@@ -25,8 +26,7 @@ interface GraphNode {
   model?: TreeNode;
 }
 
-const nodeWidth = 224;
-const nodeHeight = 64;
+
 type Point = { x: number; y: number };
 type View = Point & { scale: number };
 
@@ -81,6 +81,16 @@ function followsTrace(root: TreeNode | null, steps: PathStep[], priority?: strin
   return false;
 }
 
+function BranchSpark({curve, delay, duration}: {curve: string; delay: number; duration: number}) {
+  const motion = useRef<SVGAnimateMotionElement>(null);
+  useLayoutEffect(() => {
+    motion.current?.beginElementAt(delay / 1000);
+  }, [curve, delay, duration]);
+  return <circle r={5} className="graph-spark">
+    <animateMotion ref={motion} path={curve} begin="indefinite" dur={`${duration}ms`} fill="freeze"/>
+  </circle>;
+}
+
 export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority, decision, activePathSteps}: Props) {
   const [mode, setMode] = useState<"path" | "all">("all");
   const matchingTree = useMemo(() => [treeData, archivedTree as TreeNode].find(tree =>
@@ -92,51 +102,66 @@ export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority,
   const [replay, setReplay] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({x: 0, y: 0, scale: 1});
+  const [availableWidth, setAvailableWidth] = useState(640);
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const measure = () => setAvailableWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const gap = 16;
+  const count = Math.max(1, activePathSteps.length);
+  const hasRoute = activePathSteps.length > 0;
+  const nodeWidth = hasRoute ? Math.max(76, Math.min(188, (availableWidth - 32 - gap * (count - 1)) / count)) : 224;
+  const nodeHeight = path ? 144 : 76;
   const graph = useMemo(() => {
     const nodes: GraphNode[] = [];
     if (path) {
       activePathSteps.forEach((step, i) => {
-        const n: GraphNode = { id: step.node_id, x: 0, y: i * 88, step, label: stepLabel(step),
+        const n: GraphNode = { id: step.node_id, x: i * (nodeWidth + gap), y: 0, step, label: stepLabel(step),
           caption: step.type === "leaf" ? "Case priority" : `Check ${i + 1} · ${step.result || step.branch || "Evaluated"}` };
         if (i) n.parent = nodes[i - 1]!;
         nodes.push(n);
       });
     } else if (fullTree) {
-      let leaf = 0;
-      function place(model: TreeNode, depth: number, parent?: GraphNode): GraphNode {
-        const n: GraphNode = { id: model.id, x: depth * 286, y: 0, model,
-          label: model.type === "leaf" ? `${model.predicted_class} priority` : model.readable_condition || model.name,
+      // Lay out each subtree independently. Its shape stays fixed across cases and zoom levels.
+      function place(model: TreeNode, depth: number, parent?: GraphNode): GraphNode[] {
+        const n: GraphNode = { id: model.id, x: depth * (nodeWidth + 36), y: 0, model,
+          label: model.type === "leaf" ? `${model.predicted_class} priority` : model.name,
           caption: model.type === "leaf" ? "Outcome" : "Decision rule" };
+        if (parent) n.parent = parent;
         const step = traceById.get(model.id);
         if (matchingTree && step) {
           n.step = step;
           n.label = stepLabel(step);
           n.caption = step.type === "leaf" ? "Assigned priority" : `Case path · ${step.result || step.branch || "Evaluated"}`;
         }
-        if (parent) n.parent = parent;
-        nodes.push(n);
-        const kids = (model.children || []).map(child => place(child, depth + 1, n));
-        n.y = kids.length ? (kids[0]!.y + kids[kids.length - 1]!.y) / 2 : leaf++ * 86;
-        return n;
-      }
-      place(fullTree, 0);
-      if (matchingTree) {
-        // Keep the case route on a vertical spine; preserve sibling order at each level.
-        const centers = new Map(nodes.filter(n => n.step).map(n => [n.x, n.y]));
-        const lastCenter = centers.get(Math.max(...centers.keys())) ?? 0;
-        for (const n of nodes) {
-          const depth = n.x / 286;
-          n.x = (n.y - (centers.get(n.x) ?? lastCenter)) * (nodeWidth + 36) / 86;
-          n.y = depth * 100;
+        const [upper = [], lower = []] = (model.children || []).map(child => place(child, depth + 1, n));
+        if (upper.length && lower.length) {
+          const bottom = new Map<number, number>();
+          for (const child of upper) bottom.set(child.x, Math.max(bottom.get(child.x) ?? -Infinity, child.y));
+          let separation = 0;
+          for (const child of lower) {
+            const edge = bottom.get(child.x);
+            if (edge !== undefined) separation = Math.max(separation, edge - child.y + nodeHeight + 16);
+          }
+          for (const child of upper) child.y -= separation / 2;
+          for (const child of lower) child.y += separation / 2;
         }
-        const left = Math.min(...nodes.map(n => n.x));
-        for (const n of nodes) n.x -= left;
+        return [n, ...upper, ...lower];
       }
+      nodes.push(...place(fullTree, 0));
+      const top = Math.min(...nodes.map(n => n.y));
+      for (const n of nodes) n.y -= top;
+
     }
     return {nodes, width: Math.max(0, ...nodes.map(n => n.x)) + nodeWidth,
       height: Math.max(0, ...nodes.map(n => n.y)) + nodeHeight};
-  }, [path, activePathSteps, fullTree, matchingTree, traceById]);
-  const fit = useCallback((overview = true) => {
+  }, [path, activePathSteps, fullTree, matchingTree, traceById, nodeWidth, nodeHeight]);
+  const fit = useCallback((overview = false) => {
     const el = viewport.current;
     if (!el) return;
     const w = el.clientWidth, h = el.clientHeight;
@@ -151,8 +176,8 @@ export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority,
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => fit(false));
-    observer.observe(el); fit(false);
+    const observer = new ResizeObserver(() => fit());
+    observer.observe(el); fit();
     return () => observer.disconnect();
   }, [fit]);
 
@@ -206,6 +231,9 @@ export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority,
       el.removeEventListener("click",click,true);
     };
   }, []);
+  // Each arrival lights its station before the next connection starts to draw.
+  const travelMs = Math.min(500, 3000 / Math.max(1, count - 1));
+  const startMs = 150;
   const inspect = graph.nodes.find(n => n.id === selected) || graph.nodes[0];
   function zoom(factor: number) {
     const el = viewport.current;
@@ -220,32 +248,48 @@ export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority,
       {!activePathSteps.length && activePriority && <p>The individual decision steps were not saved for this case.</p>}
     </header>
     <div className="decision-tools">
-      <div>{activePathSteps.length > 0 && <button aria-pressed={path} onClick={() => {setMode("path"); setSelected(null);}}>Case path</button>}
+      <div>{activePathSteps.length > 0 && <button aria-pressed={path} onClick={() => {setMode("path"); setSelected(null);}}>Case graph</button>}
         <button disabled={!!activePathSteps.length && !matchingTree} aria-pressed={!path} onClick={() => {setMode("all"); setSelected(null);}}>Full model tree</button></div>
       <div><button aria-label="Zoom out" onClick={() => zoom(1/1.25)}><Minus size={16}/></button>
         <button aria-label="Zoom in" onClick={() => zoom(1.25)}><Plus size={16}/></button>
         <button onClick={() => fit()}><Maximize2 size={15}/> Fit view</button>
-        {path && <button onClick={() => {setReplay(r => r+1);fit(false);}}><RotateCcw size={15}/> Replay</button>}</div>
+        {hasRoute && <button onClick={() => {setReplay(r => r+1);fit(false);}}><RotateCcw size={15}/> Replay</button>}</div>
     </div>
     {activePathSteps.length > 0 && !matchingTree && !isLoading && <small>Only the recorded branch is available for this version of the decision tree.</small>}
     <div ref={viewport} className="decision-viewport" aria-label={path ? "Saved case decision path" : "Full decision tree"}>
       {!graph.nodes.length && <p>{isLoading ? "Loading the tree…" : "Tree unavailable."}</p>}
-      <div key={replay} className="decision-world" data-has-trace={activePathSteps.length > 0} style={{width:graph.width,height:graph.height,transform:`translate(${view.x}px,${view.y}px) scale(${view.scale})`}}>
+      <div key={mode + replay} className="decision-world" data-path-graph={path} data-has-trace={activePathSteps.length > 0} style={{width:graph.width,height:graph.height,transform:`translate(${view.x}px,${view.y}px) scale(${view.scale})`}}>
         <svg width={graph.width} height={graph.height} aria-hidden="true">
           {graph.nodes.map(n => {
             const p = n.parent;
             if (!p) return null;
-            const x = p.x+nodeWidth, y = p.y+nodeHeight/2, endY = n.y+nodeHeight/2;
-            return <path key={n.id} data-case-route={!!n.step && !!p.step} d={path || matchingTree ? `M${p.x+nodeWidth/2} ${p.y+nodeHeight} C${p.x+nodeWidth/2} ${(p.y+nodeHeight+n.y)/2},${n.x+nodeWidth/2} ${(p.y+nodeHeight+n.y)/2},${n.x+nodeWidth/2} ${n.y}` : `M${x} ${y} C${x+30} ${y},${n.x-30} ${endY},${n.x} ${endY}`}/>;
+            const x = p.x + (path ? nodeWidth/2 : nodeWidth);
+            const endX = n.x + (path ? nodeWidth/2 : 0);
+            const y = p.y + (path ? 20 : nodeHeight/2);
+            const endY = n.y + (path ? 20 : nodeHeight/2);
+            const mid = (x + endX) / 2;
+            const d = `M${x} ${y} C${mid} ${y},${mid} ${endY},${endX} ${endY}`;
+            if (n.step && p.step) {
+              const i = activePathSteps.indexOf(n.step);
+              return <g key={n.id} className="graph-connection" style={{
+                "--depart": `${startMs + (i-1)*travelMs}ms`, "--travel-time": `${travelMs}ms`,
+              } as CSSProperties}>
+                <path d={d} className="graph-track"/>
+                <path d={d} data-case-route="true" pathLength={1} className="graph-trail"/>
+                <BranchSpark curve={d} delay={startMs + (i-1)*travelMs} duration={travelMs}/>
+              </g>;
+            }
+            return <path key={n.id} data-case-route="false" d={d}/>;
           })}
         </svg>
-        {graph.nodes.map((n,i) => <button key={n.id} className="decision-node" data-case-route={!!n.step} aria-pressed={inspect?.id===n.id}
-          title={n.label} style={{left:n.x,top:n.y,width:nodeWidth,height:nodeHeight,animationDelay:path && replay ? `${i*110}ms` : undefined}}
-          data-priority={(n.step?.type === "leaf" ? n.step.result || n.step.branch : n.model?.predicted_class)?.toLowerCase()} data-replay={path && replay>0} onClick={() => setSelected(n.id)}>
-          <small>{n.caption}</small><strong>{n.label}</strong></button>)}
+        {graph.nodes.map(n => <button key={n.id} className="decision-node" data-case-route={!!n.step} aria-pressed={inspect?.id===n.id}
+          title={n.label} style={{left:n.x,top:n.y,width:nodeWidth,height:nodeHeight,"--arrival": `${startMs+(n.step ? activePathSteps.indexOf(n.step) : 0)*travelMs}ms`} as CSSProperties}
+          data-priority={(n.step?.type === "leaf" ? n.step.result || n.step.branch : n.model?.predicted_class)?.toLowerCase()} onClick={() => setSelected(n.id)}>
+          {path && n.step && <span aria-hidden="true" className="graph-station">{n.step?.type === "leaf" ? "✓" : activePathSteps.indexOf(n.step)+1}</span>}
+          <small>{path ? (n.step?.type === "leaf" ? "Outcome" : n.step?.result || n.step?.branch) : n.caption}</small><strong>{n.label}</strong></button>)}
       </div>
     </div>
-    <footer><small>Drag to pan. Scroll or pinch inside the tree to zoom.</small>
+    <footer><small>{matchingTree && !path ? "Zoom out to explore other branches. Fit view returns to the case path." : "Drag to pan. Scroll or pinch inside the graph to zoom."}</small>
       {inspect && <p><strong>{inspect.step ? "Case path" : "Model node "+inspect.id}</strong> · {inspect.label}
         {inspect.step?.result && inspect.step.type !== "leaf" && ` · ${inspect.step.result}`}
         {inspect.model && ` · ${inspect.model.samples} training samples`}</p>}

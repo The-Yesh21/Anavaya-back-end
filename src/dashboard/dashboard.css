@@ -261,7 +261,6 @@
 .decision-node strong { font-size:14px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .decision-node[aria-pressed=true] { border:2px solid var(--color-accent); background:color-mix(in srgb,var(--color-accent) 9%,transparent); }
 .decision-explorer footer p { margin:3px 0; }
-@media(prefers-reduced-motion:no-preference){ .decision-node[data-replay=true] { animation:decision-appear .25s both; } @keyframes decision-appear { from {opacity:0} to {opacity:1} } }
 
 .decision-verdict { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
 .decision-node[data-priority=high] { border-left:4px solid #ed7467; }
@@ -273,3 +272,44 @@
 .decision-world .decision-node[data-case-route=true] { border:2px solid var(--color-accent); background:color-mix(in srgb,var(--color-accent) 16%,var(--color-surface,Canvas)); }
 .decision-world .decision-node[data-case-route=true] small { opacity:1; font-weight:650; }
 .decision-tools button:disabled { opacity:.45; }
+
+.decision-world[data-path-graph=true] .decision-node[data-case-route=true] {
+  align-items:center; justify-content:flex-start; gap:5px; padding:0 2px;
+  border:0; border-radius:0; background:transparent; text-align:center;
+}
+.decision-world[data-path-graph=true] .decision-node strong {
+  display:block; overflow:visible; font-size:14px; line-height:1.3; overflow-wrap:anywhere;
+}
+.graph-station {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%;
+  background:var(--color-accent); color:var(--color-on-accent,#211b0f); font-weight:700;
+}
+.decision-node[aria-pressed=true] .graph-station { outline:1px solid currentColor; outline-offset:-4px; }
+.decision-world[data-path-graph=true] .decision-node small { margin-top:4px; font-size:13px; }
+
+.graph-connection .graph-track { opacity:.25; }
+.graph-spark { display:none; fill:var(--color-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .graph-trail {
+    stroke-dasharray:1; stroke-linecap:round;
+    animation:graph-draw var(--travel-time) linear var(--depart) both;
+  }
+  .graph-spark {
+    display:block;
+    animation:graph-travel var(--travel-time) linear var(--depart) both;
+  }
+  .graph-station {
+    animation:graph-arrival 460ms ease-out var(--arrival) both;
+  }
+  @keyframes graph-draw { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
+  @keyframes graph-travel {
+    0% { opacity:0; }
+    3%,97% { opacity:1; }
+    100% { opacity:0; }
+  }
+  @keyframes graph-arrival {
+    0% { opacity:.6; transform:scale(.94); }
+    35% { opacity:1; transform:scale(1.09); box-shadow:0 0 0 4px color-mix(in srgb,var(--color-accent) 32%,transparent); }
+    100% { opacity:1; transform:scale(1); box-shadow:0 0 0 12px transparent; }
+  }
+}

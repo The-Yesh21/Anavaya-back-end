@@ -213,7 +213,7 @@ async def warmup_ollama_endpoint():
 
 
 @app.get("/api/ollama/status")
-async def ollama_status():
+def ollama_status():
     """Check whether the Ollama daemon is reachable and the model is loaded."""
     try:
         from case_priority_system.scripts.inference_pipeline import (
