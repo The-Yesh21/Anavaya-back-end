@@ -33,6 +33,10 @@
         #resolution-tag:empty { display: none; }
         footer { display: grid; gap: 10px; }
         .guidance-banner { display: flex; align-items: center; gap: 9px; min-height: 1.6em; font-size: .94rem; }
+        footer details { font-size: .85rem; color: #dedfd5; }
+        footer summary { cursor: pointer; padding-block: 5px; }
+        footer details p { max-width: 52ch; margin: .4em 0; }
+        footer { overflow-y: auto; }
         .cam-controls { display: flex; gap: 8px; }
         button {
             min-height: 46px; padding: 8px 12px; border: 1px solid #52564d; border-radius: 10px;
@@ -74,6 +78,11 @@
         <footer>
             <div id="guidance-banner" class="guidance-banner waiting" role="status"><span id="guidance-text">Waiting for framing feedback</span></div>
             <label id="phone-tracking-control"><input type="checkbox" id="phone-tracking"> Use phone camera for tracking</label>
+            <details>
+                <summary>How to use this camera</summary>
+                <p>Keep this page open and frame one face with both eyes visible. The judge selects this camera and starts analysis from the courtroom.</p>
+                <p>Enable phone tracking to measure facial movement before video compression. Turn on Voice for spoken framing tips.</p>
+            </details>
             <div class="cam-controls">
                 <button type="button" id="flip-cam-btn" class="btn-ctrl">Flip camera</button>
                 <button type="button" id="torch-btn" class="btn-ctrl" aria-pressed="false"><span id="torch-label">Torch off</span></button>

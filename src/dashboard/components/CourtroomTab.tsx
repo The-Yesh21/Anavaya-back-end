@@ -292,7 +292,7 @@ export function CourtroomTab({
               </Heading>
             </HStack>
             <Text type="supporting" color="secondary">
-              WebRTC virtual courtroom with Whisper transcription and Chakshu verification.
+              Open a live session from the list, or create a room and share its invite link. Each participant chooses a role when they join.
             </Text>
           </VStack>
         </Card>
@@ -331,7 +331,7 @@ export function CourtroomTab({
           <Banner
             status="success"
             title={`Room ${createdRoom.room_id} ready`}
-            description={createdRoom.case_title || "Live courtroom session opened."}
+            description={`Use Open Trial to enter ${createdRoom.case_title || "the courtroom"}. Use Copy Invite to bring someone else into this room.`}
             endContent={
               <HStack gap={2}>
                 <Button

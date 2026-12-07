@@ -96,12 +96,8 @@
             </div>
             <p class="join-note">
                 <i data-lucide="info"></i>
-                Live audio and video connect you to the other counsel. Others hear you
-                <strong>only while you hold the Space bar</strong> — or the “Hold to Talk”
-                button — (or keep the mic
-                toggle in your tile on). While holding, your words are transcribed,
-                grammar-corrected by the local LLM, and added to the official transcript — with
-                the audio recording attached.
+                Hold Space or press and hold <strong>Hold to Talk</strong> to speak and add a recording to the transcript.
+                Release to finish. If you switch your microphone on separately, others can keep hearing you.
             </p>
         </div>
     </div>
@@ -152,12 +148,12 @@
                         <div class="dcb-content">
                             <span class="dcb-icon"><i data-lucide="smartphone"></i></span>
                             <div class="dcb-text">
-                                <strong id="dcb-title">Attending from Laptop / Desktop</strong>
-                                <span id="dcb-desc">Connect your phone to the <strong>same Wi-Fi</strong> and scan the QR code for <strong>1080p @ 60 FPS</strong> Chakshu facial movement tracking.</span>
+                                <strong id="dcb-title">Use a phone as a second camera</strong>
+                                <span id="dcb-desc">Open the QR code here, then scan it with your phone. If you already joined on your phone, the judge can select your existing video tile.</span>
                             </div>
                         </div>
                         <div class="dcb-actions">
-                            <button type="button" id="dcb-scan-btn" class="dcb-btn-primary"><i data-lucide="qr-code"></i> Scan QR Code</button>
+                            <button type="button" id="dcb-scan-btn" class="dcb-btn-primary"><i data-lucide="qr-code"></i> Show QR code</button>
                             <button type="button" id="dcb-dismiss-btn" class="dcb-btn-dismiss" aria-label="Dismiss recommendation">&times;</button>
                         </div>
                     </div>
@@ -174,7 +170,7 @@
                 <!-- Floating Quick Actions Bar (floats directly above bottom bar) -->
                 <div id="quick-actions-bar" class="quick-actions-bar">
                     <span class="you-are">You are <strong id="you-are-role">—</strong> <span id="device-mode-pill" class="device-mode-pill" style="display:none;"></span></span>
-            <label id="phone-tracking-control" hidden><input type="checkbox" id="phone-tracking"> Use phone camera for tracking</label>
+            <label id="phone-tracking-control" hidden><input type="checkbox" id="phone-tracking"> Track on this phone before streaming</label>
                     <div class="quick-actions" id="quick-actions">
                         <!-- action buttons injected by JS per role -->
                     </div>
@@ -388,10 +384,11 @@
                         <div class="panel-collapse face-body" id="face-body">
                             <label class="face-source-field" title="Which camera feed to analyze">
                                 <span>Analyze</span>
-                                <select id="face-source">
+                                <select id="face-source" aria-describedby="face-source-help">
                                     <option value="self">My camera</option>
                                 </select>
                             </label>
+                            <p id="face-source-help" class="face-source-status">Choose a camera, then select Start Analysis. The source label shows whether measurements come from the phone before streaming or from the received video.</p>
                             <p id="face-source-status" class="face-source-status" hidden></p>
                             <div class="face-video-wrap mirror">
                                 <video id="face-video" autoplay playsinline muted></video>
@@ -432,7 +429,7 @@
                             </div>
                             <div id="face-cues" class="face-cues"></div>
                             <div class="face-actions">
-                                <button type="button" id="face-companion-btn" class="face-btn companion-btn" title="Connect Phone Camera for 4K / 1080p feed"><i data-lucide="smartphone"></i> Phone Camera</button>
+                                <button type="button" id="face-companion-btn" class="face-btn companion-btn" title="Show the pairing link for a second camera"><i data-lucide="smartphone"></i> Phone Camera</button>
                                 <button type="button" id="face-camera-btn" class="face-btn"><i data-lucide="video"></i> Enable Camera</button>
                                 <button type="button" id="face-start-btn" class="face-btn primary" disabled><i data-lucide="play"></i> Start Analysis</button>
                                 <button type="button" id="face-stop-btn" class="face-btn danger" disabled><i data-lucide="square"></i> Stop</button>
@@ -457,8 +454,8 @@
                     <div class="companion-header-text">
                         <div class="companion-badge-icon"><i data-lucide="smartphone"></i></div>
                         <div>
-                            <h3 class="companion-modal-title">Connect Phone Camera (4K / 1080p)</h3>
-                            <p class="companion-modal-sub">Use mobile optical sensor as high-definition witness feed</p>
+                            <h3 class="companion-modal-title">Connect a phone camera</h3>
+                            <p class="companion-modal-sub">Use this when the phone is a second camera for someone already in the room.</p>
                         </div>
                     </div>
                     <button type="button" id="companion-modal-close" class="companion-close-btn" aria-label="Close">&times;</button>
@@ -472,11 +469,11 @@
                         </div>
                     </div>
                     <div class="companion-instructions">
-                        <h4>Zero-Install Instant Setup</h4>
+                        <h4>Pair your phone</h4>
                         <ol>
-                            <li>Connect your phone to <strong>the same Wi-Fi</strong> network.</li>
-                            <li>Open your phone's default Camera app and scan the QR code.</li>
-                            <li>Tap the notification to open the Companion Cam. The 4K feed streams directly to this courtroom.</li>
+                            <li>Scan this code with the phone’s camera, or use Copy Link and open the link on the phone. A local network link needs the same Wi-Fi.</li>
+                            <li>Allow camera access and keep the phone page open with one face in view.</li>
+                            <li>On the judge’s screen, select the phone under Analyze and choose Start Analysis.</li>
                         </ol>
                         <div class="companion-link-field">
                             <input type="text" id="companion-url-input" readonly>

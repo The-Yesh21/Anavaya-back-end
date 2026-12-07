@@ -57,13 +57,32 @@ export async function fetchExcelCases(): Promise<ExcelCaseRow[]> {
   }
 }
 
+// Older saved decisions and the live API wrap the ordered steps in a trace object.
+function unpackTrace(raw: unknown): PathInfo {
+  if (!raw || typeof raw !== "object") return {};
+  const trace = raw as PathInfo & { steps?: NonNullable<PathInfo["path_steps"]> };
+  const steps = Array.isArray(raw) ? raw : trace.steps || trace.path_steps;
+  if (!Array.isArray(steps)) return {};
+  return {
+    path_node_ids: trace.path_node_ids || steps.map(step => step.node_id),
+    path_steps: steps.map(step => ({
+      ...step, branch: step.branch ?? step.result, impact: step.impact ?? step.effect,
+      value_display: step.value_display ?? step.case_value,
+    })),
+  };
+}
+
+function unpackAnalysis(data: WholeCaseAnalysis): WholeCaseAnalysis {
+  return { ...data, ...unpackTrace(data.path_steps) };
+}
+
 export async function fetchCaseDetail(caseId: string): Promise<CaseDetail> {
   const encoded = encodeURIComponent(caseId);
   const { data } = await fetchJsonWithFallback<CaseDetail>(
     `/api/cases/${encoded}`,
     `./api/cases/${encoded}.json`
   );
-  return data;
+  return data.case_level ? { ...data, case_level: unpackAnalysis(data.case_level) } : data;
 }
 
 export async function fetchCaseAnalysis(
@@ -75,7 +94,7 @@ export async function fetchCaseAnalysis(
     });
     if (!res.ok) return null;
     const data = (await res.json()) as WholeCaseAnalysis;
-    return data.has_analysis ? data : null;
+    return data.has_analysis ? unpackAnalysis(data) : null;
   } catch {
     return null;
   }
@@ -87,7 +106,8 @@ export async function fetchCaseInsights(caseId: string): Promise<CaseInsights | 
       cache: "no-store",
     });
     if (!res.ok) return null;
-    return (await res.json()) as CaseInsights;
+    const data = (await res.json()) as CaseInsights;
+    return data.path ? { ...data, path: { ...data.path, ...unpackTrace(data.path) } } : data;
   } catch {
     return null;
   }
