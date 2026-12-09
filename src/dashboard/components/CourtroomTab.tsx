@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { useMediaQuery } from "@astryxdesign/core/hooks";
-import { Section } from "@astryxdesign/core/Section";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
@@ -15,6 +14,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Table } from "@astryxdesign/core/Table";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { useToast } from "@astryxdesign/core/Toast";
 import {
   Check,
@@ -230,7 +230,7 @@ export function CourtroomTab({
   const createRoomForm = (
     <form onSubmit={handleCreateRoom}>
       <VStack gap={4}>
-        <Card padding={0} className="overflow-hidden">
+        <Card padding={0}>
           <div className="relative flex h-28 w-full items-center justify-center overflow-hidden bg-muted">
             <svg
               viewBox="0 0 360 112"
@@ -266,25 +266,21 @@ export function CourtroomTab({
               <path
                 pathLength={100}
                 d="M168 25 A12 12 0 0 1 192 25"
-                stroke="var(--accent-9, #966919)"
+                stroke="var(--color-accent)"
                 strokeWidth="1.8"
                 strokeLinecap="round"
               />
               <path
                 pathLength={100}
                 d="M34 58 Q48 44 62 58 T90 58 M270 58 Q284 44 298 58 T326 58"
-                stroke="var(--accent-9, #966919)"
+                stroke="var(--color-accent)"
                 strokeWidth="1.4"
                 strokeLinecap="round"
                 strokeOpacity="0.6"
               />
             </svg>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent"
-            />
           </div>
-          <VStack gap={1} padding={3}>
+          <VStack gap={1} padding={4}>
             <HStack gap={2} vAlign="center">
               <Icon icon={Gavel} size="sm" color="accent" />
               <Heading level={4} accessibilityLevel={3}>
@@ -373,7 +369,7 @@ export function CourtroomTab({
               <Card padding={4}>{createRoomForm}</Card>
             ) : null}
 
-            <Section padding={0}>
+            <Card padding={5}>
               <VStack gap={3}>
                 <HStack hAlign="between" vAlign="center">
                   <HStack gap={2} vAlign="center">
@@ -393,11 +389,12 @@ export function CourtroomTab({
                 </HStack>
 
                 {isLoading ? (
-                  <Section variant="muted" padding={5}>
-                    <Text color="secondary">Loading trial sessions…</Text>
-                  </Section>
+                  <VStack gap={2}>
+                    <Skeleton width="100%" height={44} radius={2} index={0} />
+                    <Skeleton width="100%" height={44} radius={2} index={1} />
+                  </VStack>
                 ) : sessions.length === 0 ? (
-                  <Section variant="muted" padding={5}>
+                  <div className="anv-empty-well">
                     <VStack gap={1}>
                       <Heading level={5} accessibilityLevel={4}>
                         No Active Trials
@@ -406,7 +403,7 @@ export function CourtroomTab({
                         Create a courtroom session to generate a shareable trial room and invite link.
                       </Text>
                     </VStack>
-                  </Section>
+                  </div>
                 ) : (
                   <Table<CourtroomSession>
                     data={sessions}
@@ -418,7 +415,7 @@ export function CourtroomTab({
                   />
                 )}
               </VStack>
-            </Section>
+            </Card>
           </VStack>
 
           <AlertDialog

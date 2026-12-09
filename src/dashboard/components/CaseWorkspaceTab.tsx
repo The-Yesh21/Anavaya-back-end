@@ -14,6 +14,7 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Table } from "@astryxdesign/core/Table";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
@@ -143,16 +144,20 @@ function CaseWorkspaceInner(
     {
       key: "filename",
       header: "Document",
-      renderCell: (doc) => (
-        <button
-          type="button"
-          className="anv-exhibit-btn anv-doc-link"
-          onClick={() => onInspectDocument(doc)}
-        >
-          <FileSearch size={14} aria-hidden="true" />
-          <span>{cleanFileTitle(doc.filename) || doc.filename}</span>
-        </button>
-      ),
+      renderCell: (doc) => {
+        const displayName = cleanFileTitle(doc.filename) || doc.filename;
+        return (
+          <button
+            type="button"
+            title={doc.filename}
+            className="anv-exhibit-btn anv-doc-link"
+            onClick={() => onInspectDocument(doc)}
+          >
+            <FileSearch size={15} aria-hidden="true" style={{ flex: "none" }} />
+            <span className="anv-doc-filename">{displayName}</span>
+          </button>
+        );
+      },
     },
     {
       key: "doc_type",
@@ -379,9 +384,10 @@ function CaseWorkspaceInner(
         <LayoutContent padding={isWide ? 6 : 4}>
           <VStack key={activeCase?.case_id || "empty"} gap={5} className="ms-tab-stage">
             {isLoadingCase ? (
-              <Section variant="muted" padding={4}>
-                <Text color="secondary">Loading docket files…</Text>
-              </Section>
+              <VStack gap={4}>
+                <Skeleton width="100%" height={92} radius={3} index={0} />
+                <Skeleton width="100%" height={260} radius={3} index={1} />
+              </VStack>
             ) : activeCase ? (
               <>
                 {isBusy && busyStage ? (
@@ -405,7 +411,7 @@ function CaseWorkspaceInner(
                         ? "warning"
                         : "info"
                     }
-                    title={`Whole-case verdict: ${effectivePriority || "Pending"} Priority`}
+                    title={`Priority assessment: ${effectivePriority || "Pending"} Priority`}
                     description={activeCase.case_level.priority_justification}
                     endContent={
                       <Button
@@ -439,7 +445,7 @@ function CaseWorkspaceInner(
                     </VStack>
 
                     {totalCount === 0 ? (
-                      <Section variant="muted" padding={5}>
+                      <div className="anv-empty-well">
                         <VStack gap={1}>
                           <Heading level={5} accessibilityLevel={4}>
                             No evidence uploaded yet
@@ -448,7 +454,7 @@ function CaseWorkspaceInner(
                             Upload FIRs, police reports, medical certificates, or statements to analyse this case.
                           </Text>
                         </VStack>
-                      </Section>
+                      </div>
                     ) : (
                       <Table<CaseDocumentDetail>
                         data={activeCase.documents}

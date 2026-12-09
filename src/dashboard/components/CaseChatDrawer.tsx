@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Drawer } from "@astryxdesign/core/Drawer";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
-import { Section } from "@astryxdesign/core/Section";
-import { Card } from "@astryxdesign/core/Card";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
 import { IconButton } from "@astryxdesign/core/IconButton";
@@ -143,42 +141,40 @@ export function CaseChatDrawer({
 
         <VStack gap={3} height="100%" isScrollable>
           {!caseId ? (
-            <Section variant="muted" padding={4}>
+            <div className="anv-empty-well">
               <Text type="supporting" color="secondary">
                 Select a case docket first to ask questions grounded on its exhibits and Decision Tree output.
               </Text>
-            </Section>
+            </div>
           ) : turns.length === 0 ? (
-            <Section variant="muted" padding={4}>
-              <VStack gap={1}>
+            <div className="anv-empty-well">
+              <VStack gap={1.5}>
                 <Heading level={5} accessibilityLevel={3}>
                   Grounded on Case Exhibits
                 </Heading>
-                <Text type="supporting" color="secondary">
+                <Text type="supporting" color="secondary" style={{ lineHeight: 1.6 }}>
                   Ask about parties, timeline, contradictions, or why the Decision Tree assigned {casePriority || "its"} priority. Case AI summarizes exhibits only and never overrides triage priority.
                 </Text>
               </VStack>
-            </Section>
+            </div>
           ) : (
             turns.map((turn, idx) => (
-              <Card
+              <div
                 key={idx}
-                padding={3}
-                variant={turn.role === "user" ? "muted" : "default"}
+                className="anv-chat-bubble"
+                data-role={turn.role}
               >
-                <VStack gap={1}>
-                  <Text type="label" color={turn.role === "user" ? "accent" : "secondary"}>
-                    {turn.role === "user" ? "Counsel Query" : "Case Assistant"}
-                  </Text>
-                  <Text as="p">{turn.content}</Text>
-                </VStack>
-              </Card>
+                <div className="anv-chat-role">
+                  {turn.role === "user" ? "Counsel Query" : "Case Assistant"}
+                </div>
+                <div className="anv-chat-content">{turn.content}</div>
+              </div>
             ))
           )}
           {isSending ? (
-            <Section variant="muted" padding={3}>
+            <div className="anv-empty-well">
               <ShimmerStatusText text={`Reviewing exhibits with ${modelName}…`} />
-            </Section>
+            </div>
           ) : null}
           <VStack ref={bottomRef} gap={0} />
         </VStack>
