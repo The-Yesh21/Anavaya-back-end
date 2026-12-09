@@ -245,12 +245,13 @@ export function AnalysisTab({
       renderCell: (row) => {
         const matched = activeCase.documents.find((d) => d.filename === row.filename);
         return matched ? (
-          <Button
-            label={cleanFileTitle(row.filename) || row.filename}
-            variant="ghost"
-            size="sm"
+          <button
+            type="button"
+            className="anv-exhibit-btn"
             onClick={() => onInspectDocument(matched)}
-          />
+          >
+            {cleanFileTitle(row.filename) || row.filename}
+          </button>
         ) : (
           <Text weight="medium">{cleanFileTitle(row.filename)}</Text>
         );
@@ -284,7 +285,7 @@ export function AnalysisTab({
       key: "reasons",
       header: "Provenance Note",
       renderCell: (row) => (
-        <Text type="supporting" color="secondary" maxLines={2}>
+        <Text type="supporting" color="secondary" maxLines={2} style={{ textAlign: "justify" }}>
           {row.reasons?.join(" · ") || row.drivers?.join(" · ") || row.summary || "Contributing evidence"}
         </Text>
       ),
@@ -317,7 +318,7 @@ export function AnalysisTab({
       key: "statutory_mandate",
       header: "Statutory Mandate",
       renderCell: (s) => (
-        <Text type="supporting" color="secondary">
+        <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
           {s.statutory_mandate || "—"}
         </Text>
       ),
@@ -453,219 +454,241 @@ export function AnalysisTab({
             </Card>
 
             {pathSteps.length > 0 ? (
-              <Collapsible
-                trigger={
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={GitBranch} size="sm" color="accent" />
-                    <Text weight="semibold">
-                      Decision Tree Path ({pathSteps.length} nodes)
-                    </Text>
-                  </HStack>
-                }
-                defaultIsOpen
-              >
-                <List hasDividers density="compact">
-                  {pathSteps.map((step, i) => (
-                    <ListItem
-                      key={`${step.node_id}-${i}`}
-                      label={
-                        <HStack gap={2} vAlign="center" wrap="wrap">
-                          <Text weight="medium">
-                            #{step.node_id} · {step.feature_clean || step.feature || "Rule"}
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon={GitBranch} size="sm" color="accent" />
+                      <Heading level={4} accessibilityLevel={3}>
+                        Decision Tree Path ({pathSteps.length} nodes)
+                      </Heading>
+                    </HStack>
+                  }
+                  defaultIsOpen
+                >
+                  <List hasDividers density="compact">
+                    {pathSteps.map((step, i) => (
+                      <ListItem
+                        key={`${step.node_id}-${i}`}
+                        label={
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <Text weight="medium">
+                              #{step.node_id} · {step.feature_clean || step.feature || "Rule"}
+                            </Text>
+                            {step.impact ? (
+                              <Badge
+                                label={step.impact}
+                                variant={
+                                  step.impact === "raised"
+                                    ? "error"
+                                    : step.impact === "lowered"
+                                      ? "success"
+                                      : "neutral"
+                                }
+                              />
+                            ) : null}
+                          </HStack>
+                        }
+                        description={
+                          <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
+                            {step.condition || step.branch || ""}
+                            {step.counterfactual ? ` — ${step.counterfactual}` : ""}
                           </Text>
-                          {step.impact ? (
-                            <Badge
-                              label={step.impact}
-                              variant={
-                                step.impact === "raised"
-                                  ? "error"
-                                  : step.impact === "lowered"
-                                    ? "success"
-                                    : "neutral"
-                              }
-                            />
-                          ) : null}
-                        </HStack>
-                      }
-                      description={
-                        <Text type="supporting" color="secondary">
-                          {step.condition || step.branch || ""}
-                          {step.counterfactual ? ` — ${step.counterfactual}` : ""}
-                        </Text>
-                      }
-                    />
-                  ))}
-                </List>
-              </Collapsible>
+                        }
+                      />
+                    ))}
+                  </List>
+                </Collapsible>
+              </Card>
             ) : null}
 
             {rights.length > 0 ? (
-              <Collapsible
-                trigger={
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={Landmark} size="sm" color="accent" />
-                    <Text weight="semibold">
-                      Constitutional Articles &amp; Fundamental Rights ({rights.length})
-                    </Text>
-                  </HStack>
-                }
-                defaultIsOpen
-              >
-                <Grid columns={{ minWidth: 280, max: 2, repeat: "fit" }} gap={3}>
-                  {rights.map((r, i) => (
-                    <Card key={i} padding={4}>
-                      <VStack gap={1.5}>
-                        <HStack hAlign="between" vAlign="center" gap={2}>
-                          <Heading level={5} accessibilityLevel={4}>
-                            {r.article}
-                          </Heading>
-                          <Badge
-                            label={r.primary ? "Primary" : "Secondary"}
-                            variant={r.primary ? "warning" : "neutral"}
-                          />
-                        </HStack>
-                        <Text weight="medium">{r.title}</Text>
-                        {r.why_applies ? (
-                          <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
-                            {r.why_applies}
-                          </Text>
-                        ) : null}
-                      </VStack>
-                    </Card>
-                  ))}
-                </Grid>
-              </Collapsible>
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon={Landmark} size="sm" color="accent" />
+                      <Heading level={4} accessibilityLevel={3}>
+                        Constitutional Articles &amp; Fundamental Rights ({rights.length})
+                      </Heading>
+                    </HStack>
+                  }
+                  defaultIsOpen
+                >
+                  <Grid columns={{ minWidth: 280, max: 2, repeat: "fit" }} gap={3}>
+                    {rights.map((r, i) => (
+                      <Card key={i} padding={4}>
+                        <VStack gap={1.5}>
+                          <HStack hAlign="between" vAlign="center" gap={2}>
+                            <Heading level={5} accessibilityLevel={4}>
+                              {r.article}
+                            </Heading>
+                            <Badge
+                              label={r.primary ? "Primary" : "Secondary"}
+                              variant={r.primary ? "warning" : "neutral"}
+                            />
+                          </HStack>
+                          <Text weight="medium">{r.title}</Text>
+                          {r.why_applies ? (
+                            <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
+                              {r.why_applies}
+                            </Text>
+                          ) : null}
+                        </VStack>
+                      </Card>
+                    ))}
+                  </Grid>
+                </Collapsible>
+              </Card>
             ) : null}
 
             {statutorySections.length > 0 ? (
-              <Collapsible
-                trigger={
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={BookMarked} size="sm" color="accent" />
-                    <Text weight="semibold">
-                      IPC / BNS &amp; Statutory Provisions ({statutorySections.length})
-                    </Text>
-                  </HStack>
-                }
-                defaultIsOpen
-              >
-                <Table<StatutorySection>
-                  data={statutorySections}
-                  columns={statutoryColumns}
-                  idKey="section"
-                  density="compact"
-                  dividers="rows"
-                />
-              </Collapsible>
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon={BookMarked} size="sm" color="accent" />
+                      <Heading level={4} accessibilityLevel={3}>
+                        IPC / BNS &amp; Statutory Provisions ({statutorySections.length})
+                      </Heading>
+                    </HStack>
+                  }
+                  defaultIsOpen
+                >
+                  <Table<StatutorySection>
+                    data={statutorySections}
+                    columns={statutoryColumns}
+                    idKey="section"
+                    density="compact"
+                    dividers="rows"
+                  />
+                </Collapsible>
+              </Card>
             ) : null}
 
             {precedents.length > 0 ? (
-              <Collapsible
-                trigger={
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={History} size="sm" color="accent" />
-                    <Text weight="semibold">
-                      Historical Precedents &amp; Effects of Delay ({precedents.length})
-                    </Text>
-                  </HStack>
-                }
-                defaultIsOpen={false}
-              >
-                <List hasDividers density="compact">
-                  {precedents.map((p, idx) => (
-                    <ListItem
-                      key={p.id || p.case_name || idx}
-                      label={p.case_name || "Judicial Precedent"}
-                      description={`${p.citation || ""} · ${p.court || ""}`}
-                      endContent={
-                        p.delay_years ? (
-                          <Badge label={`${p.delay_years} yrs delay`} variant="warning" />
-                        ) : undefined
-                      }
-                      onClick={() => onSelectPrecedent(p)}
-                    />
-                  ))}
-                </List>
-              </Collapsible>
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon={History} size="sm" color="accent" />
+                      <Heading level={4} accessibilityLevel={3}>
+                        Historical Precedents &amp; Effects of Delay ({precedents.length})
+                      </Heading>
+                    </HStack>
+                  }
+                  defaultIsOpen={false}
+                >
+                  <List hasDividers density="compact">
+                    {precedents.map((p, idx) => (
+                      <ListItem
+                        key={p.id || p.case_name || idx}
+                        label={p.case_name || "Judicial Precedent"}
+                        description={`${p.citation || ""} · ${p.court || ""}`}
+                        endContent={
+                          p.delay_years ? (
+                            <Badge label={`${p.delay_years} yrs delay`} variant="warning" />
+                          ) : undefined
+                        }
+                        onClick={() => onSelectPrecedent(p)}
+                      />
+                    ))}
+                  </List>
+                </Collapsible>
+              </Card>
             ) : null}
 
             <Grid columns={{ minWidth: 280, max: 2, repeat: "fit" }} gap={4}>
-              <Collapsible
-                trigger={
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={Link2} size="sm" color="accent" />
-                    <Text weight="semibold">Cross-Document Corroboration</Text>
-                  </HStack>
-                }
-                defaultIsOpen={false}
-              >
-                <List hasDividers density="compact">
-                  {(merged.corroboration?.pairs || []).map((p, idx) => (
-                    <ListItem
-                      key={idx}
-                      label={`${cleanFileTitle(p.a)} ↔ ${cleanFileTitle(p.b)}`}
-                      description={`Shared: ${p.shared.join(", ")}`}
-                    />
-                  ))}
-                  {(merged.corroboration?.standalone || []).map((s, idx) => (
-                    <ListItem
-                      key={`solo-${idx}`}
-                      label={cleanFileTitle(s.filename)}
-                      description="Stands alone — no shared dates, places, or parties across exhibits."
-                    />
-                  ))}
-                  {!(merged.corroboration?.pairs?.length || merged.corroboration?.standalone?.length) ? (
-                    <ListItem
-                      label="No cross-document links recorded"
-                      description="Upload and analyse multiple exhibits to detect shared timeline or party overlap."
-                    />
-                  ) : null}
-                </List>
-              </Collapsible>
-
-              <Collapsible
-                trigger={
-                  <HStack gap={2} vAlign="center">
-                    <Icon icon={GitMerge} size="sm" color="accent" />
-                    <Text weight="semibold">Feature Merge Provenance</Text>
-                  </HStack>
-                }
-                defaultIsOpen={false}
-              >
-                <List hasDividers density="compact">
-                  {mergeRows.length > 0 ? (
-                    mergeRows.map(({ key, info }) => (
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon={Link2} size="sm" color="accent" />
+                      <Heading level={4} accessibilityLevel={3}>
+                        Cross-Document Corroboration
+                      </Heading>
+                    </HStack>
+                  }
+                  defaultIsOpen={false}
+                >
+                  <List hasDividers density="compact">
+                    {(merged.corroboration?.pairs || []).map((p, idx) => (
                       <ListItem
-                        key={key}
-                        label={`${key.replace(/_/g, " ")}: ${info?.value}`}
-                        description={`${info?.rule || ""} · driven by ${info?.sources?.join(", ") || "—"}`}
+                        key={idx}
+                        label={`${cleanFileTitle(p.a)} ↔ ${cleanFileTitle(p.b)}`}
+                        description={`Shared: ${p.shared.join(", ")}`}
                       />
-                    ))
-                  ) : (
-                    <ListItem
-                      label="Merge details unavailable"
-                      description="Re-analyze the case to regenerate merge provenance."
-                    />
-                  )}
-                </List>
-              </Collapsible>
+                    ))}
+                    {(merged.corroboration?.standalone || []).map((s, idx) => (
+                      <ListItem
+                        key={`solo-${idx}`}
+                        label={cleanFileTitle(s.filename)}
+                        description="Stands alone — no shared dates, places, or parties across exhibits."
+                      />
+                    ))}
+                    {!(merged.corroboration?.pairs?.length || merged.corroboration?.standalone?.length) ? (
+                      <ListItem
+                        label="No cross-document links recorded"
+                        description="Upload and analyse multiple exhibits to detect shared timeline or party overlap."
+                      />
+                    ) : null}
+                  </List>
+                </Collapsible>
+              </Card>
+
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <HStack gap={2} vAlign="center">
+                      <Icon icon={GitMerge} size="sm" color="accent" />
+                      <Heading level={4} accessibilityLevel={3}>
+                        Feature Merge Provenance
+                      </Heading>
+                    </HStack>
+                  }
+                  defaultIsOpen={false}
+                >
+                  <List hasDividers density="compact">
+                    {mergeRows.length > 0 ? (
+                      mergeRows.map(({ key, info }) => (
+                        <ListItem
+                          key={key}
+                          label={`${key.replace(/_/g, " ")}: ${info?.value}`}
+                          description={`${info?.rule || ""} · driven by ${info?.sources?.join(", ") || "—"}`}
+                        />
+                      ))
+                    ) : (
+                      <ListItem
+                        label="Merge details unavailable"
+                        description="Re-analyze the case to regenerate merge provenance."
+                      />
+                    )}
+                  </List>
+                </Collapsible>
+              </Card>
             </Grid>
 
             {merged.constitutional?.state_perspective_opinion ? (
-              <Collapsible
-                trigger={<Text weight="semibold">Full Rule-Based Constitutional Opinion</Text>}
-                defaultIsOpen={false}
-              >
-                <Banner
-                  status="info"
-                  title="Neutral Judicial Perspective (Rule-Based)"
-                  description="Generated deterministically from statutory & constitutional rules."
+              <Card padding={5}>
+                <Collapsible
+                  trigger={
+                    <Heading level={4} accessibilityLevel={3}>
+                      Full Rule-Based Constitutional Opinion
+                    </Heading>
+                  }
+                  defaultIsOpen={false}
                 >
-                  <Text as="p" style={{ textAlign: "justify", lineHeight: 1.65 }}>
-                    {merged.constitutional.state_perspective_opinion}
-                  </Text>
-                </Banner>
-              </Collapsible>
+                  <Banner
+                    status="info"
+                    title="Neutral Judicial Perspective (Rule-Based)"
+                    description="Generated deterministically from statutory & constitutional rules."
+                  >
+                    <Text as="p" style={{ textAlign: "justify", lineHeight: 1.65 }}>
+                      {merged.constitutional.state_perspective_opinion}
+                    </Text>
+                  </Banner>
+                </Collapsible>
+              </Card>
             ) : null}
           </VStack>
         </LayoutContent>
