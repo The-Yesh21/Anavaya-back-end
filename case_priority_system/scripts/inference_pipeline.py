@@ -112,13 +112,13 @@ def _ensure_model_available() -> None:
         pass
 
 
-def _ollama_reachable() -> bool:
+def _ollama_reachable(timeout: float = 0.4) -> bool:
     """True when the local Ollama server answers on /api/tags."""
     if requests is None:
         return False
     try:
         return (
-            requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=2).status_code
+            requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=timeout).status_code
             == 200
         )
     except Exception:
@@ -181,7 +181,7 @@ def preload_ollama_model(model: str = None, host: str = None, keep_alive: str = 
         return False
 
 
-def llm_extraction_enabled() -> bool:
+def llm_extraction_enabled(auto_start: bool = True, reachable: "bool | None" = None) -> bool:
     """Whether LLM (Ollama) feature extraction should be used.
 
     Resolution order:
@@ -205,7 +205,7 @@ def llm_extraction_enabled() -> bool:
         enabled = False
     elif _llm_mode_cache is True:
         enabled = True
-    elif time.monotonic() < _llm_probe_deadline:
+    elif time.monotonic() < _llm_probe_deadline and (not auto_start or _ollama_daemon_started):
         # Auto mode, recently probed and still disabled: reuse the cached
         # answer instead of probing on every request.
         enabled = False
@@ -213,10 +213,11 @@ def llm_extraction_enabled() -> bool:
         # Auto mode, not yet enabled: re-probe (throttled by the deadline)
         # so a later-started Ollama is picked up within one interval.
         _llm_probe_deadline = time.monotonic() + _LLM_PROBE_INTERVAL
-        # Try to auto-start the daemon if not reachable yet
-        if not _ollama_reachable():
-            _ensure_ollama_daemon()
-        enabled = _gpu_available() and _ollama_reachable()
+        is_reachable = _ollama_reachable() if reachable is None else bool(reachable)
+        # Try to auto-start the daemon only when auto_start is enabled
+        if not is_reachable and auto_start:
+            is_reachable = _ensure_ollama_daemon()
+        enabled = _gpu_available() and is_reachable
         if enabled:
             _llm_mode_cache = True
     if not _llm_mode_reported:
@@ -1471,8 +1472,7 @@ def describe_condition(model_data, feature_name, value, threshold):
         direction = "left" if went_left else "right"
         return condition, case_value, result, direction
 
-    clean_name = display_feature_name(feature_name)
-    condition = f"{clean_name} score <= {threshold:.4f}"
+    condition = f"Keyword '{feature_name}' score <= {threshold:.4f}"
     case_value = f"{value:.4f}"
     result = "Yes" if went_left else "No"
     direction = "left" if went_left else "right"
@@ -1729,14 +1729,15 @@ def build_decision_path_graph(model_data, features, text_description, pdf_file, 
             class_counts = clf.tree_.value[node_id][0]
             predicted_index = int(np.argmax(class_counts))
             predicted_label = class_names[predicted_index]
-            label = f"Leaf node {node_id}\\nPredicted priority: {predicted_label}\\nSamples: {int(sum(class_counts))}"
+            node_samples = int(clf.tree_.n_node_samples[node_id])
+            label = f"Leaf node {node_id}\\nPredicted priority: {predicted_label}\\nSamples: {node_samples}"
             trace_parts.append(f"Leaf node {node_id} => Predicted Priority = {predicted_label}")
             report_steps.append({
                 'node_id': node_id,
                 'type': 'leaf',
                 'title': f"Final Priority: {predicted_label}",
                 'condition': 'The case reached this Decision Tree leaf.',
-                'case_value': f"{int(sum(class_counts))} training samples reached this leaf",
+                'case_value': f"{node_samples} training samples reached this leaf",
                 'result': predicted_label,
                 'direction': 'final',
             })

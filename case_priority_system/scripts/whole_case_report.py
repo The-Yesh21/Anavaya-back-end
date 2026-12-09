@@ -28,10 +28,14 @@ from generate_case_report import (  # noqa: E402
     chip,
     doctrines_block,
     esc,
+    hero_header,
+    legal_notice_box,
+    md_paragraphs,
     priority_badge,
     render_pdf,
     rights_block,
     section,
+    summary_box,
 )
 
 try:
@@ -156,19 +160,17 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
     )
 
     body = "".join([
-        f'<div class="page-header">'
-        f'<div class="kicker">REPUBLIC OF INDIA · JUDICIAL AUTOMATION &amp; TRIAGE SYSTEM</div>'
-        f"<h1>Comprehensive Whole-Case Admissibility &amp; Priority Synthesis Dossier</h1>"
-        f'<div class="sub">Unified case adjudication over all admitted evidentiary documents: deterministic cross-document '
-        f"feature merge → CART Decision Tree verdict → Rule-based constitutional justification under the Constitution of India.</div>"
-        f"<div class='meta-row'>Case Docket: <strong>{esc(case_id)}</strong> · "
-        f"Admitted Evidence: <strong>{len(per_doc)} Document{'s' if len(per_doc) != 1 else ''}</strong> · Generated: {esc(now)}</div>"
-        f"{priority_badge(priority)}"
-        f"</div>",
+        hero_header(
+            "REPUBLIC OF INDIA · JUDICIAL AUTOMATION &amp; TRIAGE SYSTEM",
+            "Comprehensive Whole-Case Admissibility &amp; Priority Synthesis Dossier",
+            "Unified case adjudication over all admitted evidentiary documents: deterministic cross-document feature merge → CART Decision Tree verdict → Rule-based constitutional justification under the Constitution of India.",
+            f"Case Docket: <strong>{esc(case_id)}</strong> · Admitted Evidence: <strong>{len(per_doc)} Document{'s' if len(per_doc) != 1 else ''}</strong> · Generated: {esc(now)}",
+            priority,
+        ),
 
         section(
             "I. Factual Dispute Synopsis (What the Dispute Is About)",
-            f'<div class="summary">{esc(case_gist)}</div>' if case_gist
+            summary_box(esc(case_gist)) if case_gist
             else "<p>No per-document summaries were available to distil a case "
                  "description from.</p>",
             accent=theme["accent"],
@@ -181,11 +183,11 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
 
         section(
             "III. Comprehensive Whole-Case Factual Narrative",
-            f'<div class="summary">{esc(summary)}</div>',
+            summary_box(esc(summary)),
         ),
 
         section(
-            "IV. Merged Classification &amp; Priority Tier (Combined Evidence)",
+            "IV. Merged Classification & Priority Tier (Combined Evidence)",
             '<div class="chips">'
             + chip("Legal Category", category)
             + chip("Case Type", crime_type)
@@ -197,16 +199,17 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
         ),
 
         section(
-            "V. Evidentiary Corroboration &amp; Cross-Document Concordance Matrix",
+            "V. Evidentiary Corroboration & Cross-Document Concordance Matrix",
             corr_html,
             accent=theme["accent"],
         ),
 
         section(
-            "VI. Admitted Document Inventory &amp; Individual Priorities",
+            "VI. Admitted Document Inventory & Individual Priorities",
             "<table class='merge-table'><thead><tr>"
             "<th>Admitted Document</th><th>Evidence Type</th><th>Document Priority</th>"
             "</tr></thead><tbody>" + doc_rows + "</tbody></table>",
+            keep_together=len(per_doc) <= 12,
         ),
 
         section(
@@ -216,24 +219,25 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
             "</tr></thead><tbody>" + merge_rows + "</tbody></table>"
             + "<p style='color:#4B5563;'><em>Deterministic intake merge, executed prior to Decision Tree "
             "evaluation — the CART Decision Tree alone determined the case priority tier above.</em></p>",
+            keep_together=True,
         ),
 
         section(
-            "VIII. Constitutional Provisions &amp; Fundamental Rights Engaged (Case Level)",
+            "VIII. Constitutional Provisions & Fundamental Rights Engaged (Case Level)",
             rights_block(rights),
             accent=theme["accent"],
         ),
 
-        section("IX. Statutory Duty &amp; Judicial Obligation Analysis", f"<p>{esc(state_duty)}</p>"),
+        section("IX. Statutory Duty & Judicial Obligation Analysis", md_paragraphs(state_duty)),
 
         section(
             "X. Deterministic CART Decision Tree Rules Applied",
-            f"<p>{esc(rules_applied)}</p>",
+            md_paragraphs(rules_applied),
         ),
 
-        section("XI. Sovereign State Perspective &amp; Public Interest Analysis", f"<p>{esc(opinion)}</p>"),
+        section("XI. Sovereign State Perspective & Public Interest Analysis", md_paragraphs(opinion)),
 
-        section("XII. Fundamental Rights Balancing &amp; Proportionality Test", f"<p>{esc(balancing)}</p>"),
+        section("XII. Fundamental Rights Balancing & Proportionality Test", md_paragraphs(balancing)),
 
         section(
             "XIII. Landmark Precedents on Systemic Delay &amp; Human/Economic Toll",
@@ -241,25 +245,20 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
             accent="#B45309",
         ),
 
-        '<div class="legal-note"><strong>STATUTORY DISCLAIMER &amp; JUDICIAL ADVISORY NOTICE:</strong> '
-        "This document is an automated evidentiary intake and whole-case priority synthesis compiled by the "
-        "<strong>Anavaya Judicial Intelligence System</strong> solely for court calendar scheduling and triage "
-        "assistance under the Constitution of India. It does not constitute substantive legal advice, an interim "
-        "injunction, or a final judicial decree. The sovereign authority to determine admissibility, trial sequence, "
-        "and judicial relief resides exclusively with the Presiding Judge and the competent bench.</div>",
+        legal_notice_box(
+            "<strong>STATUTORY DISCLAIMER &amp; JUDICIAL ADVISORY NOTICE:</strong> "
+            "This document is an automated evidentiary intake and whole-case priority synthesis compiled by the "
+            "<strong>Anavaya Judicial Intelligence System</strong> solely for court calendar scheduling and triage "
+            "assistance under the Constitution of India. It does not constitute substantive legal advice, an interim "
+            "injunction, or a final judicial decree. The sovereign authority to determine admissibility, trial sequence, "
+            "and judicial relief resides exclusively with the Presiding Judge and the competent bench."
+        ),
 
     ])
 
     return (
         "<html><head><meta charset='utf-8'></head>"
-        f"<body>{body}"
-        "<style>.merge-table{width:100%;border-collapse:collapse;font-size:11px;"
-        "margin:8px 0;}"
-        ".merge-table th{background:#1B2A4A;color:#fff;text-align:left;"
-        "padding:6px 8px;}"
-        ".merge-table td{border-bottom:1px solid #E2E8F0;padding:6px 8px;"
-        "vertical-align:top;}</style>"
-        "</body></html>"
+        f"<body>{body}</body></html>"
     )
 
 
@@ -275,4 +274,5 @@ def save_whole_case_report(case_id, title, features, priority, analysis,
         merge_info=merge_info, corroboration=corroboration,
         per_doc=per_doc, computed_at=computed_at, case_gist=case_gist,
     )
-    return render_pdf(html, out_path, priority=priority)
+    clean_doc_title = f"{case_id} · {title}" if title else case_id
+    return render_pdf(html, out_path, priority=priority, doc_title=clean_doc_title)

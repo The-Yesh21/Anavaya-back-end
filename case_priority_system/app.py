@@ -1,4 +1,5 @@
 import os
+import math
 import pickle
 import re
 import json
@@ -90,17 +91,32 @@ async def add_cache_control_headers(request: Request, call_next):
     return response
 
 # In-memory mtime cache for case_results.xlsx
-_excel_cache = {"mtime": 0.0, "data": []}
+_SUMMARY_CASE_COLUMNS = [
+    "Case_ID",
+    "Case_File",
+    "Document_Type",
+    "Category",
+    "Main_Parties",
+    "Predicted_Priority",
+]
+_excel_cache_lock = threading.RLock()
+_excel_cache = {"mtime": 0.0, "data": [], "summary_data": []}
 _cases_df_cache = {"mtime": 0.0, "mtime_ns": None, "size": None, "df": None}
 
 
+def _project_summary_records(records: list[dict]) -> list[dict]:
+    return [{col: row.get(col) for col in _SUMMARY_CASE_COLUMNS} for row in records]
+
+
 def _invalidate_excel_cache():
-    _excel_cache["mtime"] = 0.0
-    _excel_cache["data"] = []
-    _cases_df_cache["df"] = None
-    _cases_df_cache["mtime"] = 0.0
-    _cases_df_cache["mtime_ns"] = None
-    _cases_df_cache["size"] = None
+    with _excel_cache_lock:
+        _excel_cache["mtime"] = 0.0
+        _excel_cache["data"] = []
+        _excel_cache["summary_data"] = []
+        _cases_df_cache["df"] = None
+        _cases_df_cache["mtime"] = 0.0
+        _cases_df_cache["mtime_ns"] = None
+        _cases_df_cache["size"] = None
 
 
 def _update_excel_cache(df=None):
@@ -109,10 +125,14 @@ def _update_excel_cache(df=None):
             mtime = os.path.getmtime(RESULTS_EXCEL)
             if df is not None:
                 clean_df = df.replace({np.nan: None})
-                _excel_cache["mtime"] = mtime
-                _excel_cache["data"] = clean_df.to_dict(orient="records")
-                _cases_df_cache["mtime"] = mtime
-                _cases_df_cache["df"] = clean_df
+                records = clean_df.to_dict(orient="records")
+                summary_records = _project_summary_records(records)
+                with _excel_cache_lock:
+                    _excel_cache["mtime"] = mtime
+                    _excel_cache["data"] = records
+                    _excel_cache["summary_data"] = summary_records
+                    _cases_df_cache["mtime"] = mtime
+                    _cases_df_cache["df"] = clean_df
                 return
             _invalidate_excel_cache()
     except Exception:
@@ -123,16 +143,19 @@ def _read_cases_df():
     """Read case_results.xlsx, re-reading only when the file changes on disk."""
     if os.path.exists(RESULTS_EXCEL):
         try:
-            mtime = os.path.getmtime(RESULTS_EXCEL)
-            if _cases_df_cache["df"] is not None and _cases_df_cache.get("mtime") == mtime:
-                return _cases_df_cache["df"]
-            df = pd.read_excel(RESULTS_EXCEL)
-            df = df.replace({np.nan: None})
-            _cases_df_cache["mtime"] = mtime
-            _cases_df_cache["df"] = df
-            _excel_cache["mtime"] = mtime
-            _excel_cache["data"] = df.to_dict(orient="records")
-            return df
+            with _excel_cache_lock:
+                mtime = os.path.getmtime(RESULTS_EXCEL)
+                if _cases_df_cache["df"] is not None and _cases_df_cache.get("mtime") == mtime:
+                    return _cases_df_cache["df"]
+                df = pd.read_excel(RESULTS_EXCEL)
+                df = df.replace({np.nan: None})
+                records = df.to_dict(orient="records")
+                _cases_df_cache["mtime"] = mtime
+                _cases_df_cache["df"] = df
+                _excel_cache["mtime"] = mtime
+                _excel_cache["data"] = records
+                _excel_cache["summary_data"] = _project_summary_records(records)
+                return df
         except Exception:
             pass  # fall through to a fresh read below (e.g. file locked)
     df = pd.read_excel(RESULTS_EXCEL)
@@ -183,18 +206,30 @@ else:
     print(f"TLS:     off — drop cert.pem/key.pem into {CERT_DIR} to enable https")
 print(f"{'='*60}\n")
 
+def _prewarm_excel_cache():
+    if os.path.exists(RESULTS_EXCEL):
+        try:
+            _read_cases_df()
+        except Exception as e:
+            logger.warning(f"Startup Excel cache pre-warm failed: {e}")
+
+
 # =====================================================================
-# STARTUP EVENT: Pre-warm Ollama model in background
+# STARTUP EVENT: Pre-warm caches & Ollama model in background
 # =====================================================================
 @app.on_event("startup")
 async def startup_event():
-    """Ensure Ollama daemon is running, then pre-warm model in background."""
+    """Pre-warm Excel/case caches and ensure Ollama daemon + model warm up in background."""
     # Import the daemon auto-start helper so we can trigger it here
     try:
         from case_priority_system.scripts.inference_pipeline import _ensure_ollama_daemon
     except ImportError:
         from scripts.inference_pipeline import _ensure_ollama_daemon  # type: ignore
-    logger.info("Server starting: Ensuring Ollama daemon is running...")
+    logger.info("Server starting: Pre-warming caches, GPU probe, and Ollama daemon...")
+    asyncio.create_task(asyncio.to_thread(_prewarm_excel_cache))
+    if case_manager is not None:
+        asyncio.create_task(asyncio.to_thread(case_manager.list_cases))
+    asyncio.create_task(asyncio.to_thread(_cached_gpu_info))
     asyncio.create_task(asyncio.to_thread(_ensure_ollama_daemon))
     if preload_ollama_model is not None:
         logger.info("Server starting: Triggering background Ollama model pre-warm...")
@@ -230,7 +265,7 @@ def ollama_status():
             llm_extraction_enabled,
         )
     reachable = _ollama_reachable()
-    enabled = llm_extraction_enabled()
+    enabled = llm_extraction_enabled(auto_start=False, reachable=reachable)
     return {
         "daemon_running": reachable,
         "llm_enabled": enabled,
@@ -352,28 +387,54 @@ def display_feature_name(feature_name):
 def serialize_tree_node(clf, encoders, feature_names, node_id=0):
     tree = clf.tree_
     class_names = list(encoders['priority'].classes_)
-    
+
     is_leaf = tree.children_left[node_id] == -1
     value = tree.value[node_id][0]
-    samples = int(sum(value))
-    class_counts = {class_names[i]: int(v) for i, v in enumerate(value)}
-    
+    samples = int(tree.n_node_samples[node_id])
+    total_val = float(np.sum(value))
+    if 0.0 < total_val <= 1.0 + 1e-6:
+        raw_counts = [(float(v) / total_val) * samples for v in value]
+        int_counts = [int(math.floor(x)) for x in raw_counts]
+        remainder = samples - sum(int_counts)
+        if remainder > 0:
+            order = sorted(
+                range(len(raw_counts)),
+                key=lambda i: raw_counts[i] - int_counts[i],
+                reverse=True,
+            )
+            for idx in order[:remainder]:
+                int_counts[idx] += 1
+        elif remainder < 0:
+            order = sorted(
+                range(len(raw_counts)),
+                key=lambda i: raw_counts[i] - int_counts[i],
+            )
+            for idx in order:
+                if remainder == 0:
+                    break
+                if int_counts[idx] > 0:
+                    int_counts[idx] -= 1
+                    remainder += 1
+        class_counts = {str(class_names[i]): int_counts[i] for i in range(len(class_names))}
+    else:
+        class_counts = {str(class_names[i]): int(round(float(v))) for i, v in enumerate(value)}
+
     if is_leaf:
         pred_class_idx = int(np.argmax(value))
-        pred_class = class_names[pred_class_idx]
+        pred_class = str(class_names[pred_class_idx])
         return {
             "id": int(node_id),
             "type": "leaf",
             "name": f"Priority: {pred_class}",
             "predicted_class": pred_class,
             "samples": samples,
-            "class_counts": class_counts
+            "class_counts": class_counts,
         }
     else:
         feature_idx = tree.feature[node_id]
-        threshold = tree.threshold[node_id]
+        threshold = float(tree.threshold[node_id])
         feature_name = feature_names[feature_idx]
-        
+
         encoder_keys = {
             'case_category_enc': 'category',
             'crime_type_enc': 'crime',
@@ -381,13 +442,20 @@ def serialize_tree_node(clf, encoders, feature_names, node_id=0):
             'vulnerability_enc': 'vulnerability',
             'influence_enc': 'influence',
         }
-        
+
         encoder_key = encoder_keys.get(feature_name)
         encoder = encoders.get(encoder_key)
-        
+
+        ohe_prefixes = ('case_category', 'crime_type', 'severity', 'vulnerability', 'influence')
+        matched_prefix = next(
+            (p for p in ohe_prefixes if feature_name.startswith(f"{p}_")),
+            None,
+        )
+
         readable_condition = ""
         left_values = []
         if encoder is not None:
+            split_kind = "encoder"
             left_values = [
                 str(label)
                 for idx, label in enumerate(encoder.classes_)
@@ -395,31 +463,52 @@ def serialize_tree_node(clf, encoders, feature_names, node_id=0):
             ]
             readable_condition = f"in [{', '.join(left_values)}]"
             name_label = f"{display_feature_name(feature_name)} {readable_condition}"
-        elif any(feature_name.startswith(f"{p}_") for p in ['case_category', 'crime_type', 'severity', 'vulnerability', 'influence']):
-            prefix = feature_name.split('_', 1)[0]
-            val = feature_name[len(prefix)+1:]
+            operator = f"<= {threshold:.1f}"
+            left_label = f"≤ {threshold:.1f} ({', '.join(left_values)})"
+            right_label = f"> {threshold:.1f} (other)"
+        elif matched_prefix is not None:
+            split_kind = "ohe"
+            val = feature_name[len(matched_prefix) + 1:]
             left_values = [f"Not {val}"]
-            readable_condition = f"is not '{val}'" if threshold == 0.5 else f"<= {threshold:.2f}"
-            name_label = f"{display_feature_name(prefix)} {readable_condition}"
+            if abs(threshold - 0.5) < 1e-9:
+                readable_condition = f"is '{val}'"
+                name_label = f"{display_feature_name(matched_prefix)} is '{val}'"
+                operator = "> 0.5"
+                left_label = f"No (not {val})"
+                right_label = f"Yes ({val})"
+            else:
+                readable_condition = f"<= {threshold:.2f}"
+                name_label = f"{display_feature_name(matched_prefix)} {readable_condition}"
+                operator = f"<= {threshold:.2f}"
+                left_label = f"No (≤ {threshold:.2f})"
+                right_label = f"Yes (> {threshold:.2f})"
         else:
+            split_kind = "tfidf"
             readable_condition = f"<= {threshold:.4f}"
-            name_label = f"Keyword '{feature_name}' {readable_condition}"
-            
+            name_label = f"Keyword '{feature_name}' <= {threshold:.4f}"
+            operator = f"<= {threshold:.4f}"
+            left_label = f"Yes (≤ {threshold:.3f})"
+            right_label = f"No (> {threshold:.3f})"
+
         return {
             "id": int(node_id),
             "type": "decision",
+            "split_kind": split_kind,
             "name": name_label,
             "feature": feature_name,
             "feature_clean": display_feature_name(feature_name),
-            "threshold": float(threshold),
+            "threshold": threshold,
+            "operator": operator,
             "readable_condition": readable_condition,
+            "left_label": left_label,
+            "right_label": right_label,
             "left_values": left_values,
             "samples": samples,
             "class_counts": class_counts,
             "children": [
-                serialize_tree_node(clf, encoders, feature_names, tree.children_left[node_id]),
-                serialize_tree_node(clf, encoders, feature_names, tree.children_right[node_id])
-            ]
+                serialize_tree_node(clf, encoders, feature_names, int(tree.children_left[node_id])),
+                serialize_tree_node(clf, encoders, feature_names, int(tree.children_right[node_id])),
+            ],
         }
 
 def _parse_list_cell(value):
@@ -737,18 +826,28 @@ def get_case_report_pdf(case_file: str):
 
 
 @app.get("/api/cases")
-def get_cases():
+def get_cases(summary: bool = False):
     if not os.path.exists(RESULTS_EXCEL):
         raise HTTPException(status_code=404, detail="Excel results file not found.")
     try:
         current_mtime = os.path.getmtime(RESULTS_EXCEL)
-        if _excel_cache["mtime"] == current_mtime and _excel_cache["data"]:
-            return _excel_cache["data"]
-        df = _read_cases_df()
+        with _excel_cache_lock:
+            if _excel_cache["mtime"] == current_mtime and _excel_cache["data"]:
+                return _excel_cache["summary_data"] if summary else _excel_cache["data"]
+        _read_cases_df()
+        with _excel_cache_lock:
+            if _excel_cache["mtime"] == current_mtime and _excel_cache["data"]:
+                return _excel_cache["summary_data"] if summary else _excel_cache["data"]
+            df = _cases_df_cache["df"]
+        if df is None:
+            df = pd.read_excel(RESULTS_EXCEL).replace({np.nan: None})
         data = df.to_dict(orient="records")
-        _excel_cache["mtime"] = current_mtime
-        _excel_cache["data"] = data
-        return data
+        summary_data = _project_summary_records(data)
+        with _excel_cache_lock:
+            _excel_cache["mtime"] = current_mtime
+            _excel_cache["data"] = data
+            _excel_cache["summary_data"] = summary_data
+        return summary_data if summary else data
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error reading Excel file: {str(e)}")
 
@@ -1173,6 +1272,142 @@ def _with_justification(cl: dict, case=None) -> dict:
     return cl
 
 
+def _trace_matches_model(md, path) -> bool:
+    """Verify every edge and leaf verdict in a stored trace matches the live tree."""
+    if not md or not path or "model" not in md or "encoders" not in md:
+        return False
+    tree = md["model"].tree_
+    priority_encoder = md["encoders"].get("priority")
+    if priority_encoder is None:
+        return False
+    class_names = [str(c) for c in priority_encoder.classes_]
+
+    if isinstance(path, dict):
+        steps = path.get("steps") or path.get("path_steps") or []
+        node_ids = path.get("path_node_ids") or [
+            s.get("node_id") for s in steps if isinstance(s, dict) and s.get("node_id") is not None
+        ]
+        leaf_id = path.get("leaf_id")
+        verdict = path.get("predicted_class")
+    elif isinstance(path, list):
+        steps = path
+        node_ids = [
+            s.get("node_id") for s in steps if isinstance(s, dict) and s.get("node_id") is not None
+        ]
+        leaf_id = None
+        verdict = None
+    else:
+        return False
+
+    if not node_ids or not steps or len(steps) != len(node_ids):
+        return False
+    try:
+        node_ids = [int(nid) for nid in node_ids]
+    except (TypeError, ValueError):
+        return False
+
+    n_nodes = int(tree.node_count)
+    if node_ids[0] != 0 or any(nid < 0 or nid >= n_nodes for nid in node_ids):
+        return False
+
+    for nid, next_id in zip(node_ids, node_ids[1:]):
+        if next_id not in (int(tree.children_left[nid]), int(tree.children_right[nid])):
+            return False
+
+    last_id = node_ids[-1]
+    if leaf_id is not None and int(leaf_id) != last_id:
+        return False
+    if int(tree.children_left[last_id]) != -1 or int(tree.children_right[last_id]) != -1:
+        return False
+
+    leaf_class = class_names[int(np.argmax(tree.value[last_id][0]))]
+    if not verdict and isinstance(steps[-1], dict) and steps[-1].get("type") == "leaf":
+        verdict = steps[-1].get("result")
+    if verdict and str(verdict) != leaf_class:
+        return False
+    return True
+
+
+def _resolve_case_path(cl: dict):
+    """Validate stored case_level path_steps against live model, recomputing if stale."""
+    if not cl:
+        return None
+    try:
+        from case_priority_system.scripts.inference_pipeline import (
+            trace_decision_steps,
+            load_model,
+        )
+    except ImportError:
+        from scripts.inference_pipeline import (  # type: ignore
+            trace_decision_steps,
+            load_model,
+        )
+
+    path = cl.get("path_steps") or None
+    model_data_loaded = model_data
+    if model_data_loaded is None:
+        try:
+            model_data_loaded = load_model()
+        except Exception:
+            model_data_loaded = None
+
+    if model_data_loaded is not None and not _trace_matches_model(model_data_loaded, path):
+        tuned = cl.get("features") or {}
+        if tuned:
+            try:
+                text = f"{tuned.get('plain_summary', '')} {cl.get('case_gist', '')} {tuned.get('main_parties', '')}"
+                path = trace_decision_steps(model_data_loaded, tuned, text)
+            except Exception as e:
+                print(f"case-insights: tree trace failed (non-fatal): {e}")
+                path = None
+        else:
+            path = None
+
+    if isinstance(path, list):
+        steps = path
+        node_ids = [
+            int(s["node_id"]) for s in steps if isinstance(s, dict) and s.get("node_id") is not None
+        ]
+        leaf_id = int(node_ids[-1]) if node_ids else None
+        predicted_class = (
+            steps[-1].get("result")
+            if steps and isinstance(steps[-1], dict) and steps[-1].get("type") == "leaf"
+            else cl.get("priority")
+        )
+        return {
+            "path_node_ids": node_ids,
+            "path_steps": steps,
+            "steps": steps,
+            "leaf_id": leaf_id,
+            "predicted_class": predicted_class,
+        }
+
+    if not isinstance(path, dict):
+        return None
+
+    steps = path.get("steps") or path.get("path_steps") or []
+    node_ids = path.get("path_node_ids") or [
+        int(s["node_id"]) for s in steps if isinstance(s, dict) and s.get("node_id") is not None
+    ]
+    leaf_id = path.get("leaf_id")
+    if leaf_id is None and node_ids:
+        leaf_id = int(node_ids[-1])
+    predicted_class = path.get("predicted_class")
+    if not predicted_class and steps and isinstance(steps[-1], dict) and steps[-1].get("type") == "leaf":
+        predicted_class = steps[-1].get("result")
+    if not predicted_class:
+        predicted_class = cl.get("priority")
+
+    return {
+        **path,
+        "path_node_ids": [int(nid) for nid in node_ids],
+        "path_steps": steps,
+        "steps": steps,
+        "leaf_id": int(leaf_id) if leaf_id is not None else None,
+        "predicted_class": predicted_class,
+    }
+
+
 @app.get("/api/cases/{case_id}/case-analysis")
 def get_case_analysis(case_id: str):
     """Whole-case analysis: one verdict computed over ALL evidence.
@@ -1232,6 +1467,8 @@ def get_case_analysis(case_id: str):
         except Exception as e:
             print(f"Failed to compute dynamic statutory sections / turnaround time: {e}")
 
+    path_obj = _resolve_case_path(cl)
+
     return _repair_tree({
         "case_id": case.case_id,
         "title": case.title,
@@ -1249,6 +1486,8 @@ def get_case_analysis(case_id: str):
         "delay_precedents": precedents,
         "statutory_sections": statutory_sections,
         "turnaround_time": turnaround_time,
+        "path": path_obj,
+        "path_steps": path_obj,
         "report_pdf": cl.get("report_pdf", ""),
         "computed_at": cl.get("computed_at", ""),
         "aggregate": {
@@ -1455,16 +1694,7 @@ def get_case_insights(case_id: str):
         ev["summary"] = ((src.analysis or {}).get("plain_summary", "") or "")[:420] if src else ""
 
     # ---- Decision Tree trace for the merged features -------------------
-    path = cl.get("path_steps") or None
-    if not path and cl.get("features"):
-        try:
-            model_data_loaded = model_data if model_data is not None else load_model()
-            tuned = cl.get("features") or {}
-            text = f"{tuned.get('plain_summary', '')} {tuned.get('main_parties', '')}"
-            path = trace_decision_steps(model_data_loaded, tuned, text)
-        except Exception as e:
-            print(f"case-insights: tree trace failed (non-fatal): {e}")
-            path = None
+    path_obj = _resolve_case_path(cl)
 
     # ---- Historical Delay & Cost-of-Ignorance Precedents ---------------
     try:
@@ -1488,7 +1718,7 @@ def get_case_insights(case_id: str):
         "overview": overview,
         "verdict": verdict,
         "evidence": evidence,
-        "path": path,
+        "path": path_obj,
         "delay_precedents": delay_precedents,
     })
 
@@ -1499,10 +1729,15 @@ def get_case_level_report(case_id: str):
     case = _get_case_or_404(case_id)
     cl = case.case_level or {}
     pdf_path = cl.get("report_pdf", "")
-    if not pdf_path or not os.path.exists(pdf_path):
+    scripts_mtime = max(
+        os.path.getmtime(os.path.join("case_priority_system", "scripts", "generate_case_report.py")),
+        os.path.getmtime(os.path.join("case_priority_system", "scripts", "whole_case_report.py")),
+    )
+    stale_pdf = bool(pdf_path and os.path.exists(pdf_path) and os.path.getmtime(pdf_path) < scripts_mtime)
+    if not pdf_path or not os.path.exists(pdf_path) or stale_pdf:
         if not [d for d in case.documents if d.analysis]:
             raise HTTPException(status_code=404, detail="No analysed documents yet — run Analyze All Documents first.")
-        # Old case (analysed before whole-case reports existed): build now.
+        # Old case or updated report template: regenerate cleanly now.
         case_manager.refresh_aggregate(case, model_data=model_data)
         cl = case.case_level or {}
         pdf_path = cl.get("report_pdf", "")
@@ -1560,8 +1795,8 @@ def _cached_gpu_info():
 def get_gpu_status():
     """GPU / LLM status for the dashboard header badge.
 
-    The CUDA query is cached. Ollama reachability is checked on each request
-    because inference may be configured even when the daemon is down.
+    Strictly non-blocking: CUDA info is cached, Ollama is probed once with a
+    short timeout, and daemon auto-start is disabled here.
     """
     try:
         from case_priority_system.scripts.inference_pipeline import (
@@ -1578,11 +1813,18 @@ def get_gpu_status():
             OLLAMA_URL,
         )
     info = _cached_gpu_info()
+    reachable = _ollama_reachable()
+    enabled = llm_extraction_enabled(auto_start=False, reachable=reachable)
+    gpu_name = info["gpu"]
     return {
-        "llm_mode": "enabled" if llm_extraction_enabled() else "disabled",
-        "ollama_reachable": _ollama_reachable(),
-        "gpu": info["gpu"],
+        "gpu_available": bool(gpu_name),
+        "gpu_name": gpu_name,
+        "gpu": gpu_name,
         "gpu_vram_mb": info["gpu_vram_mb"],
+        "daemon_running": reachable,
+        "ollama_reachable": reachable,
+        "llm_enabled": enabled,
+        "llm_mode": "enabled" if enabled else "disabled",
         "model": OLLAMA_MODEL,
         "ollama_url": OLLAMA_URL,
     }

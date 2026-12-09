@@ -78,11 +78,55 @@ def esc(value):
     return html_mod.escape(str(value))
 
 
+def md_paragraphs(text):
+    """Escape plain/markdown text safely and convert **bold** markers into <strong>."""
+    import re
+    safe = esc(text or "N/A")
+    safe = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", safe)
+    parts = [p.strip() for p in safe.split("\n\n") if p.strip()]
+    if not parts:
+        return "<p>N/A</p>"
+    return "".join(f"<p>{p.replace(chr(10), '<br/>')}</p>" for p in parts)
+
+
 def priority_badge(priority):
     theme = PRIORITY_THEME.get(priority, PRIORITY_THEME["Medium"])
     return (
-        f'<span class="badge" style="background:{theme["accent"]};color:#fff;">'
-        f"{esc(theme['label'])} PRIORITY</span>"
+        f'<div style="color:#ffffff;font-family:Helvetica,Arial,sans-serif;'
+        f'font-weight:bold;font-size:10.5px;letter-spacing:1.8px;">'
+        f"PRIORITY TIER: {esc(theme['label'])} PRIORITY</div>"
+    )
+
+
+def hero_header(kicker, heading, sub, meta_html, priority):
+    theme = PRIORITY_THEME.get(priority, PRIORITY_THEME["Medium"])
+    return (
+        f'<table class="hero-table" style="width:100%;border-spacing:0;margin:0 0 12px 0;">'
+        f'<tr><td class="page-header">'
+        f'<div class="kicker">{kicker}</div>'
+        f"<h1>{heading}</h1>"
+        f'<div class="sub">{sub}</div>'
+        f'<div class="meta-row">{meta_html}</div>'
+        f"</td></tr>"
+        f'<tr><td style="background:{theme["accent"]};color:#ffffff;font-family:Helvetica,Arial,sans-serif;'
+        f'font-weight:bold;font-size:10.5px;letter-spacing:1.8px;padding:7px 24px;'
+        f'border-bottom:4px solid #C9A227;">'
+        f"{esc(theme['label'])} PRIORITY DETERMINATION</td></tr>"
+        f"</table>"
+    )
+
+
+def summary_box(html_text):
+    return (
+        f'<table style="width:100%;border-spacing:0;margin:2px 0;">'
+        f'<tr><td class="summary">{html_text}</td></tr></table>'
+    )
+
+
+def legal_notice_box(html_text):
+    return (
+        f'<table style="width:100%;border-spacing:0;margin-top:12px;">'
+        f'<tr><td class="legal-note">{html_text}</td></tr></table>'
     )
 
 
@@ -95,10 +139,11 @@ def chip(label, value):
     )
 
 
-def section(title, body, accent="#1B2A4A"):
+def section(title, body, accent="#1B2A4A", keep_together=False):
+    keep_cls = " section-keep" if keep_together else ""
     return (
-        f'<div class="section">'
-        f'<div class="section-title" style="border-left:6px solid {accent};">'
+        f'<div class="section{keep_cls}">'
+        f'<div class="section-title" style="border-bottom:2px solid {accent};">'
         f"{esc(title)}</div>"
         f'<div class="section-body">{body}</div>'
         f"</div>"
@@ -110,13 +155,14 @@ def rights_block(rights):
         return "<p>General application of Article 14 (equality before law).</p>"
     cards = []
     for r in rights:
-        tag = "Primary" if r.get("primary") else "Secondary"
+        tag = "PRIMARY" if r.get("primary") else "SECONDARY"
         cards.append(
-            f'<div class="right-card">'
+            f'<table style="width:100%;border-spacing:0;margin:0 0 8px 0;">'
+            f'<tr><td class="right-card">'
             f'<div class="right-article">{esc(r.get("article", ""))}'
-            f'<span class="right-tag">{tag}</span></div>'
+            f' <span style="font-size:8.5px;font-weight:bold;letter-spacing:1px;color:#475569;">· {tag}</span></div>'
             f'<div class="right-title">{esc(r.get("title", ""))}</div>'
-            f"</div>"
+            f"</td></tr></table>"
         )
     return "".join(cards)
 
@@ -158,46 +204,51 @@ def delay_precedents_block(precedents):
 
 CSS = """
 html { margin: 0; }
-body { font-family: Georgia, 'Times New Roman', serif; font-size: 12px;
-       color: #1F2937; line-height: 1.55; }
-.page-header { background: #1B2A4A; color: #fff; padding: 26px 28px;
-               border-bottom: 5px solid #C9A227; }
+body { font-family: Georgia, 'Times New Roman', serif; font-size: 11.5px;
+       color: #1F2937; line-height: 1.55; margin: 0; padding: 0; }
+p { text-align: justify; margin: 0 0 8px 0; }
+.hero-table { width: 100%; border-spacing: 0; border-bottom: 4px solid #C9A227; }
+.page-header { background: #1B2A4A; color: #fff; padding: 22px 24px; }
 .page-header .kicker { font-family: Helvetica, Arial, sans-serif; font-size: 9px;
                letter-spacing: 3px; text-transform: uppercase; color: #C9A227; }
-.page-header h1 { margin: 6px 0 4px; font-size: 22px; color: #FFFFFF; }
-.page-header .sub { font-size: 11px; color: #C7D2E5; font-family: Helvetica, Arial, sans-serif; }
+.page-header h1 { margin: 6px 0 4px; font-size: 21px; color: #FFFFFF; }
+.page-header .sub { font-size: 10.5px; color: #C7D2E5; font-family: Helvetica, Arial, sans-serif; }
 .meta-row { margin-top: 10px; font-family: Helvetica, Arial, sans-serif; font-size: 10px;
             color: #E5E9F3; }
-.badge { display: inline-block; font-family: Helvetica, Arial, sans-serif;
-         font-weight: 800; font-size: 11px; letter-spacing: 2px; padding: 6px 14px;
-         border-radius: 4px; margin-top: 8px; }
-.section { margin: 18px 26px; page-break-inside: avoid; }
-.section-title { font-family: Helvetica, Arial, sans-serif; font-size: 12px;
-         font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px;
-         color: #1B2A4A; padding: 5px 0 5px 10px; margin-bottom: 10px;
-         border-bottom: 1px solid #E5E7EB; }
-.section-body { font-size: 12px; }
+.section { margin: 14px 0; }
+.section-keep { page-break-inside: avoid; }
+.section-title { font-family: Helvetica, Arial, sans-serif; font-size: 11.5px;
+         font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px;
+         color: #1B2A4A; padding: 4px 0 6px 0; margin-bottom: 9px;
+         page-break-after: avoid; }
+.section-body { font-size: 11.5px; }
 .chips { margin-top: 4px; }
-.chip { display: inline-block; border: 1px solid #D1D5DB; border-radius: 6px;
+.chip { display: inline-block; border: 1px solid #D1D5DB;
         padding: 6px 10px; margin: 0 6px 6px 0; background: #F9FAFB;
         font-family: Helvetica, Arial, sans-serif; }
 .chip-label { display: block; font-size: 8px; text-transform: uppercase;
         letter-spacing: 1px; color: #6B7280; }
 .chip-value { font-size: 11px; font-weight: 700; color: #111827; }
-.summary { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px;
-        padding: 12px 14px; }
-.right-card { border: 1px solid #E5E7EB; border-left: 4px solid #1B2A4A; border-radius: 5px;
-        padding: 8px 12px; margin: 0 0 8px 0; background: #F8FAFC; }
-.right-article { font-family: Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 800;
+.summary { background: #F8FAFC; border: 1px solid #CBD5E1;
+        padding: 12px 14px; text-align: justify; }
+.right-card { border: 1px solid #CBD5E1; padding: 9px 12px; background: #F8FAFC; }
+.right-article { font-family: Helvetica, Arial, sans-serif; font-size: 11.5px; font-weight: 800;
         color: #1B2A4A; }
 .right-tag { display: inline-block; font-size: 8px; font-weight: 700; text-transform: uppercase;
-        letter-spacing: 1px; color: #6B7280; background: #EEF2F7; border-radius: 3px;
+        letter-spacing: 1px; color: #475569; background: #E2E8F0;
         padding: 2px 6px; margin-left: 8px; vertical-align: 2px; }
 .right-title { font-size: 11px; color: #374151; margin-top: 3px; }
 .td-tag { width: 16%; color: #6B7280; font-size: 9px; text-transform: uppercase; }
 .doctrine { padding: 5px 0; border-bottom: 1px dashed #E5E7EB; }
-.legal-note { background: #FFFBEB; border: 1px solid #FDE68A; border-left: 6px solid #C9A227;
-        padding: 10px 14px; border-radius: 4px; font-size: 11px; color: #713F12; }
+.legal-note { background: #FFFBEB; border: 1px solid #F59E0B;
+        padding: 10px 14px; font-size: 11px; color: #713F12;
+        text-align: justify; }
+.merge-table { width: 100%; border-spacing: 0; font-size: 10.5px; margin: 6px 0 10px 0;
+        font-family: Helvetica, Arial, sans-serif; border: 1px solid #CBD5E1; }
+.merge-table th { background-color: #F1F5F9; color: #1B2A4A; font-weight: bold;
+        text-align: left; padding: 7px 9px; border-bottom: 1px solid #94A3B8; }
+.merge-table td { border-bottom: 1px solid #E2E8F0; padding: 6px 9px; vertical-align: top; }
+.merge-table tr { page-break-inside: avoid; }
 .page-footer { margin: 24px 26px; padding-top: 8px; border-top: 1px solid #E5E7EB;
         font-size: 9px; color: #9CA3AF; font-family: Helvetica, Arial, sans-serif; }
 """
@@ -224,14 +275,13 @@ def build_report_html(case_file, features, priority, analysis):
     rationale = analysis.get("priority_rationale", "")
 
     body = "".join([
-        f'<div class="page-header">'
-        f'<div class="kicker">REPUBLIC OF INDIA · JUDICIAL AUTOMATION &amp; TRIAGE SYSTEM</div>'
-        f"<h1>Official Case Intake &amp; Priority Assessment Dossier</h1>"
-        f'<div class="sub">Autonomous multi-factor triage analysis: LLM feature extraction → '
-        f'CART Decision Tree priority classification → Constitutional justification under the Constitution of India.</div>'
-        f'<div class="meta-row">Case Document: <strong>{esc(case_file)}</strong> · Generated: {esc(now)}</div>'
-        f"{priority_badge(priority)}"
-        f"</div>",
+        hero_header(
+            "REPUBLIC OF INDIA · JUDICIAL AUTOMATION &amp; TRIAGE SYSTEM",
+            "Official Case Intake &amp; Priority Assessment Dossier",
+            "Autonomous multi-factor triage analysis: LLM feature extraction → CART Decision Tree priority classification → Constitutional justification under the Constitution of India.",
+            f"Case Document: <strong>{esc(case_file)}</strong> · Generated: {esc(now)}",
+            priority,
+        ),
 
         section(
             "I. Litigating Parties in the Dispute",
@@ -239,12 +289,12 @@ def build_report_html(case_file, features, priority, analysis):
         ),
 
         section(
-            "II. Factual Synopsis &amp; Plain-Language Summary",
-            f'<div class="summary">{esc(summary)}</div>',
+            "II. Factual Synopsis & Plain-Language Summary",
+            summary_box(esc(summary)),
         ),
 
         section(
-            "III. Case Classification &amp; Deterministic Feature Vector",
+            "III. Case Classification & Deterministic Feature Vector",
             '<div class="chips">'
             + chip("Legal Category", category)
             + chip("Case Type", crime_type)
@@ -256,49 +306,51 @@ def build_report_html(case_file, features, priority, analysis):
         ),
 
         section(
-            "IV. Constitutional Articles Applied &amp; Fundamental Rights Engaged",
+            "IV. Constitutional Articles Applied & Fundamental Rights Engaged",
             rights_block(rights),
             accent=theme["accent"],
         ),
 
         section(
-            "V. Legal Summary &amp; Statutory Obligation Analysis",
-            f"<p>{esc(state_duty)}</p>",
+            "V. Legal Summary & Statutory Obligation Analysis",
+            md_paragraphs(state_duty),
         ),
 
         section(
             "VI. Priority Rules Applied (Deterministic Decision Tree)",
-            f"<p>{esc(rules_applied)}</p>"
+            md_paragraphs(rules_applied)
             + (f"<p style='color:#4B5563;'><em>{esc(rationale)}</em></p>" if rationale else ""),
         ),
 
         section(
-            "VII. State's Perspective &amp; Public Interest Analysis",
-            f"<p>{esc(opinion)}</p>",
+            "VII. State's Perspective & Public Interest Analysis",
+            md_paragraphs(opinion),
         ),
 
         section(
-            "VIII. Doctrines Engaged &amp; Constitutional Jurisprudence",
+            "VIII. Doctrines Engaged & Constitutional Jurisprudence",
             doctrines_block(doctrines),
         ),
 
         section(
-            "IX. Rights Balancing Analysis &amp; Proportionality Test",
-            f"<p>{esc(balancing)}</p>",
+            "IX. Rights Balancing Analysis & Proportionality Test",
+            md_paragraphs(balancing),
         ),
 
         section(
-            "X. Landmark Precedents on Systemic Delay &amp; Human/Economic Toll",
+            "X. Landmark Precedents on Systemic Delay & Human/Economic Toll",
             delay_precedents_block(get_delay_precedents(priority, category, crime_type, severity, case_title=case_file, case_text=summary)),
             accent="#B45309",
         ),
 
-        '<div class="legal-note"><strong>STATUTORY DISCLAIMER &amp; JUDICIAL ADVISORY NOTICE:</strong> '
-        "This document is an automated evidentiary intake and priority evaluation compiled by the "
-        "<strong>Anavaya Judicial Intelligence System</strong> solely for court calendar scheduling and "
-        "triage assistance under the Constitution of India. It does not constitute substantive legal advice, "
-        "an interim injunction, or a final judicial decree. The sovereign authority to determine admissibility, "
-        "trial sequence, and judicial relief resides exclusively with the Presiding Judge and the competent bench.</div>",
+        legal_notice_box(
+            "<strong>STATUTORY DISCLAIMER &amp; JUDICIAL ADVISORY NOTICE:</strong> "
+            "This document is an automated evidentiary intake and priority evaluation compiled by the "
+            "<strong>Anavaya Judicial Intelligence System</strong> solely for court calendar scheduling and "
+            "triage assistance under the Constitution of India. It does not constitute substantive legal advice, "
+            "an interim injunction, or a final judicial decree. The sovereign authority to determine admissibility, "
+            "trial sequence, and judicial relief resides exclusively with the Presiding Judge and the competent bench."
+        ),
     ])
 
     return (
@@ -328,8 +380,8 @@ def render_pdf(html, out_path, priority="Medium", doc_title=""):
     os.close(fd_final)
 
     page_rect = fitz.paper_rect("a4")
-    margin_x = 32
-    top_margin = 42
+    margin_x = 34
+    top_margin = 48
     bottom_margin = 48
     body_rect = fitz.Rect(
         margin_x, top_margin, page_rect.width - margin_x, page_rect.height - bottom_margin
@@ -364,11 +416,12 @@ def render_pdf(html, out_path, priority="Medium", doc_title=""):
 
         # Running top header on Page 2+
         if idx > 0:
-            page.draw_line(fitz.Point(margin_x, 30), fitz.Point(r.width - margin_x, 30), color=(0.82, 0.85, 0.90), width=0.6)
+            page.draw_line(fitz.Point(margin_x, 34), fitz.Point(r.width - margin_x, 34), color=(0.82, 0.85, 0.90), width=0.6)
             h_left = f"ANAVAYA CASE REPORT · {str(title_display)[:50]}"
-            page.insert_text(fitz.Point(margin_x, 23), h_left, fontsize=7.2, color=(0.42, 0.46, 0.52), fontname="helv")
+            page.insert_text(fitz.Point(margin_x, 25), h_left, fontsize=7.2, color=(0.42, 0.46, 0.52), fontname="helv")
             h_right = f"PRIORITY TIER: {str(priority).upper()}"
-            page.insert_text(fitz.Point(r.width - margin_x - len(h_right) * 5.1, 23), h_right, fontsize=7.2, color=(0.55, 0.58, 0.62), fontname="helv")
+            h_right_w = fitz.get_text_length(h_right, fontname="helv", fontsize=7.2)
+            page.insert_text(fitz.Point(r.width - margin_x - h_right_w, 25), h_right, fontsize=7.2, color=(0.55, 0.58, 0.62), fontname="helv")
 
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     doc.save(final_path, garbage=4, deflate=True)
