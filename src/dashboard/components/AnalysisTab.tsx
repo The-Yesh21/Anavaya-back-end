@@ -19,6 +19,7 @@ import {
   BookMarked,
   Bot,
   FileDown,
+  FileText,
   GitBranch,
   GitMerge,
   History,
@@ -337,95 +338,102 @@ export function AnalysisTab({
       height="fill"
       content={
         <LayoutContent padding={6}>
-          <VStack key={activeCase.case_id} gap={6} className="ms-tab-stage">
+          <VStack key={activeCase.case_id} gap={5} className="ms-tab-stage">
             <SpotlightCard padding={5}>
-              <Grid columns={{ minWidth: 220, max: 2, repeat: "fit" }} gap={6}>
-                <VStack gap={3} vAlign="center">
-                  <HStack gap={2} vAlign="center" wrap="wrap">
-                    <Badge
-                      label={`${merged.priority || "Unranked"} Priority`}
-                      variant={priorityBadgeVariant(merged.priority)}
-                    />
-                    <Text type="supporting" color="secondary" hasTabularNumbers>
-                      {docCount} evidence file{docCount === 1 ? "" : "s"} merged
+              <VStack gap={5}>
+                <HStack hAlign="between" vAlign="center" gap={6} wrap="wrap">
+                  <VStack gap={3} style={{ flex: "1 1 380px", minWidth: 0 }}>
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Badge
+                        label={`${merged.priority || "Unranked"} Priority`}
+                        variant={priorityBadgeVariant(merged.priority)}
+                      />
+                      <Text type="supporting" color="secondary" hasTabularNumbers>
+                        {docCount} evidence file{docCount === 1 ? "" : "s"} merged
+                      </Text>
+                    </HStack>
+
+                    <Heading level={3} accessibilityLevel={2}>
+                      Whole-Case Judicial Verdict
+                    </Heading>
+
+                    <Text as="p" color="secondary" style={{ textAlign: "justify", lineHeight: 1.6 }}>
+                      {merged.priority_justification || merged.rationale || "Tree evaluation completed across all docket files."}
                     </Text>
-                  </HStack>
 
-                  <Heading level={3} accessibilityLevel={2}>
-                    Whole-Case Judicial Verdict
-                  </Heading>
-
-                  <Text as="p" color="secondary">
-                    {merged.priority_justification || merged.rationale || "Tree evaluation completed across all docket files."}
-                  </Text>
-
-                  <HStack gap={2} wrap="wrap">
-                    <Button
-                      label="Inspect Tree Path"
-                      variant="primary"
-                      size="sm"
-                      icon={<Icon icon={GitBranch} size="sm" />}
-                      onClick={onOpenDecisionTree}
-                    />
-                    <Button
-                      label="Ask Case AI"
-                      variant="secondary"
-                      size="sm"
-                      icon={<Icon icon={Bot} size="sm" />}
-                      onClick={onOpenChat}
-                    />
-                    {!offlineMode ? (
+                    <HStack gap={2} wrap="wrap">
                       <Button
-                        label="PDF Dossier"
+                        label="Inspect Tree Path"
+                        variant="primary"
+                        size="sm"
+                        icon={<Icon icon={GitBranch} size="sm" />}
+                        onClick={onOpenDecisionTree}
+                      />
+                      <Button
+                        label="Ask Case AI"
                         variant="secondary"
                         size="sm"
-                        icon={<Icon icon={FileDown} size="sm" />}
-                        href={`/api/cases/${encodeURIComponent(activeCase.case_id)}/case-report.pdf`}
-                        target="_blank"
+                        icon={<Icon icon={Bot} size="sm" />}
+                        onClick={onOpenChat}
                       />
-                    ) : null}
-                  </HStack>
-                </VStack>
+                      {!offlineMode ? (
+                        <Button
+                          label="PDF Dossier"
+                          variant="secondary"
+                          size="sm"
+                          icon={<Icon icon={FileDown} size="sm" />}
+                          href={`/api/cases/${encodeURIComponent(activeCase.case_id)}/case-report.pdf`}
+                          target="_blank"
+                        />
+                      ) : null}
+                    </HStack>
+                  </VStack>
 
-                <HStack hAlign="center" vAlign="center" gap={6} wrap="wrap">
-                  <PriorityGauge priority={merged.priority} />
-                  <Grid columns={{ minWidth: 140, max: 2, repeat: "fit" }} gap={3} className="magic-stagger">
-                    {signalCards.map((item) => (
-                      <Section key={item.label} variant="muted" padding={2}>
-                        <VStack gap={0.5}>
-                          <Text type="supporting" color="secondary">
-                            {item.label}
-                          </Text>
-                          <Text weight="semibold" hasTabularNumbers>
-                            {item.value}
-                          </Text>
-                        </VStack>
-                      </Section>
-                    ))}
-                  </Grid>
+                  <VStack hAlign="center" vAlign="center" padding={2} style={{ flex: "0 0 auto" }}>
+                    <PriorityGauge priority={merged.priority} />
+                  </VStack>
                 </HStack>
-              </Grid>
+
+                <Divider />
+
+                <Grid columns={{ minWidth: 160, max: 3, repeat: "fit" }} gap={3} className="magic-stagger">
+                  {signalCards.map((item) => (
+                    <Section key={item.label} variant="muted" padding={3}>
+                      <VStack gap={0.5}>
+                        <Text type="supporting" color="secondary">
+                          {item.label}
+                        </Text>
+                        <Text weight="semibold" hasTabularNumbers>
+                          {item.value}
+                        </Text>
+                      </VStack>
+                    </Section>
+                  ))}
+                </Grid>
+              </VStack>
             </SpotlightCard>
 
-            <Section padding={0}>
-              <VStack gap={2}>
-                <Heading level={4} accessibilityLevel={3}>
-                  Case Gist &amp; Parties
-                </Heading>
+            <Card padding={5}>
+              <VStack gap={2.5}>
+                <HStack gap={2} vAlign="center">
+                  <Icon icon={FileText} size="sm" color="accent" />
+                  <Heading level={4} accessibilityLevel={3}>
+                    Case Gist &amp; Parties
+                  </Heading>
+                </HStack>
                 {features.main_parties ? (
-                  <Text type="supporting" color="secondary">
-                    Parties on record: {features.main_parties}
+                  <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
+                    <strong style={{ color: "var(--color-text-primary)" }}>Parties on record:</strong>{" "}
+                    {features.main_parties}
                   </Text>
                 ) : null}
-                <Text as="p">
+                <Text as="p" style={{ textAlign: "justify", lineHeight: 1.65 }}>
                   {merged.case_gist || features.plain_summary || merged.rationale || "Summary unavailable."}
                 </Text>
               </VStack>
-            </Section>
+            </Card>
 
-            <Divider />
-
-            <Section padding={0}>
+            <Card padding={5}>
               <VStack gap={3}>
                 <HStack gap={2} vAlign="center">
                   <Icon icon={Scale} size="sm" color="accent" />
@@ -442,7 +450,7 @@ export function AnalysisTab({
                   hasHover
                 />
               </VStack>
-            </Section>
+            </Card>
 
             {pathSteps.length > 0 ? (
               <Collapsible
@@ -518,7 +526,7 @@ export function AnalysisTab({
                         </HStack>
                         <Text weight="medium">{r.title}</Text>
                         {r.why_applies ? (
-                          <Text type="supporting" color="secondary">
+                          <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
                             {r.why_applies}
                           </Text>
                         ) : null}
@@ -653,7 +661,9 @@ export function AnalysisTab({
                   title="Neutral Judicial Perspective (Rule-Based)"
                   description="Generated deterministically from statutory & constitutional rules."
                 >
-                  <Text as="p">{merged.constitutional.state_perspective_opinion}</Text>
+                  <Text as="p" style={{ textAlign: "justify", lineHeight: 1.65 }}>
+                    {merged.constitutional.state_perspective_opinion}
+                  </Text>
                 </Banner>
               </Collapsible>
             ) : null}

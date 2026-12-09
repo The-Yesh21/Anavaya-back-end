@@ -11,11 +11,12 @@ import * as Hairline from "@lucasmarkes/hairline/react";
  * Docs: https://hairline.lucasmarkes.com
  */
 const tokens = {
-  "--hairline-plate": "var(--background)",
-  "--hairline-hi": "var(--foreground)",
-  "--hairline-edge": "var(--muted-foreground)",
-  "--hairline-mid": "color-mix(in oklab, var(--muted-foreground) 55%, var(--background))",
-  "--hairline-lo": "var(--border)",
+  "--hairline-plate": "var(--color-background-body, var(--background))",
+  "--hairline-hi": "var(--color-text-primary, var(--foreground))",
+  "--hairline-edge": "var(--color-text-secondary, var(--muted-foreground))",
+  "--hairline-mid":
+    "color-mix(in oklab, var(--color-text-secondary, var(--muted-foreground)) 55%, var(--color-background-body, var(--background)))",
+  "--hairline-lo": "var(--color-border, var(--border))",
 } as CSSProperties;
 
 export function Riffle({ style, ...props }: ComponentProps<typeof Hairline.Riffle>) {

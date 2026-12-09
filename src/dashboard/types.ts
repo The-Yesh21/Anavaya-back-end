@@ -109,6 +109,9 @@ export interface PathStep {
   condition?: string;
   branch?: string;
   impact?: "raised" | "lowered" | "neutral" | string;
+  effect?: string;
+  branch_priorities?: Record<string, string>;
+  counterfactual_note?: string;
   counterfactual?: string;
   samples?: number;
   value_display?: string;
@@ -226,6 +229,10 @@ export interface TreeNode {
   feature?: string;
   feature_clean?: string;
   threshold?: number;
+  operator?: string;
+  split_kind?: "ohe" | "encoder" | "tfidf" | string;
+  left_label?: string;
+  right_label?: string;
   readable_condition?: string;
   left_values?: string[];
   predicted_class?: PriorityLevel | string;
