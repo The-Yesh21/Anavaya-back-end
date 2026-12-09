@@ -18,6 +18,7 @@
   "dependencies": {
     "@astryxdesign/core": "^0.7.17",
     "@astryxdesign/theme-neutral": "^0.7.17",
+    "@fontsource/inter": "^5.3.1",
     "@hookform/resolvers": "^5.2.2",
     "@lucasmarkes/hairline": "^0.5.1",
     "@radix-ui/react-accordion": "^1.2.12",
