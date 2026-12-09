@@ -1,13 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Scale } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { getAuthClient } from "../lib/auth";
+import { establishWorkspaceSession, getAuthClient } from "../lib/auth";
 import { DASHBOARD_URL } from "../components/landing/constants";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Workspace access · Anavaya" }] }),
   component: LoginPage,
 });
+
+const accessMailbox = import.meta.env["VITE_ACCESS_REQUEST_EMAIL"] || "yeshwanth9750@gmail.com";
+
+async function openWorkspace(token: string) {
+  const target = new URL(DASHBOARD_URL, window.location.origin);
+  if (target.origin !== window.location.origin) throw new Error("Configure a same-origin dashboard URL.");
+  await establishWorkspaceSession(token);
+  window.location.replace(target.href);
+}
 
 function LoginPage() {
   const [mode, setMode] = useState<"Login" | "Register">("Login");
@@ -23,10 +32,13 @@ function LoginPage() {
         const { data, error } = await getAuthClient().auth.getSession();
         if (!active) return;
         if (error) setMessage("Your session could not be restored. Please log in again.");
-        if (data.session) window.location.replace(DASHBOARD_URL);
+        if (data.session) await openWorkspace(data.session.access_token);
         else setReady(true);
-      } catch {
-        if (active) setMessage("Account access is unavailable. Please try again later.");
+      } catch (error) {
+        if (active) {
+          setMessage(error instanceof Error ? error.message : "Account access is unavailable.");
+          setReady(true);
+        }
       }
     }
     void initialize();
@@ -56,15 +68,15 @@ function LoginPage() {
           })
         : await auth.signInWithPassword({ email, password });
       if (error) setMessage(error.message);
-      else if (data.session) window.location.replace(DASHBOARD_URL);
+      else if (data.session) await openWorkspace(data.session.access_token);
       else if (registering) {
         form.reset();
         setMode("Login");
         setVisible(false);
         setMessage("Check your email for a confirmation link before logging in.");
       } else setMessage("Login could not be completed. Please try again.");
-    } catch {
-      setMessage("Could not reach the account service. Please try again.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not reach the account service.");
     } finally {
       setBusy(false);
     }
@@ -131,8 +143,14 @@ function LoginPage() {
           </h1>
           <p className="mt-2 mb-7 text-sm leading-relaxed text-muted-foreground">
             {registering
-              ? "Register for the Anavaya case workspace."
+              ? "Register with your @drait.edu.in email and confirm the link Supabase sends you."
               : "Log in to your Anavaya case workspace."}
+          </p>
+          <p className="mb-5 text-sm">
+            Using another email?{" "}
+            <a className="underline" href={`mailto:${accessMailbox}?subject=Anavaya%20workspace%20access%20request&body=Please%20approve%20workspace%20access%20for%20this%20email%20address.%0AReason%20for%20access%3A%20`}>
+              Email an access request
+            </a>{" "}before registering.
           </p>
           <form method="post" onSubmit={submit}>
             <label htmlFor="access-email" className="mb-2 block text-sm font-semibold">

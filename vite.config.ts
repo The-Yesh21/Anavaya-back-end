@@ -27,6 +27,16 @@ export default defineConfig(({ mode, command }) => {
     Object.entries(envWithBase).map(([k, v]) => [`import.meta.env.${k}`, JSON.stringify(v)]),
   );
 
+  const backend = {
+    target: httpsEnabled ? "https://127.0.0.1:8000" : "http://127.0.0.1:8000",
+    secure: false, // The local FastAPI listener uses a self-signed certificate.
+  };
+  const courtroomPaths = [
+    "/court", "/companion", "/tokens.css", "/node-status", "/tailwind-init.js",
+    "/qrcode.min.js", "/invite.js", "/face-observations.js", "/phone-face-capture.js",
+    "/trial-emotion-inference.js", "/trial_emotion_classifier.json", "/mediapipe/",
+    "/vendor/", "/assets/talking.gif", "/assets/courtroom-countdown.json",
+  ];
   return {
     define,
     // Serve the app under a sub-path when set (e.g. VITE_BASE=/landing/ for the
@@ -43,15 +53,18 @@ export default defineConfig(({ mode, command }) => {
       // can't reach back, so it only spams console errors. Local dev (root)
       // keeps hot reload.
       ...(process.env["VITE_BASE"] ? { hmr: false } : {}),
-      host: "::",
+      host: "127.0.0.1",
+      fs: {
+        allow: ["src", "public", "node_modules", "case_priority_system/static/assets"],
+      },
       port: 8080,
       ...(httpsEnabled
         ? { https: { key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile) } }
         : {}),
       proxy: {
-        "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
-        "/court": { target: "http://127.0.0.1:8000", changeOrigin: true },
-        "/ws": { target: "ws://127.0.0.1:8000", ws: true },
+        ...Object.fromEntries(courtroomPaths.map((prefix) => [prefix, backend])),
+        "/api": backend,
+        "/ws": { ...backend, ws: true },
       },
     },
     resolve: {

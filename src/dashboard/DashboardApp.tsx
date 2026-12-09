@@ -1,3 +1,4 @@
+import { getAuthClient } from "../lib/auth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
@@ -570,6 +571,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             }
             endContent={
               <HStack gap={2} vAlign="center">
+                <button type="button" onClick={async () => {
+                  const { error } = await getAuthClient().auth.signOut({ scope: "local" });
+                  if (error) window.alert("Sign out failed. Please try again.");
+                }}>Sign out</button>
                 {isTabletUp ? (
                   <Badge
                     label={statusBadgeText}

@@ -6,6 +6,7 @@ import json
 import shutil
 import socket
 import subprocess
+import time
 import tempfile
 import traceback
 import uuid
@@ -24,8 +25,14 @@ import requests
 from fastapi import FastAPI, HTTPException, File, UploadFile, Form, Header, WebSocket, WebSocketDisconnect, Request
 from fastapi.responses import FileResponse, Response, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.routing import get_route_path
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.cors import CORSMiddleware
+
+if __package__:
+    from . import workspace_auth
+else:
+    import workspace_auth
 
 logger = logging.getLogger(__name__)
 
@@ -68,13 +75,6 @@ def _write_cases_df(frame):
 # use the deterministic rule-based extractor and return priority in ~2s.
 
 app = FastAPI(title="Anavaya Judicial Case Priority Dashboard API")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 STATIC_EXTS = (
@@ -84,11 +84,43 @@ STATIC_EXTS = (
 
 @app.middleware("http")
 async def add_cache_control_headers(request: Request, call_next):
+    route_path = get_route_path(request.scope)
+    if route_path.startswith("/api/"):
+        try:
+            session_exchange = route_path == "/api/auth/session"
+            if session_exchange:
+                workspace_auth.require_origin(request)
+            request.state.workspace = await workspace_auth.authorize(request, bearer_only=session_exchange)
+        except HTTPException as exc:
+            headers = {"Cache-Control": "no-store"}
+            if exc.status_code == 401:
+                headers["WWW-Authenticate"] = "Bearer"
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
     response = await call_next(request)
     path = request.url.path.lower()
     if any(path.endswith(ext) for ext in STATIC_EXTS):
         response.headers["Cache-Control"] = "public, max-age=3600"
     return response
+
+# Wrap the authorization middleware so allowed browser preflights reach CORS first.
+app.add_middleware(CORSMiddleware, allow_origins=[workspace_auth.browser_origin()],
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+@app.post("/api/auth/session")
+def set_workspace_session(request: Request):
+    token, expiry = request.state.workspace
+    response = Response(status_code=204)
+    for path in ("/api", "/ws"):
+        response.set_cookie(workspace_auth.COOKIE, token, path=path,
+                            max_age=max(0, int(expiry - time.time())), httponly=True,
+                            secure=workspace_auth.browser_origin().startswith("https://"),
+                            samesite="strict")
+    return response
+
 
 # In-memory mtime cache for case_results.xlsx
 _SUMMARY_CASE_COLUMNS = [
@@ -2695,19 +2727,10 @@ def serve_companion_cam(room: str = ""):
 
 
 def _lan_invite_url(request: Request, room_id: str) -> str:
-    """Invite URL reachable from other devices on the LAN.
+    """Return the workspace origin that accepts this browser session."""
+    origin = workspace_auth.browser_origin() or str(request.base_url).rstrip("/")
+    return f"{origin}/court/{room_id}"
 
-    Uses the scheme/port of the caller's own request (https when the app is
-    served over TLS, http otherwise) so a phone on the same network can open
-    the room with the right protocol — mic/video need a secure context, so
-    https LAN invites are required for cross-device courtroom audio.
-    """
-    scheme = request.url.scheme  # http | https
-    port = request.url.port
-    port_suffix = ""
-    if port and not ((scheme == "http" and port == 80) or (scheme == "https" and port == 443)):
-        port_suffix = f":{port}"
-    return f"{scheme}://{_detect_lan_ip()}{port_suffix}/court/{room_id}"
 
 
 @app.post("/api/court/rooms")
@@ -3698,6 +3721,12 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
     ice_candidate) peer-to-peer between participants, and broadcasts
     transcript + roster events to the whole room.
     """
+    try:
+        _, expiry = await workspace_auth.authorize(websocket)
+    except HTTPException:
+        await websocket.close(code=1008)
+        return
+
     if courtroom_manager is None:
         await websocket.accept()
         await websocket.send_json({"type": "error", "detail": "Courtroom manager not available."})
@@ -3715,7 +3744,7 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
 
     try:
         while True:
-            raw = await websocket.receive_text()
+            raw = await asyncio.wait_for(websocket.receive_text(), timeout=expiry - time.time())
             try:
                 msg = json.loads(raw)
             except json.JSONDecodeError:
@@ -3950,6 +3979,8 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
 
             await websocket.send_json({"type": "error", "detail": f"Unknown message type '{mtype}'."})
 
+    except asyncio.TimeoutError:
+        await websocket.close(code=1008, reason="Session expired. Sign in again.")
     except WebSocketDisconnect:
         pass
     except Exception as e:

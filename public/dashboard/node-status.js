@@ -278,13 +278,10 @@ Thank you!`
         }
 
         if (method === "GET") {
-            const caseMatch = endpoint.match(/^\/api\/cases\/([A-Za-z0-9_-]+)$/);
             const demoAsset = {
-                "/api/case-registry": "case-registry.json",
-                "/api/cases": "cases.json",
                 "/api/tree": "tree.json",
                 "/api/delay-precedents": "delay-precedents.json"
-            }[endpoint] || (caseMatch && `cases/${caseMatch[1]}.json`);
+            }[endpoint];
             if (demoAsset) {
                 try {
                     const fallback = await originalFetch(`/dashboard/api/${demoAsset}`);
