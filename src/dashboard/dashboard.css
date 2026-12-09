@@ -408,3 +408,8 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
+.anv-doc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
