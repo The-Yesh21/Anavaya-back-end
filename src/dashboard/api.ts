@@ -39,8 +39,7 @@ export async function fetchCaseRegistry(): Promise<{
   offline: boolean;
 }> {
   const { data, fromFallback } = await fetchJsonWithFallback<RegistryCase[]>(
-    "/api/case-registry",
-    "./api/case-registry.json"
+    "/api/case-registry"
   );
   return { cases: data, offline: fromFallback };
 }
@@ -48,8 +47,7 @@ export async function fetchCaseRegistry(): Promise<{
 export async function fetchExcelCases(): Promise<ExcelCaseRow[]> {
   try {
     const { data } = await fetchJsonWithFallback<ExcelCaseRow[]>(
-      "/api/cases",
-      "./api/cases.json"
+      "/api/cases?summary=true"
     );
     return Array.isArray(data) ? data : [];
   } catch {
@@ -79,8 +77,7 @@ function unpackAnalysis(data: WholeCaseAnalysis): WholeCaseAnalysis {
 export async function fetchCaseDetail(caseId: string): Promise<CaseDetail> {
   const encoded = encodeURIComponent(caseId);
   const { data } = await fetchJsonWithFallback<CaseDetail>(
-    `/api/cases/${encoded}`,
-    `./api/cases/${encoded}.json`
+    `/api/cases/${encoded}`
   );
   return data.case_level ? { ...data, case_level: unpackAnalysis(data.case_level) } : data;
 }
@@ -279,30 +276,6 @@ export async function deleteCourtroomSession(roomId: string): Promise<void> {
 
 export async function buildInviteUrl(roomId: string): Promise<string> {
   const roomUrl = `/court/${encodeURIComponent(roomId)}`;
-  const hostname = window.location.hostname;
-  const isLoopback =
-    !hostname ||
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname === "::1" ||
-    hostname === "0.0.0.0";
-
-  if (!isLoopback) return window.location.origin + roomUrl;
-
-  try {
-    const res = await fetch("/api/court/invite-info");
-    if (res.ok) {
-      const data = (await res.json()) as { lan_ip?: string };
-      if (data.lan_ip && data.lan_ip !== "127.0.0.1") {
-        const scheme = window.location.protocol === "https:" ? "https:" : "http:";
-        const port = window.location.port ? `:${window.location.port}` : "";
-        return `${scheme}//${data.lan_ip}${port}${roomUrl}`;
-      }
-    }
-  } catch {
-    // Keep origin fallback.
-  }
-
   return window.location.origin + roomUrl;
 }
 
@@ -323,27 +296,27 @@ export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
     offlineMode: true,
   };
   try {
-    const [gpuRes, ollamaRes] = await Promise.all([
-      fetch("/api/gpu-status"),
-      fetch("/api/ollama/status"),
-    ]);
-    const gpu = gpuRes.ok
-      ? ((await gpuRes.json()) as { gpu_available?: boolean; gpu_name?: string })
-      : {};
-    const ollama = ollamaRes.ok
-      ? ((await ollamaRes.json()) as {
-          daemon_running?: boolean;
-          llm_enabled?: boolean;
-          model?: string;
-        })
-      : {};
+    const gpuRes = await fetch("/api/gpu-status", { cache: "no-store" });
+    if (!gpuRes.ok) {
+      return fallback;
+    }
+    const gpu = (await gpuRes.json()) as {
+      gpu_available?: boolean;
+      gpu_name?: string | null;
+      gpu?: string | null;
+      daemon_running?: boolean;
+      ollama_reachable?: boolean;
+      llm_enabled?: boolean;
+      llm_mode?: string;
+      model?: string;
+    };
     return {
-      gpuAvailable: Boolean(gpu.gpu_available),
-      gpuName: gpu.gpu_name,
-      ollamaRunning: Boolean(ollama.daemon_running),
-      llmEnabled: Boolean(ollama.llm_enabled),
-      modelName: ollama.model || "qwen2.5:3b",
-      offlineMode: !gpuRes.ok && !ollamaRes.ok,
+      gpuAvailable: Boolean(gpu.gpu_available ?? gpu.gpu),
+      gpuName: gpu.gpu_name ?? gpu.gpu ?? undefined,
+      ollamaRunning: Boolean(gpu.daemon_running ?? gpu.ollama_reachable),
+      llmEnabled: Boolean(gpu.llm_enabled ?? gpu.llm_mode === "enabled"),
+      modelName: gpu.model || "qwen2.5:3b",
+      offlineMode: false,
     };
   } catch {
     return fallback;

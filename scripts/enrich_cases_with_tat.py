@@ -13,7 +13,7 @@ from case_priority_system.scripts.statutory_sections import (
 def enrich_all():
     patterns = [
         "case_priority_system/cases/ANV-2026-*.json",
-        "public/dashboard/api/cases/ANV-2026-*.json",
+        "fixtures/dashboard/cases/ANV-2026-*.json",
     ]
     files = []
     for pat in patterns:

@@ -1,3 +1,4 @@
+import { getAuthClient } from "../lib/auth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
@@ -66,6 +67,7 @@ import {
   warmupOllama,
 } from "./api";
 import { AnavayaMark } from "./components/AnavayaMark";
+import { DocketPreloader } from "./components/DocketPreloader";
 import { CaseWorkspaceTab } from "./components/CaseWorkspaceTab";
 import { AnalysisTab } from "./components/AnalysisTab";
 import { DecisionTreeTab } from "./components/DecisionTreeTab";
@@ -89,7 +91,9 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const [registryCases, setRegistryCases] = useState<RegistryCase[]>([]);
   const [excelRows, setExcelRows] = useState<ExcelCaseRow[]>([]);
-  const [offlineMode, setOfflineMode] = useState(false);
+  const [registryState, setRegistryState] = useState<"loading" | "ready" | "error">("loading");
+  const [registryOffline, setRegistryOffline] = useState(false);
+  const registryRequest = useRef(0);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
@@ -119,6 +123,9 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     offlineMode: false,
   });
 
+  const offlineMode = registryOffline || systemStatus.offlineMode;
+
+  const [showPreloader, setShowPreloader] = useState(true);
   const [isBusy, setIsBusy] = useState(false);
   const [busyStage, setBusyStage] = useState<string | undefined>(undefined);
   const [busyPercent, setBusyPercent] = useState<number>(0);
@@ -136,61 +143,63 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     },
   ]);
 
-  const loadAllInitial = useCallback(async () => {
-    void warmupOllama();
+  const refreshRegistryAndExcel = useCallback(async () => {
+    const request = ++registryRequest.current;
+    void fetchExcelCases().then(rows => {
+      if (request === registryRequest.current) setExcelRows(rows);
+    });
     try {
-      const [{ cases, offline }, rows, sys, precedents] = await Promise.all([
-        fetchCaseRegistry(),
-        fetchExcelCases(),
-        fetchSystemStatus(),
-        fetchDelayPrecedents(),
-      ]);
-      setRegistryCases(cases);
-      setOfflineMode(offline || sys.offlineMode);
-      setExcelRows(rows);
-      setSystemStatus(sys);
-      setFallbackPrecedents(precedents);
-      const firstCase = cases[0];
-      if (firstCase && !activeCaseId) {
-        setActiveCaseId(firstCase.case_id);
+      const { cases, offline } = await fetchCaseRegistry();
+      if (request === registryRequest.current) {
+        setRegistryCases(cases);
+        setRegistryOffline(offline);
+        setRegistryState("ready");
+        setActiveCaseId(current => current ?? cases[0]?.case_id ?? null);
       }
-    } catch (err) {
-      showToast({
-        body: err instanceof Error ? err.message : "Could not load cases registry.",
-        type: "error",
-        uniqueID: "init-error",
-      });
+      return cases;
+    } catch (error) {
+      if (request === registryRequest.current) {
+        setRegistryState(current => current === "ready" ? current : "error");
+      }
+      throw error;
     }
-  }, [activeCaseId, showToast]);
-
-  useEffect(() => {
-    void loadAllInitial();
   }, []);
 
-  const refreshRegistryAndExcel = useCallback(async () => {
-    const [{ cases, offline }, rows] = await Promise.all([
-      fetchCaseRegistry(),
-      fetchExcelCases(),
-    ]);
-    setRegistryCases(cases);
-    setOfflineMode(offline);
-    setExcelRows(rows);
-    return cases;
+  const refreshDocket = () => {
+    void refreshRegistryAndExcel().catch(() => showToast({
+      body: "Could not load the case docket. Try refreshing it.",
+      type: "error",
+      uniqueID: "init-error",
+    }));
+  };
+
+  useEffect(() => {
+    refreshDocket();
+    void fetchSystemStatus().then(setSystemStatus);
+    void fetchDelayPrecedents().then(setFallbackPrecedents);
+    void fetchDecisionTree()
+      .then((data) => setTreeData((prev) => prev || data))
+      .catch(() => {});
   }, []);
 
   const loadCaseBundle = useCallback(async (caseId: string) => {
     setIsLoadingCase(true);
     const request = ++bundleRequest.current;
     try {
-      const detail = await fetchCaseDetail(caseId);
+      const detailPromise = fetchCaseDetail(caseId);
+      const analysisPromise = fetchCaseAnalysis(caseId);
+      const insightsPromise = fetchCaseInsights(caseId);
+
+      const detail = await detailPromise;
       if (request !== bundleRequest.current) return;
 
-      const [analysis, insights] = await Promise.all([
-        fetchCaseAnalysis(caseId),
-        fetchCaseInsights(caseId),
-      ]);
-      if (request !== bundleRequest.current) return;
       setActiveCase(detail);
+      setCaseAnalysis(detail.case_level || null);
+      setCaseInsights(null);
+      setIsLoadingCase(false);
+
+      const [analysis, insights] = await Promise.all([analysisPromise, insightsPromise]);
+      if (request !== bundleRequest.current) return;
       setCaseAnalysis(analysis || detail.case_level || null);
       setCaseInsights(insights);
 
@@ -307,8 +316,9 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     null;
 
   const caseDecision = caseAnalysis || activeCase?.case_level;
-  const activePathSteps = caseDecision?.path_steps?.length
-    ? caseDecision.path_steps : caseInsights?.path?.path_steps || [];
+  const activePathSteps = caseInsights?.path?.path_steps?.length
+    ? caseInsights.path.path_steps
+    : caseDecision?.path_steps || [];
 
   async function handleCreateCase(title: string, firFile: File | null) {
     setIsBusy(true);
@@ -469,6 +479,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       { id: "tab:tree-tab", label: "Go to Interactive Decision Tree Tab" },
       { id: "tab:courtroom-tab", label: "Go to Live Courtroom Tab" },
       { id: "action:toggle-theme", label: `Switch to ${themeMode === "dark" ? "Light" : "Dark"} Theme` },
+      { id: "action:replay-intro", label: "Open Docket Preloader Intro" },
     ];
     const caseEntries = registryCases.map((c) => ({
       id: `case:${c.case_id}`,
@@ -509,8 +520,22 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     ];
   }, [registryCases]);
 
+  const highPriorityCount = priorityBreakdown.find((s) => s.id === "High")?.value ?? 0;
+
   return (
     <>
+      {showPreloader ? (
+        <DocketPreloader
+          themeMode={themeMode}
+          status={registryState}
+          caseCount={registryCases.length}
+          highCount={highPriorityCount}
+          activeCaseTitle={activeCase ? cleanFileTitle(activeCase.title) || activeCase.case_id : undefined}
+          onEnter={() => setShowPreloader(false)}
+          onRetry={refreshDocket}
+        />
+      ) : null}
+      <div inert={showPreloader || undefined} style={{ height: "100%" }}>
       <AppShell
         height="fill"
         variant="elevated"
@@ -546,6 +571,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             }
             endContent={
               <HStack gap={2} vAlign="center">
+                <button type="button" onClick={async () => {
+                  const { error } = await getAuthClient().auth.signOut({ scope: "local" });
+                  if (error) window.alert("Sign out failed. Please try again.");
+                }}>Sign out</button>
                 {isTabletUp ? (
                   <Badge
                     label={statusBadgeText}
@@ -578,7 +607,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             header={
               <SideNavHeading
                 heading="Case Docket"
-                subheading={`${filteredCases.length} case${filteredCases.length === 1 ? "" : "s"}`}
+                subheading={registryState === "loading" ? "Loading cases…" : registryState === "error" ? "Docket unavailable" : `${filteredCases.length} case${filteredCases.length === 1 ? "" : "s"}`}
                 headerEndContent={
                   <IconButton
                     label="Refresh docket"
@@ -586,7 +615,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     variant="ghost"
                     size="sm"
                     icon={<Icon icon={RefreshCw} size="xsm" />}
-                    onClick={() => void refreshRegistryAndExcel()}
+                    onClick={refreshDocket}
                   />
                 }
               />
@@ -631,12 +660,12 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     />
                   </StackItem>
                 </HStack>
-                <DocketBreakdownCard
+                {registryState === "ready" && <DocketBreakdownCard
                   totalCount={registryCases.length}
                   segments={priorityBreakdown}
                   activeSegmentId={priorityFilter}
                   onSelectSegment={(segId) => setPriorityFilter(segId)}
-                />
+                />}
               </VStack>
             }
             footer={
@@ -656,7 +685,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             {filteredCases.length === 0 ? (
               <VStack padding={3} gap={1}>
                 <Text type="supporting" color="secondary">
-                  {registryCases.length ? "No matching dockets." : "No cases recorded yet."}
+                  {registryState === "loading" ? "Loading the case docket…" : registryState === "error" ? "Refresh the docket to try again." : registryCases.length ? "No matching dockets." : "No cases recorded yet."}
                 </Text>
               </VStack>
             ) : (
@@ -753,7 +782,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             activeTab === "case-tab" ? (
               <CaseWorkspaceTab
                 activeCase={activeCase}
-                isLoadingCase={isLoadingCase}
+                isLoadingCase={isLoadingCase || registryState === "loading"}
                 offlineMode={offlineMode}
                 isBusy={isBusy}
                 busyStage={busyStage}
@@ -802,6 +831,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
           }
         />
       </AppShell>
+      </div>
 
       <CreateCaseDialog
         isOpen={isNewCaseOpen}
@@ -844,6 +874,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             window.location.href = landingHref;
           } else if (value === "action:toggle-theme") {
             onToggleTheme();
+          } else if (value === "action:replay-intro") {
+            setShowPreloader(true);
           } else if (value.startsWith("tab:")) {
             setActiveTab(value.slice(4));
           } else if (value.startsWith("case:")) {

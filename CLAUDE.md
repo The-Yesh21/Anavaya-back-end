@@ -104,7 +104,7 @@ Vanilla JS + CSS (no build step). `index.html` is the dashboard; `courtroom.html
 - **Upload safety:** filenames validated (`[A-Za-z0-9 _\-().]+\.pdf`) and stored in the OS temp dir, never the repo root — keep it that way.
 - **LLM never decides priority.** The flag `ANAVAYA_USE_LLM` gates *feature extraction* only; the evidence fact-checker always uses Ollama for semantic verdicts.
 - **Decision explanations are deterministic too.** The "why this priority" UI (evidence weights, raised/lowered split effects) comes from `trace_decision_steps()` in `inference_pipeline.py` + the whole-case merge provenance — counterfactuals computed against the trained tree, never the LLM. Effect ranking uses explicit seriousness order (High>Medium>Low), NOT the encoder index (alphabetical: High=0, Low=1, Medium=2).
-- **No auth** — single-user local tool. Dashboard is the only read layer over Excel (a real DB would remove the Excel round-trip).
+- **Workspace access** — all FastAPI data routes and the courtroom socket require a verified Supabase workspace member. See [setup and coverage](docs/WORKSPACE_ACCESS.md). Dashboard is the only read layer over Excel (a real DB would remove the Excel round-trip).
 - LoRA fine-tuning adapters (`qwen2.5-3b-legal-lora[-v2]`) are scripts-ready, checkpoints-not-committed; re-run `finetune_qwen_*` + `smoke_test_stage2` to restore.
 
 ## Companion docs

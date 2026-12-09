@@ -1,5 +1,6 @@
+import type { CSSProperties } from "react";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Minus, Plus, Maximize2, RotateCcw } from "lucide-react";
+import { Crosshair, Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
 import archivedTree from "../../../public/dashboard/api/tree.json";
 import { Badge } from "@astryxdesign/core/Badge";
 import { priorityBadgeVariant } from "../api";
@@ -21,44 +22,226 @@ interface GraphNode {
   label: string;
   caption: string;
   parent?: GraphNode;
+  childIndex?: 0 | 1;
   step?: PathStep;
   model?: TreeNode;
 }
 
-const nodeWidth = 224;
-const nodeHeight = 64;
 type Point = { x: number; y: number };
 type View = Point & { scale: number };
 
+const FEATURE_CATEGORY_LABELS: Record<string, string> = {
+  case_category: "Legal category",
+  crime_type: "Broad case type",
+  severity: "Severity",
+  vulnerability: "Vulnerability",
+  influence: "Influence",
+};
+
 function zoomAt(view: View, factor: number, from: Point, to = from): View {
-  const scale = Math.max(.12, Math.min(4, view.scale * factor));
+  const scale = Math.max(0.12, Math.min(4, view.scale * factor));
   const ratio = scale / view.scale;
   return { scale, x: to.x - (from.x - view.x) * ratio, y: to.y - (from.y - view.y) * ratio };
 }
 
-function stepLabel(step: PathStep) {
-  if (step.type === "leaf") return (step.result || step.branch || "") + " priority";
-  const condition = step.condition || step.feature_clean || step.title || step.feature || "Decision rule";
-  const match = condition.match(/^(Broad case type|Severity) is '([^']+)'$/i);
-  if (!match) return condition;
-  if (match[1]?.toLowerCase() === "broad case type") return `Was the case classified as ${match[2]?.toLowerCase()}?`;
-  if (match[2] === "No Injury") return "Was no injury recorded?";
-  return `Was the injury classified as ${match[2]?.toLowerCase()}?`;
+function parseOheFeature(feature?: string): { categoryLabel: string; value: string } | null {
+  if (!feature || feature.endsWith("_enc")) return null;
+  for (const [prefix, categoryLabel] of Object.entries(FEATURE_CATEGORY_LABELS)) {
+    if (feature.startsWith(`${prefix}_`)) {
+      return { categoryLabel, value: feature.slice(prefix.length + 1) };
+    }
+  }
+  return null;
+}
+
+function formatThreshold(threshold?: number): string {
+  if (threshold === undefined || Number.isNaN(threshold)) return "";
+  if (Math.abs(threshold - 0.5) < 1e-6) return "0.5";
+  if (Math.abs(threshold) < 0.01) return threshold.toFixed(3);
+  return threshold.toFixed(2);
+}
+
+function formatPositiveOheRule(categoryLabel: string, value: string): string {
+  if (categoryLabel === "Severity" && value === "No Injury") return "No injury recorded";
+  return `${categoryLabel} is '${value}'`;
+}
+
+function formatModelNode(model: TreeNode): { label: string; caption: string } {
+  if (model.type === "leaf") {
+    return {
+      label: `${model.predicted_class || "Unknown"} priority`,
+      caption: "Outcome",
+    };
+  }
+
+  const ohe = parseOheFeature(model.feature);
+  if (ohe) {
+    return {
+      label: formatPositiveOheRule(ohe.categoryLabel, ohe.value),
+      caption: ohe.categoryLabel,
+    };
+  }
+
+  if (
+    model.split_kind === "encoder" ||
+    model.feature?.endsWith("_enc") ||
+    (model.left_values?.length ?? 0) > 0
+  ) {
+    const baseKey = model.feature?.replace(/_enc$/, "") ?? "";
+    const baseLabel = FEATURE_CATEGORY_LABELS[baseKey] || model.feature_clean || "Category rule";
+    const values = model.left_values?.length
+      ? model.left_values.join(", ")
+      : model.readable_condition || "";
+    return {
+      label: values ? `${baseLabel} in [${values}]` : model.name,
+      caption: baseLabel,
+    };
+  }
+
+  const rawKeyword = model.feature
+    ? model.feature.replace(/_/g, " ")
+    : model.feature_clean || model.name;
+  const thr = formatThreshold(model.threshold);
+  return {
+    label: thr ? `Keyword '${rawKeyword}' <= ${thr}` : `Keyword '${rawKeyword}'`,
+    caption: "Keyword rule",
+  };
+}
+
+function stepLabel(step: PathStep): string {
+  if (step.type === "leaf") return `${step.result || step.branch || ""} priority`.trim();
+
+  const ohe = parseOheFeature(step.feature);
+  if (ohe) {
+    return formatPositiveOheRule(ohe.categoryLabel, ohe.value);
+  }
+
+  const rawCondition = (
+    step.condition ||
+    step.feature_clean ||
+    step.title ||
+    step.feature ||
+    "Decision rule"
+  ).replace(/Influence\s*\/\s*power imbalance/gi, "Influence");
+
+  const catMatch = rawCondition.match(
+    /^(Legal category|Broad case type|Severity|Vulnerability|Influence)\s+is\s+'([^']+)'$/i
+  );
+  if (catMatch) {
+    const category = catMatch[1]!;
+    const value = catMatch[2]!;
+    const normalizedCategory =
+      Object.values(FEATURE_CATEGORY_LABELS).find(
+        (label) => label.toLowerCase() === category.toLowerCase()
+      ) || category;
+    return formatPositiveOheRule(normalizedCategory, value);
+  }
+
+  const kwMatch = rawCondition.match(
+    /^(?:Keyword\s+'([^']+)'|(.+?))\s+score\s*<=\s*([0-9.]+)$/i
+  );
+  if (kwMatch) {
+    const term = kwMatch[1] ?? kwMatch[2] ?? "term";
+    const num = Number(kwMatch[3]);
+    const formatted = Number.isFinite(num) ? formatThreshold(num) : kwMatch[3];
+    return `Keyword '${term}' <= ${formatted}`;
+  }
+
+  return rawCondition;
+}
+
+function branchEdgeLabel(
+  parentModel: TreeNode | undefined,
+  childIndex: 0 | 1 | undefined,
+  parentStep?: PathStep
+): string {
+  if (parentModel && childIndex !== undefined) {
+    if (childIndex === 0 && parentModel.left_label) return parentModel.left_label;
+    if (childIndex === 1 && parentModel.right_label) return parentModel.right_label;
+
+    const ohe = parseOheFeature(parentModel.feature);
+    if (parentModel.split_kind === "ohe" || ohe) {
+      return childIndex === 0 ? "No" : "Yes";
+    }
+
+    if (
+      parentModel.split_kind === "encoder" ||
+      parentModel.feature?.endsWith("_enc") ||
+      (parentModel.left_values?.length ?? 0) > 0
+    ) {
+      if (childIndex === 0) {
+        return parentModel.left_values?.length === 1
+          ? parentModel.left_values[0]!
+          : "Matches";
+      }
+      return "Other";
+    }
+
+    const op = parentModel.operator || "<=";
+    const invOp = op === "<=" ? ">" : op === "<" ? ">=" : ">";
+    const thr = formatThreshold(parentModel.threshold);
+    if (thr) return `${childIndex === 0 ? op : invOp} ${thr}`;
+    return childIndex === 0 ? "Lower" : "Higher";
+  }
+
+  return (
+    parentStep?.result ||
+    parentStep?.branch ||
+    (parentStep?.direction === "left"
+      ? "Left"
+      : parentStep?.direction === "right"
+        ? "Right"
+        : "")
+  );
+}
+
+function formatEffectLabel(effect?: string): string | null {
+  if (!effect) return null;
+  const normalized = effect.toLowerCase();
+  if (normalized === "raised") return "Raised priority";
+  if (normalized === "lowered") return "Lowered priority";
+  if (normalized === "neutral") return "Neutral split";
+  if (normalized === "outcome") return "Final outcome";
+  return effect;
 }
 
 function caseReason(decision: Props["decision"], steps: PathStep[], priority?: string) {
   if (!priority) return "Run the case analysis to see its assigned priority and the facts behind it.";
   const facts = decision?.features;
-  const rules = steps.filter(s => s.type !== "leaf").map(s => s.condition || stepLabel(s)).join(" ");
+  const rules = steps
+    .filter((s) => s.type !== "leaf")
+    .map((s) => s.condition || stepLabel(s))
+    .join(" ");
   const reasons: string[] = [];
-  if (facts?.crime_type && /broad case type|crime type/i.test(rules))
+  if (facts?.crime_type && /broad case type|crime type/i.test(rules)) {
     reasons.push(`The case was classified as ${facts.crime_type.toLowerCase()}.`);
-  if (facts?.severity && /severity|injury/i.test(rules))
-    reasons.push(({ Major: "The evidence records a major injury.", Minor: "The evidence records a minor injury.", Fatal: "The evidence records a death.", "No Injury": "The case record lists no injury." })[facts.severity] || `The recorded severity was ${facts.severity.toLowerCase()}.`);
-  if (facts?.vulnerability && /vulnerab/i.test(rules)) reasons.push(`The recorded vulnerability of the people involved was ${facts.vulnerability.toLowerCase()}.`);
-  if (facts?.influence && /influence|power imbalance/i.test(rules)) reasons.push(`The recorded power imbalance was ${facts.influence.toLowerCase()}.`);
+  }
+  if (facts?.severity && /severity|injury/i.test(rules)) {
+    reasons.push(
+      (
+        {
+          Major: "The evidence records a major injury.",
+          Minor: "The evidence records a minor injury.",
+          Fatal: "The evidence records a death.",
+          "No Injury": "The case record lists no injury.",
+        } as Record<string, string>
+      )[facts.severity] || `The recorded severity was ${facts.severity.toLowerCase()}.`
+    );
+  }
+  if (facts?.vulnerability && /vulnerab/i.test(rules)) {
+    reasons.push(
+      `The recorded vulnerability of the people involved was ${facts.vulnerability.toLowerCase()}.`
+    );
+  }
+  if (facts?.influence && /influence|power imbalance/i.test(rules)) {
+    reasons.push(`The recorded power imbalance was ${facts.influence.toLowerCase()}.`);
+  }
   if (reasons.length) return reasons.join(" ");
-  return decision?.priority_justification || decision?.rationale || "This record has no saved explanation for its priority.";
+  return (
+    decision?.priority_justification ||
+    decision?.rationale ||
+    "This record has no saved explanation for its priority."
+  );
 }
 
 // A node number is local to one model. Verify each branch and the final verdict
@@ -69,92 +252,300 @@ function followsTrace(root: TreeNode | null, steps: PathStep[], priority?: strin
   for (const [index, step] of steps.entries()) {
     if (!node || node.id !== step.node_id) return false;
     if (index === steps.length - 1) {
-      return node.type === "leaf" && node.predicted_class === (step.result || step.branch || priority)
-        && (!priority || node.predicted_class === priority);
+      return (
+        node.type === "leaf" &&
+        node.predicted_class === (step.result || step.branch || priority) &&
+        (!priority || node.predicted_class === priority)
+      );
     }
     if (node.type !== "decision") return false;
     const nextId = steps[index + 1]?.node_id;
     const children: TreeNode[] = node.children || [];
-    node = step.direction === "left" ? children[0] : step.direction === "right" ? children[1]
-      : children.find(child => child.id === nextId);
+    node =
+      step.direction === "left"
+        ? children[0]
+        : step.direction === "right"
+          ? children[1]
+          : children.find((child) => child.id === nextId);
   }
   return false;
 }
 
-export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority, decision, activePathSteps}: Props) {
+function AnimatedConnection({
+  curve,
+  delay,
+  duration,
+  replayKey,
+}: {
+  curve: string;
+  delay: number;
+  duration: number;
+  replayKey: string;
+}) {
+  const trailRef = useRef<SVGPathElement>(null);
+  const sparkRef = useRef<SVGCircleElement>(null);
+  const [pathLen, setPathLen] = useState(0);
+
+  useLayoutEffect(() => {
+    const trailEl = trailRef.current;
+    const sparkEl = sparkRef.current;
+    if (!trailEl) return;
+
+    const totalLen = Math.max(1, trailEl.getTotalLength());
+    setPathLen(totalLen);
+
+    if (!sparkEl) return;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    if (reducedMotion) {
+      sparkEl.style.opacity = "0";
+      return;
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+    const safeDuration = Math.max(1, duration);
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      if (elapsed < delay) {
+        sparkEl.style.opacity = "0";
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      const progress = (elapsed - delay) / safeDuration;
+      if (progress <= 1) {
+        const pt = trailEl.getPointAtLength(progress * totalLen);
+        sparkEl.setAttribute("cx", pt.x.toFixed(2));
+        sparkEl.setAttribute("cy", pt.y.toFixed(2));
+        sparkEl.style.opacity = "1";
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      sparkEl.style.opacity = "0";
+    };
+
+    sparkEl.style.opacity = "0";
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [curve, delay, duration, replayKey]);
+
+  return (
+    <g
+      className="graph-connection"
+      style={
+        {
+          "--depart": `${delay}ms`,
+          "--travel-time": `${duration}ms`,
+        } as CSSProperties
+      }
+    >
+      <path d={curve} className="graph-track" />
+      <path
+        ref={trailRef}
+        d={curve}
+        data-case-route="true"
+        className="graph-trail"
+        style={
+          {
+            "--path-len": pathLen > 0 ? pathLen : 1000,
+          } as CSSProperties
+        }
+      />
+      <circle ref={sparkRef} r={5.5} className="graph-spark" style={{ opacity: 0 }} />
+    </g>
+  );
+}
+
+export function DecisionTreeTab({
+  treeData,
+  isLoading,
+  caseTitle,
+  activePriority,
+  decision,
+  activePathSteps,
+}: Props) {
   const [mode, setMode] = useState<"path" | "all">("all");
-  const matchingTree = useMemo(() => [treeData, archivedTree as TreeNode].find(tree =>
-    followsTrace(tree, activePathSteps, activePriority)), [treeData, activePathSteps, activePriority]);
-  const fullTree = matchingTree || treeData;
-  const path = activePathSteps.length > 0 && (mode === "path" || !matchingTree);
-  const traceById = useMemo(() => new Map(activePathSteps.map(step => [step.node_id, step])), [activePathSteps]);
+  const matchingTree = useMemo(
+    () =>
+      [treeData, archivedTree as TreeNode].find((tree) =>
+        followsTrace(tree, activePathSteps, activePriority)
+      ),
+    [treeData, activePathSteps, activePriority]
+  );
+  const fullTree = matchingTree || treeData || (archivedTree as TreeNode);
+  const traceMatchesFullTree = useMemo(
+    () => followsTrace(fullTree, activePathSteps, activePriority),
+    [fullTree, activePathSteps, activePriority]
+  );
+  const hasRoute = activePathSteps.length > 0;
+  const path = hasRoute && mode === "path";
+  const traceById = useMemo(
+    () => new Map(activePathSteps.map((step) => [step.node_id, step])),
+    [activePathSteps]
+  );
   const [selected, setSelected] = useState<number | null>(null);
   const [replay, setReplay] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>({x: 0, y: 0, scale: 1});
+  const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
+  const [availableWidth, setAvailableWidth] = useState(640);
+  const focusModeRef = useRef<"overview" | "route" | "manual">("route");
+  const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const measure = () => setAvailableWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const count = Math.max(1, activePathSteps.length);
+  const pathGap = 32;
+  const treeColumnGap = 68;
+  const nodeWidth = path
+    ? Math.max(112, Math.min(196, (availableWidth - 32 - pathGap * (count - 1)) / count))
+    : 212;
+  const nodeHeight = path ? 156 : 82;
+
   const graph = useMemo(() => {
     const nodes: GraphNode[] = [];
     if (path) {
       activePathSteps.forEach((step, i) => {
-        const n: GraphNode = { id: step.node_id, x: 0, y: i * 88, step, label: stepLabel(step),
-          caption: step.type === "leaf" ? "Case priority" : `Check ${i + 1} · ${step.result || step.branch || "Evaluated"}` };
-        if (i) n.parent = nodes[i - 1]!;
+        const n: GraphNode = {
+          id: step.node_id,
+          x: i * (nodeWidth + pathGap),
+          y: 0,
+          step,
+          label: stepLabel(step),
+          caption:
+            step.type === "leaf"
+              ? "Case priority"
+              : `Check ${i + 1} · ${step.result || step.branch || "Evaluated"}`,
+        };
+        if (i) {
+          n.parent = nodes[i - 1]!;
+          const prevStep = activePathSteps[i - 1];
+          n.childIndex = prevStep?.direction === "right" ? 1 : 0;
+        }
         nodes.push(n);
       });
     } else if (fullTree) {
-      let leaf = 0;
-      function place(model: TreeNode, depth: number, parent?: GraphNode): GraphNode {
-        const n: GraphNode = { id: model.id, x: depth * 286, y: 0, model,
-          label: model.type === "leaf" ? `${model.predicted_class} priority` : model.readable_condition || model.name,
-          caption: model.type === "leaf" ? "Outcome" : "Decision rule" };
+      // Lay out each subtree independently. Its shape stays fixed across cases and zoom levels.
+      function place(
+        model: TreeNode,
+        depth: number,
+        parent?: GraphNode,
+        childIndex?: 0 | 1
+      ): GraphNode[] {
+        const formatted = formatModelNode(model);
+        const n: GraphNode = {
+          id: model.id,
+          x: depth * (nodeWidth + treeColumnGap),
+          y: 0,
+          model,
+          label: formatted.label,
+          caption: formatted.caption,
+        };
+        if (parent) n.parent = parent;
+        if (childIndex !== undefined) n.childIndex = childIndex;
         const step = traceById.get(model.id);
-        if (matchingTree && step) {
+        if (traceMatchesFullTree && step) {
           n.step = step;
           n.label = stepLabel(step);
-          n.caption = step.type === "leaf" ? "Assigned priority" : `Case path · ${step.result || step.branch || "Evaluated"}`;
+          n.caption =
+            step.type === "leaf"
+              ? "Assigned priority"
+              : `Case path · ${step.result || step.branch || "Evaluated"}`;
         }
-        if (parent) n.parent = parent;
-        nodes.push(n);
-        const kids = (model.children || []).map(child => place(child, depth + 1, n));
-        n.y = kids.length ? (kids[0]!.y + kids[kids.length - 1]!.y) / 2 : leaf++ * 86;
-        return n;
-      }
-      place(fullTree, 0);
-      if (matchingTree) {
-        // Keep the case route on a vertical spine; preserve sibling order at each level.
-        const centers = new Map(nodes.filter(n => n.step).map(n => [n.x, n.y]));
-        const lastCenter = centers.get(Math.max(...centers.keys())) ?? 0;
-        for (const n of nodes) {
-          const depth = n.x / 286;
-          n.x = (n.y - (centers.get(n.x) ?? lastCenter)) * (nodeWidth + 36) / 86;
-          n.y = depth * 100;
+        const children = model.children || [];
+        const upper = children[0] ? place(children[0], depth + 1, n, 0) : [];
+        const lower = children[1] ? place(children[1], depth + 1, n, 1) : [];
+        if (upper.length && lower.length) {
+          const bottom = new Map<number, number>();
+          for (const child of upper) {
+            bottom.set(child.x, Math.max(bottom.get(child.x) ?? -Infinity, child.y));
+          }
+          let separation = 0;
+          for (const child of lower) {
+            const edge = bottom.get(child.x);
+            if (edge !== undefined) {
+              separation = Math.max(separation, edge - child.y + nodeHeight + 18);
+            }
+          }
+          for (const child of upper) child.y -= separation / 2;
+          for (const child of lower) child.y += separation / 2;
         }
-        const left = Math.min(...nodes.map(n => n.x));
-        for (const n of nodes) n.x -= left;
+        return [n, ...upper, ...lower];
       }
+      nodes.push(...place(fullTree, 0));
+      const top = Math.min(...nodes.map((n) => n.y));
+      for (const n of nodes) n.y -= top;
     }
-    return {nodes, width: Math.max(0, ...nodes.map(n => n.x)) + nodeWidth,
-      height: Math.max(0, ...nodes.map(n => n.y)) + nodeHeight};
-  }, [path, activePathSteps, fullTree, matchingTree, traceById]);
-  const fit = useCallback((overview = true) => {
-    const el = viewport.current;
-    if (!el) return;
-    const w = el.clientWidth, h = el.clientHeight;
-    const focus = overview ? [] : graph.nodes.filter(n => n.step);
-    const left = focus.length ? Math.min(...focus.map(n => n.x)) : 0;
-    const top = focus.length ? Math.min(...focus.map(n => n.y)) : 0;
-    const width = focus.length ? Math.max(...focus.map(n => n.x)) + nodeWidth - left : graph.width;
-    const height = focus.length ? Math.max(...focus.map(n => n.y)) + nodeHeight - top : graph.height;
-    const scale = Math.max(.12, Math.min(1.2, (w - 32) / width, (h - 32) / height));
-    setView({scale, x: (w-width*scale)/2-left*scale, y: (h-height*scale)/2-top*scale});
-  }, [graph, path]);
+    return {
+      nodes,
+      width: Math.max(0, ...nodes.map((n) => n.x)) + nodeWidth,
+      height: Math.max(0, ...nodes.map((n) => n.y)) + nodeHeight,
+    };
+  }, [path, activePathSteps, fullTree, traceMatchesFullTree, traceById, nodeWidth, nodeHeight]);
+
+  const fit = useCallback(
+    (overview = !path, minScaleOverride?: number) => {
+      const el = viewport.current;
+      if (!el || !graph.nodes.length) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      focusModeRef.current = overview ? "overview" : "route";
+      const focus = overview ? [] : graph.nodes.filter((n) => n.step);
+      const left = focus.length ? Math.min(...focus.map((n) => n.x)) : 0;
+      const top = focus.length ? Math.min(...focus.map((n) => n.y)) : 0;
+      const width = Math.max(
+        1,
+        focus.length ? Math.max(...focus.map((n) => n.x)) + nodeWidth - left : graph.width
+      );
+      const height = Math.max(
+        1,
+        focus.length ? Math.max(...focus.map((n) => n.y)) + nodeHeight - top : graph.height
+      );
+      const rawScale = Math.min((w - 36) / width, (h - 36) / height);
+      const floor = minScaleOverride ?? (!overview && focus.length ? 0.92 : 0.22);
+      const ceil = !overview && focus.length ? 1.35 : 1.15;
+      const scale = Math.max(floor, Math.min(ceil, rawScale));
+      const scaledW = width * scale;
+      const scaledH = height * scale;
+      setView({
+        scale,
+        x: (scaledW <= w - 36 ? (w - scaledW) / 2 : 20) - left * scale,
+        y: (scaledH <= h - 36 ? (h - scaledH) / 2 : 20) - top * scale,
+      });
+    },
+    [graph, path, nodeWidth, nodeHeight]
+  );
+
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => fit(false));
-    observer.observe(el); fit(false);
+    const initialOverview = !(traceMatchesFullTree && hasRoute) && !path;
+    fit(initialOverview);
+    const observer = new ResizeObserver(() => {
+      const nw = el.clientWidth;
+      const nh = el.clientHeight;
+      if (Math.abs(nw - lastSizeRef.current.w) < 6 && Math.abs(nh - lastSizeRef.current.h) < 6) {
+        return;
+      }
+      lastSizeRef.current = { w: nw, h: nh };
+      if (focusModeRef.current !== "manual") {
+        fit(focusModeRef.current === "overview");
+      }
+    });
+    observer.observe(el);
     return () => observer.disconnect();
-  }, [fit]);
+  }, [fit, path, traceMatchesFullTree, hasRoute]);
 
   useLayoutEffect(() => {
     const el = viewport.current;
@@ -163,13 +554,14 @@ export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority,
     let moved = false;
     function point(e: MouseEvent): Point {
       const box = el!.getBoundingClientRect();
-      return {x: e.clientX - box.left, y: e.clientY - box.top};
+      return { x: e.clientX - box.left, y: e.clientY - box.top };
     }
     function wheel(e: WheelEvent) {
       e.preventDefault();
+      focusModeRef.current = "manual";
       const anchor = point(e);
       const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el!.clientHeight : 1);
-      setView(v => zoomAt(v, Math.exp(-Math.max(-240, Math.min(240, delta)) * .0025), anchor));
+      setView((v) => zoomAt(v, Math.exp(-Math.max(-240, Math.min(240, delta)) * 0.0025), anchor));
     }
     function down(e: PointerEvent) {
       if (e.button !== 0) return;
@@ -181,75 +573,379 @@ export function DecisionTreeTab({treeData, isLoading, caseTitle, activePriority,
       const old = points.get(e.pointerId);
       if (!old) return;
       const next = point(e);
-      if (!moved && Math.hypot(next.x-old.x, next.y-old.y) < 3) return;
+      if (!moved && Math.hypot(next.x - old.x, next.y - old.y) < 3) return;
       moved = true;
       points.set(e.pointerId, next);
       const other = [...points].find(([id]) => id !== e.pointerId)?.[1];
       if (!other) {
-        setView(v => ({...v, x:v.x+next.x-old.x, y:v.y+next.y-old.y}));
+        focusModeRef.current = "manual";
+        setView((v) => ({ ...v, x: v.x + next.x - old.x, y: v.y + next.y - old.y }));
         return;
       }
-      const middle = (p: Point) => ({x:(p.x+other.x)/2, y:(p.y+other.y)/2});
-      const ratio = Math.hypot(next.x-other.x,next.y-other.y) / Math.max(1,Math.hypot(old.x-other.x,old.y-other.y));
-      setView(v => zoomAt(v,ratio,middle(old),middle(next)));
+      const middle = (p: Point) => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 });
+      const ratio =
+        Math.hypot(next.x - other.x, next.y - other.y) /
+        Math.max(1, Math.hypot(old.x - other.x, old.y - other.y));
+      setView((v) => zoomAt(v, ratio, middle(old), middle(next)));
     }
-    function release(e: PointerEvent) { points.delete(e.pointerId); }
-    function click(e: MouseEvent) { if (moved && e.detail) { e.stopPropagation(); moved = false; } }
-    el.addEventListener("wheel", wheel, {passive:false});
-    el.addEventListener("pointerdown",down); el.addEventListener("pointermove",move);
-    el.addEventListener("lostpointercapture",release); el.addEventListener("pointerup",release);
-    el.addEventListener("pointercancel",release); el.addEventListener("click",click,true);
+    function release(e: PointerEvent) {
+      points.delete(e.pointerId);
+    }
+    function click(e: MouseEvent) {
+      if (moved && e.detail) {
+        e.stopPropagation();
+        moved = false;
+      }
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("lostpointercapture", release);
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("click", click, true);
     return () => {
-      el.removeEventListener("wheel",wheel); el.removeEventListener("pointerdown",down);
-      el.removeEventListener("pointermove",move); el.removeEventListener("lostpointercapture",release);
-      el.removeEventListener("pointerup",release); el.removeEventListener("pointercancel",release);
-      el.removeEventListener("click",click,true);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("lostpointercapture", release);
+      el.removeEventListener("pointerup", release);
+      el.removeEventListener("pointercancel", release);
+      el.removeEventListener("click", click, true);
     };
   }, []);
-  const inspect = graph.nodes.find(n => n.id === selected) || graph.nodes[0];
+
+  // Each arrival lights its station/node before the next connection starts to draw.
+  const travelMs = Math.min(500, 3000 / Math.max(1, count - 1));
+  const startMs = 150;
+  const worldKey = `${path ? "path" : "all"}-${replay}-${caseTitle || ""}-${activePathSteps
+    .map((s) => s.node_id)
+    .join(",")}`;
+  const hasVisibleTrace = path ? hasRoute : traceMatchesFullTree && hasRoute;
+  const inspect =
+    graph.nodes.find((n) => n.id === selected) ||
+    graph.nodes.find((n) => n.step) ||
+    graph.nodes[0];
+
   function zoom(factor: number) {
+    focusModeRef.current = "manual";
     const el = viewport.current;
-    if (el) setView(v => zoomAt(v,factor,{x:el.clientWidth/2,y:el.clientHeight/2}));
+    if (el) setView((v) => zoomAt(v, factor, { x: el.clientWidth / 2, y: el.clientHeight / 2 }));
   }
-  return <section className="decision-explorer">
-    <header>
-      <div className="decision-verdict"><h2>{caseTitle ? `${caseTitle} case priority` : "Case priority"}</h2>
-        {activePriority && <Badge label={`${activePriority} priority`} variant={priorityBadgeVariant(activePriority)}/>}
+
+  function resetReadableZoom() {
+    fit(false, 1.05);
+  }
+
+  const classCounts = inspect?.model?.class_counts;
+  const totalClassCount = classCounts
+    ? Object.values(classCounts).reduce((sum, v) => sum + (Number(v) || 0), 0)
+    : 0;
+  const inspectEffect = formatEffectLabel(inspect?.step?.effect || inspect?.step?.impact);
+
+  const edges = useMemo(
+    () =>
+      graph.nodes
+        .filter((n) => n.parent)
+        .map((n) => {
+          const p = n.parent!;
+          const x = p.x + (path ? nodeWidth / 2 : nodeWidth);
+          const endX = n.x + (path ? nodeWidth / 2 : 0);
+          const y = p.y + (path ? 24 : nodeHeight / 2);
+          const endY = n.y + (path ? 24 : nodeHeight / 2);
+          const mid = (x + endX) / 2;
+          const midY = (y + endY) / 2;
+          const d = `M${x} ${y} C${mid} ${y},${mid} ${endY},${endX} ${endY}`;
+          const isRouteEdge = Boolean(n.step && p.step);
+          const stepIndex = isRouteEdge ? activePathSteps.indexOf(n.step!) : -1;
+          const ruleLabel = branchEdgeLabel(p.model, n.childIndex, p.step);
+          return {
+            id: n.id,
+            d,
+            midX: mid,
+            midY,
+            isRouteEdge,
+            stepIndex,
+            ruleLabel,
+          };
+        }),
+    [graph.nodes, path, nodeWidth, nodeHeight, activePathSteps]
+  );
+
+  return (
+    <section className="decision-explorer">
+      <header>
+        <div className="decision-verdict">
+          <h2>{caseTitle ? `${caseTitle} case priority` : "Case priority"}</h2>
+          {activePriority && (
+            <Badge
+              label={`${activePriority} priority`}
+              variant={priorityBadgeVariant(activePriority)}
+            />
+          )}
+        </div>
+        <p>
+          <strong>Reason. </strong>
+          {caseReason(decision, activePathSteps, activePriority)}
+        </p>
+        {!hasRoute && activePriority && (
+          <p>The individual decision steps were not saved for this case.</p>
+        )}
+      </header>
+
+      <div className="decision-tools">
+        <div>
+          <button
+            type="button"
+            aria-pressed={!path}
+            onClick={() => {
+              setMode("all");
+              setSelected(null);
+            }}
+          >
+            Full model tree
+          </button>
+          {hasRoute && (
+            <button
+              type="button"
+              aria-pressed={path}
+              onClick={() => {
+                setMode("path");
+                setSelected(null);
+              }}
+            >
+              Case graph
+            </button>
+          )}
+        </div>
+        <div>
+          <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>
+            <Minus size={16} />
+          </button>
+          <span className="decision-zoom-pct" aria-live="polite">
+            {Math.round(view.scale * 100)}%
+          </span>
+          <button type="button" aria-label="Zoom in" onClick={() => zoom(1.3)}>
+            <Plus size={16} />
+          </button>
+          <button type="button" onClick={resetReadableZoom} title="Zoom to 105% readable scale">
+            100%
+          </button>
+          <button type="button" onClick={() => fit(true)}>
+            <Maximize2 size={15} /> {path ? "Fit path" : "Fit tree"}
+          </button>
+          {!path && hasVisibleTrace && (
+            <button type="button" onClick={() => fit(false, 1.0)}>
+              <Crosshair size={15} /> Focus route
+            </button>
+          )}
+          {hasVisibleTrace && (
+            <button type="button" onClick={() => setReplay((r) => r + 1)}>
+              <RotateCcw size={15} /> Replay
+            </button>
+          )}
+        </div>
       </div>
-      <p><strong>Reason. </strong>{caseReason(decision, activePathSteps, activePriority)}</p>
-      {!activePathSteps.length && activePriority && <p>The individual decision steps were not saved for this case.</p>}
-    </header>
-    <div className="decision-tools">
-      <div>{activePathSteps.length > 0 && <button aria-pressed={path} onClick={() => {setMode("path"); setSelected(null);}}>Case path</button>}
-        <button disabled={!!activePathSteps.length && !matchingTree} aria-pressed={!path} onClick={() => {setMode("all"); setSelected(null);}}>Full model tree</button></div>
-      <div><button aria-label="Zoom out" onClick={() => zoom(1/1.25)}><Minus size={16}/></button>
-        <button aria-label="Zoom in" onClick={() => zoom(1.25)}><Plus size={16}/></button>
-        <button onClick={() => fit()}><Maximize2 size={15}/> Fit view</button>
-        {path && <button onClick={() => {setReplay(r => r+1);fit(false);}}><RotateCcw size={15}/> Replay</button>}</div>
-    </div>
-    {activePathSteps.length > 0 && !matchingTree && !isLoading && <small>Only the recorded branch is available for this version of the decision tree.</small>}
-    <div ref={viewport} className="decision-viewport" aria-label={path ? "Saved case decision path" : "Full decision tree"}>
-      {!graph.nodes.length && <p>{isLoading ? "Loading the tree…" : "Tree unavailable."}</p>}
-      <div key={replay} className="decision-world" data-has-trace={activePathSteps.length > 0} style={{width:graph.width,height:graph.height,transform:`translate(${view.x}px,${view.y}px) scale(${view.scale})`}}>
-        <svg width={graph.width} height={graph.height} aria-hidden="true">
-          {graph.nodes.map(n => {
-            const p = n.parent;
-            if (!p) return null;
-            const x = p.x+nodeWidth, y = p.y+nodeHeight/2, endY = n.y+nodeHeight/2;
-            return <path key={n.id} data-case-route={!!n.step && !!p.step} d={path || matchingTree ? `M${p.x+nodeWidth/2} ${p.y+nodeHeight} C${p.x+nodeWidth/2} ${(p.y+nodeHeight+n.y)/2},${n.x+nodeWidth/2} ${(p.y+nodeHeight+n.y)/2},${n.x+nodeWidth/2} ${n.y}` : `M${x} ${y} C${x+30} ${y},${n.x-30} ${endY},${n.x} ${endY}`}/>;
+
+      <div className="decision-legend" aria-label="Decision tree legend">
+        <span className="decision-legend-item">
+          <i className="decision-swatch" data-priority="high" /> High leaf
+        </span>
+        <span className="decision-legend-item">
+          <i className="decision-swatch" data-priority="medium" /> Medium leaf
+        </span>
+        <span className="decision-legend-item">
+          <i className="decision-swatch" data-priority="low" /> Low leaf
+        </span>
+        {hasVisibleTrace && (
+          <span className="decision-legend-item">
+            <i className="decision-swatch" data-route="true" /> Active case route
+          </span>
+        )}
+        {!path && (
+          <span className="decision-legend-item">
+            Upper branch: No / &lt;= threshold · Lower branch: Yes / &gt; threshold
+          </span>
+        )}
+      </div>
+
+      {hasRoute && !matchingTree && !isLoading && (
+        <div className="decision-notice" role="status">
+          The saved trace for this case belongs to a previous model snapshot. Explore the Full model
+          tree freely, or switch to Case graph to step through the recorded path.
+        </div>
+      )}
+
+      <div
+        ref={viewport}
+        className="decision-viewport"
+        aria-label={path ? "Saved case decision path" : "Full decision tree"}
+      >
+        {!graph.nodes.length && <p>{isLoading ? "Loading the tree…" : "Tree unavailable."}</p>}
+        <div
+          key={worldKey}
+          className="decision-world"
+          data-path-graph={path}
+          data-has-trace={hasVisibleTrace}
+          style={{
+            width: graph.width,
+            height: graph.height,
+            transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})`,
+          }}
+        >
+          <svg width={graph.width} height={graph.height} aria-hidden="true">
+            {edges.map((edge) =>
+              edge.isRouteEdge && edge.stepIndex > 0 ? (
+                <AnimatedConnection
+                  key={edge.id}
+                  curve={edge.d}
+                  delay={startMs + (edge.stepIndex - 1) * travelMs}
+                  duration={travelMs}
+                  replayKey={worldKey}
+                />
+              ) : (
+                <path key={edge.id} data-case-route="false" d={edge.d} />
+              )
+            )}
+          </svg>
+
+          {edges.map(
+            (edge) =>
+              edge.ruleLabel && (
+                <span
+                  key={`pill-${edge.id}`}
+                  className="branch-rule-pill"
+                  data-case-route={edge.isRouteEdge}
+                  style={{ left: edge.midX, top: edge.midY }}
+                  aria-hidden="true"
+                >
+                  {edge.ruleLabel}
+                </span>
+              )
+          )}
+
+          {graph.nodes.map((n) => {
+            const stepIdx = n.step ? activePathSteps.indexOf(n.step) : -1;
+            const arrivalDelay = stepIdx >= 0 ? startMs + stepIdx * travelMs : 0;
+            const nodePriority = (
+              n.step?.type === "leaf" ? n.step.result || n.step.branch : n.model?.predicted_class
+            )?.toLowerCase();
+            return (
+              <button
+                key={n.id}
+                type="button"
+                className="decision-node"
+                data-case-route={Boolean(n.step)}
+                aria-pressed={inspect?.id === n.id}
+                title={n.label}
+                style={
+                  {
+                    left: n.x,
+                    top: n.y,
+                    width: nodeWidth,
+                    height: nodeHeight,
+                    "--arrival": `${arrivalDelay}ms`,
+                  } as CSSProperties
+                }
+                data-priority={nodePriority}
+                onClick={() => setSelected(n.id)}
+              >
+                {path && n.step && (
+                  <span aria-hidden="true" className="graph-station">
+                    {n.step.type === "leaf" ? "✓" : stepIdx + 1}
+                  </span>
+                )}
+                <small>
+                  {path ? (n.step?.type === "leaf" ? "Outcome" : n.step?.result || n.step?.branch) : n.caption}
+                </small>
+                <strong>{n.label}</strong>
+                {!path && n.model && (
+                  <small className="decision-node-meta">
+                    {n.model.samples} {n.model.samples === 1 ? "sample" : "samples"}
+                    {n.model.predicted_class ? ` · ${n.model.predicted_class}` : ""}
+                  </small>
+                )}
+              </button>
+            );
           })}
-        </svg>
-        {graph.nodes.map((n,i) => <button key={n.id} className="decision-node" data-case-route={!!n.step} aria-pressed={inspect?.id===n.id}
-          title={n.label} style={{left:n.x,top:n.y,width:nodeWidth,height:nodeHeight,animationDelay:path && replay ? `${i*110}ms` : undefined}}
-          data-priority={(n.step?.type === "leaf" ? n.step.result || n.step.branch : n.model?.predicted_class)?.toLowerCase()} data-replay={path && replay>0} onClick={() => setSelected(n.id)}>
-          <small>{n.caption}</small><strong>{n.label}</strong></button>)}
+        </div>
       </div>
-    </div>
-    <footer><small>Drag to pan. Scroll or pinch inside the tree to zoom.</small>
-      {inspect && <p><strong>{inspect.step ? "Case path" : "Model node "+inspect.id}</strong> · {inspect.label}
-        {inspect.step?.result && inspect.step.type !== "leaf" && ` · ${inspect.step.result}`}
-        {inspect.model && ` · ${inspect.model.samples} training samples`}</p>}
-      {inspect?.model && <small>{Object.entries(inspect.model.class_counts || {}).map(([k,v]) => `${k}: ${v}`).join(" · ")}</small>}
-    </footer>
-  </section>;
+
+      <footer className="decision-inspector">
+        <small>
+          {hasVisibleTrace && !path
+            ? "Drag to pan, scroll to zoom. Use Focus route to zoom to the case path or Fit tree to see all branches."
+            : "Drag to pan. Scroll or pinch inside the graph to zoom."}
+        </small>
+
+        {inspect && (
+          <div className="decision-inspector-card">
+            <div className="decision-inspector-head">
+              <p>
+                <strong>{inspect.step ? "Case path" : `Model node ${inspect.id}`}</strong> ·{" "}
+                {inspect.label}
+                {inspect.step?.result && inspect.step.type !== "leaf" && ` · ${inspect.step.result}`}
+                {inspect.model && ` · ${inspect.model.samples} training samples`}
+              </p>
+              {inspectEffect && (
+                <span
+                  className="decision-effect-pill"
+                  data-effect={(inspect.step?.effect || inspect.step?.impact || "").toLowerCase()}
+                >
+                  {inspectEffect}
+                </span>
+              )}
+            </div>
+
+            {inspect.step && (inspect.step.case_value || inspect.step.value_display) && (
+              <small className="decision-inspector-detail">
+                Case value: <strong>{inspect.step.case_value || inspect.step.value_display}</strong>
+                {inspect.step.branch_priorities && (
+                  <>
+                    {" · "}Branches: No/Left →{" "}
+                    <strong>{inspect.step.branch_priorities["left"] ?? "—"}</strong>, Yes/Right →{" "}
+                    <strong>{inspect.step.branch_priorities["right"] ?? "—"}</strong>
+                  </>
+                )}
+              </small>
+            )}
+
+            {(inspect.step?.counterfactual_note || inspect.step?.counterfactual) && (
+              <small className="decision-counterfactual">
+                {inspect.step.counterfactual_note || inspect.step.counterfactual}
+              </small>
+            )}
+
+            {inspect.model && classCounts && (
+              <div className="decision-counts-wrap">
+                <div className="decision-counts-badges">
+                  {(["High", "Medium", "Low"] as const).map((cls) => (
+                    <span key={cls} className="decision-count-pill" data-priority={cls.toLowerCase()}>
+                      {cls}: {classCounts[cls] ?? 0}
+                    </span>
+                  ))}
+                </div>
+                {totalClassCount > 0 && (
+                  <div className="decision-dist-bar" aria-label="Class sample distribution">
+                    {(["High", "Medium", "Low"] as const).map((cls) => {
+                      const val = Number(classCounts[cls] ?? 0);
+                      if (!val) return null;
+                      return (
+                        <span
+                          key={cls}
+                          data-priority={cls.toLowerCase()}
+                          style={{ width: `${(val / totalClassCount) * 100}%` }}
+                          title={`${cls}: ${val} / ${totalClassCount}`}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </footer>
+    </section>
+  );
 }

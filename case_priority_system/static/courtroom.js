@@ -241,7 +241,11 @@
                 : `/api/court/rooms/${ROOM_ID}`;
             const res = await fetch(previewUrl);
             if (!res.ok) {
-                if (res.status === 404) {
+                if (res.status === 401 || res.status === 403) {
+                    els.joinCaseTitle.textContent = "Workspace sign-in required";
+                    els.joinSubtitle.textContent = "Sign in on this device, then reopen this invitation.";
+                    els.enterBtn.disabled = true;
+                } else if (res.status === 404) {
                     els.joinCaseTitle.textContent = "Room not found";
                     els.joinSubtitle.textContent = "This trial does not exist. Check your invite link.";
                     els.enterBtn.disabled = true;

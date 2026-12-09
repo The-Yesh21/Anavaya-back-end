@@ -6,6 +6,10 @@ import { ToastViewport } from "@astryxdesign/core/Toast";
 import { defaultThemeSlug, themes } from "../astryx-themes";
 import { DashboardApp } from "./DashboardApp";
 
+import { establishWorkspaceSession, getAuthClient } from "../lib/auth";
+
+const loginUrl = import.meta.env["VITE_LOGIN_PATH"] || "/login";
+
 function readInitialTheme(): "light" | "dark" {
   try {
     const attr = document.documentElement.dataset["theme"];
@@ -30,6 +34,29 @@ function Root() {
       // Non-fatal in private browsing.
     }
   }, [mode]);
+
+  const [access, setAccess] = useState("Verifying workspace access...");
+  useEffect(() => {
+    let current = 0;
+    try {
+      const { data } = getAuthClient().auth.onAuthStateChange((_event, session) => {
+        const version = ++current;
+        if (!session) {
+          window.location.replace(loginUrl);
+          return;
+        }
+        void establishWorkspaceSession(session.access_token).then(
+          () => { if (version === current) setAccess(""); },
+          (error: Error) => { if (version === current) setAccess(error.message); },
+        );
+      });
+      return () => { current++; data.subscription.unsubscribe(); };
+    } catch {
+      setAccess("Workspace authentication is not configured.");
+      return undefined;
+    }
+  }, []);
+  if (access) return <main role="status">{access} <a href={loginUrl}>Sign in</a></main>;
 
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>

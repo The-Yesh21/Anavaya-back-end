@@ -144,13 +144,14 @@ function CaseWorkspaceInner(
       key: "filename",
       header: "Document",
       renderCell: (doc) => (
-        <Button
-          label={cleanFileTitle(doc.filename) || doc.filename}
-          variant="ghost"
-          size="sm"
-          icon={<Icon icon={FileSearch} size="xsm" />}
+        <button
+          type="button"
+          className="anv-exhibit-btn anv-doc-link"
           onClick={() => onInspectDocument(doc)}
-        />
+        >
+          <FileSearch size={14} aria-hidden="true" />
+          <span>{cleanFileTitle(doc.filename) || doc.filename}</span>
+        </button>
       ),
     },
     {
@@ -417,9 +418,9 @@ function CaseWorkspaceInner(
                   />
                 ) : null}
 
-                <Section padding={0}>
+                <Card padding={5}>
                   <VStack gap={3}>
-                    <VStack gap={0.5}>
+                    <VStack gap={1}>
                       <HStack gap={2} vAlign="center" wrap="wrap">
                         <Icon icon={FolderOpen} size="sm" color="accent" />
                         <Heading level={4} accessibilityLevel={3}>
@@ -459,13 +460,10 @@ function CaseWorkspaceInner(
                       />
                     )}
                   </VStack>
-                </Section>
+                </Card>
 
                 {!isWide && sidePanelBody ? (
-                  <>
-                    <Divider />
-                    <Section padding={0}>{sidePanelBody}</Section>
-                  </>
+                  <Card padding={5}>{sidePanelBody}</Card>
                 ) : null}
               </>
             ) : null}

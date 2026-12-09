@@ -230,23 +230,21 @@ class CaseManager:
 
     def list_cases(self) -> list[dict]:
         """All cases: in memory plus any persisted on disk. Newest first."""
-        seen: set[str] = set()
-        out: list[dict] = []
         with self._lock:
-            for case in self._cases.values():
-                seen.add(case.case_id)
-                out.append(case.summary())
-        if os.path.isdir(self.cases_dir):
-            for fname in os.listdir(self.cases_dir):
-                if not fname.endswith(".json") or fname == "_index.json":
-                    continue
-                case_id = fname[:-5]
-                if case_id in seen:
-                    continue
-                case = self._load(case_id)
-                if case is not None:
-                    out.append(case.summary())
-                    seen.add(case_id)
+            seen: set[str] = set(self._cases.keys())
+            out: list[dict] = [case.summary() for case in self._cases.values()]
+            if os.path.isdir(self.cases_dir):
+                for fname in os.listdir(self.cases_dir):
+                    if not fname.endswith(".json") or fname == "_index.json":
+                        continue
+                    case_id = fname[:-5]
+                    if case_id in seen:
+                        continue
+                    case = self._load(case_id)
+                    if case is not None:
+                        self._cases[case_id] = case
+                        out.append(case.summary())
+                        seen.add(case_id)
         out.sort(key=lambda c: c["created_at"], reverse=True)
         return out
 

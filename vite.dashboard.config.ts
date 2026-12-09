@@ -10,6 +10,7 @@ const outDir = path.resolve(repoRoot, "case_priority_system/static");
 
 export default defineConfig({
   root: dashboardRoot,
+  envDir: repoRoot,
   base: "./",
   build: {
     outDir,

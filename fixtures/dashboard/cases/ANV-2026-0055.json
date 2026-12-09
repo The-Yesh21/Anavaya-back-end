@@ -1,6 +1,6 @@
 {
   "case_id": "ANV-2026-0055",
-  "title": "E01",
+  "title": "Dev Malik, Nila Sen — Criminal & Violent",
   "created_at": "2026-11-23T00:31:49",
   "created_by": "Officer",
   "source": "FIR_UPLOADED",
@@ -1547,11 +1547,12 @@
     "path_steps": {
       "path_node_ids": [
         0,
-        28,
-        29,
-        30
+        34,
+        35,
+        36,
+        38
       ],
-      "leaf_id": 30,
+      "leaf_id": 38,
       "steps": [
         {
           "node_id": 0,
@@ -1561,15 +1562,15 @@
           "case_value": "Yes",
           "result": "Yes",
           "direction": "right",
-          "effect": "raised",
+          "effect": "neutral",
           "branch_priorities": {
-            "left": "Medium",
+            "left": "High",
             "right": "High"
           },
           "counterfactual_note": "One categorical value is replaced while preserving one-hot validity; when several alternatives exist, the first encoder category is used. This is a model sensitivity probe, not a causal claim."
         },
         {
-          "node_id": 28,
+          "node_id": 34,
           "type": "decision",
           "title": "Split on Severity: No Injury",
           "condition": "Severity is 'No Injury'",
@@ -1584,7 +1585,7 @@
           "counterfactual_note": "One categorical value is replaced while preserving one-hot validity; when several alternatives exist, the first encoder category is used. This is a model sensitivity probe, not a causal claim."
         },
         {
-          "node_id": 29,
+          "node_id": 35,
           "type": "decision",
           "title": "Split on Severity: Minor",
           "condition": "Severity is 'Minor'",
@@ -1599,11 +1600,26 @@
           "counterfactual_note": "One categorical value is replaced while preserving one-hot validity; when several alternatives exist, the first encoder category is used. This is a model sensitivity probe, not a causal claim."
         },
         {
-          "node_id": 30,
+          "node_id": 36,
+          "type": "decision",
+          "title": "Split on Court",
+          "condition": "Keyword 'court' score <= 0.0121",
+          "case_value": "0.0546",
+          "result": "No",
+          "direction": "right",
+          "effect": "neutral",
+          "branch_priorities": {
+            "left": "High",
+            "right": "High"
+          },
+          "counterfactual_note": "One model input is varied; this is not a causal claim."
+        },
+        {
+          "node_id": 38,
           "type": "leaf",
           "title": "Final Priority: High",
           "condition": "The case reached this Decision Tree leaf.",
-          "case_value": "915 training samples reached this leaf",
+          "case_value": "21 training samples reached this leaf",
           "result": "High",
           "direction": "final",
           "effect": "outcome"
@@ -1639,23 +1655,23 @@
       "text_keywords": [
         {
           "keyword": "major",
-          "weight": 0.5245
+          "weight": 0.5243
         },
         {
           "keyword": "violent",
-          "weight": 0.5011
+          "weight": 0.5014
         },
         {
           "keyword": "high",
-          "weight": 0.4539
+          "weight": 0.4535
         },
         {
           "keyword": "criminal",
-          "weight": 0.3851
+          "weight": 0.3855
         },
         {
           "keyword": "parties",
-          "weight": 0.2312
+          "weight": 0.2313
         },
         {
           "keyword": "record",
@@ -1663,11 +1679,11 @@
         },
         {
           "keyword": "victim",
-          "weight": 0.0997
+          "weight": 0.0998
         },
         {
           "keyword": "assault",
-          "weight": 0.0862
+          "weight": 0.0861
         }
       ]
     },
@@ -2095,7 +2111,9 @@
     },
     "case_gist": "Dev Malik allegedly assaulted Nila Sen by pushing her and blocking her exit. Both parties were injured. The assault is considered major due to the serious injury and hospitalization. The case is supported by 5 corroborating records on file (supporting exhibits), establishing the investigative timeline and witness corroboration. On the merged evidence the matter is classified as Criminal/Violent (violent case type). Names appearing across the documents: Dev Malik, Nila Sen, Victim, Assailant, Unknown Male.",
     "report_pdf": "case_priority_system/reports\\ANV-2026-0055_whole_case_report.pdf",
-    "computed_at": "2026-11-23T00:33:40"
+    "computed_at": "2026-12-09T21:52:09"
   },
-  "sessions": []
+  "sessions": [],
+  "auto_title": null,
+  "title_for_analysis": "E01"
 }

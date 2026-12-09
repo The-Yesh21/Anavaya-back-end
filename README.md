@@ -6,6 +6,8 @@ An AI-powered advisory system designed to assist judicial authorities in priorit
 
 ## 🚀 Getting Started
 
+Configure [Supabase workspace access](docs/WORKSPACE_ACCESS.md) first. The login page, dashboard, courtroom, and API share one browser origin. The same authentication policy applies locally.
+
 To launch the full system — landing page + dashboard — run **three** processes in separate terminals:
 
 ### 1. Start Ollama (GPU-accelerated LLM)
@@ -64,7 +66,7 @@ Then start the dev server:
 npm run dev
 ```
 
-The landing page opens at [http://localhost:8081](http://localhost:8081). Click **"Try Anavaya Now →"** to navigate to the dashboard.
+Open the origin printed by Vite (normally port 8080) and sign in at /login.
 
 ### Quick Start (all at once)
 
@@ -79,7 +81,7 @@ python case_priority_system/app.py
 npm run dev
 ```
 
-Open [http://localhost:8081](http://localhost:8081) for the landing page, or [https://127.0.0.1:8000](https://127.0.0.1:8000) for the dashboard directly (https when the certs are present, http otherwise).
+Open /login on the configured browser origin.
 
 **Dashboard features:**
 - **Interactive Case Board:** Filter and search cases processed from the Excel sheet.

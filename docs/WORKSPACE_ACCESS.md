@@ -1,0 +1,107 @@
+# Workspace access
+
+## Configure Supabase
+
+1. In the same Supabase project used by /login, run [workspace_access.sql](../supabase/workspace_access.sql) in the SQL editor. Enable the Data API for the public schema. Under Authentication → Hooks, enable **Before User Created** and select public.anavaya_before_signup. This applies to direct Supabase signup calls as well as the form.
+2. Under Authentication enable email/password signup and **Confirm email**. Disable anonymous and unused sign-in providers. Set the Site URL to the public app origin and allow the exact login callback URL, including /landing/login if using the subpath deployment. Keep the confirmation email template linked to the Supabase confirmation URL.
+3. Configure custom SMTP for delivery to institutional and approved external inboxes. Supabase’s default mail service restricts recipients. Use a test account to check arrival and the confirmation return before opening registration. [Supabase SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)
+4. Anyone with an exact @drait.edu.in address can register. Other users select **Email an access request** and send the draft to yeshwanth9750@gmail.com. After reviewing the request, an administrator runs the following with the actual email, then tells the requester to register and check their inbox. Removing the row withdraws external workspace access on the next API request.
+
+~~~sql
+insert into anavaya_private.approved_email (email)
+values (lower('approved.person@example.org')) on conflict do nothing;
+
+-- To withdraw the approval
+delete from anavaya_private.approved_email where email = 'approved.person@example.org';
+~~~
+
+## Configure the application
+
+Use one trusted browser origin for login, dashboard, downloads and courtroom. Proxy /api and /ws to FastAPI. Serve built frontend assets in production. A static-only host needs the same-origin backend proxy and a working /login route. Use HTTPS for deployed origins. For local development run all commands from the repository root.
+
+Set the following in the FastAPI process environment before launching it. The origin must exactly match the address in the browser. Loopback HTTP is supported for a local app without certificates. No unauthenticated development mode is enabled.
+
+~~~powershell
+$env:SUPABASE_URL = "https://PROJECT.supabase.co"
+$env:SUPABASE_PUBLISHABLE_KEY = "sb_publishable_..."
+$env:ANAVAYA_ORIGIN = "https://127.0.0.1:8080"
+python case_priority_system/app.py
+~~~
+
+Set the following in the root .env.local or the Vite process environment. Build the dashboard after setting these values. Vite uses the local TLS certificates when present and proxies to the matching FastAPI listener.
+
+~~~dotenv
+VITE_SUPABASE_URL=https://PROJECT.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+VITE_ACCESS_REQUEST_EMAIL=yeshwanth9750@gmail.com
+VITE_APP_URL=/dashboard/index.html
+VITE_LOGIN_PATH=/login
+~~~
+
+~~~powershell
+npm run build
+npm run dev
+~~~
+
+For a single-origin deployment serving the dashboard at / and the landing app under /landing/, set VITE_APP_URL=/ and VITE_LOGIN_PATH=/landing/login. Use the same HTTPS origin for courtroom invitations and sign in on each device before opening its invitation. Keep both project keys publishable. Server secrets and SMTP credentials belong outside the frontend build.
+
+## Session and data boundary
+
+FastAPI accepts an Authorization bearer access token. It sends that token over HTTPS to the configured project's PostgREST RPC, which verifies the JWT and checks the current Auth user, session, email confirmation and workspace eligibility. Missing or expired credentials receive 401, denied membership receives 403, and verifier outages fail closed. A browser exchanges its bearer token at POST /api/auth/session for expiring HttpOnly SameSite=Strict cookies scoped to /api and /ws. This also authenticates native download links, media requests and WebSocket handshakes. The dashboard renews cookies when Supabase refreshes its token. An existing socket ends at its original token expiry. Reopen the dashboard to renew the session before rejoining a long-running trial.
+
+Membership grants access to the shared docket, including edits and deletion. Existing courtroom participant and judge checks still apply. The application has no per-case ownership policy. Page shells, static assets, model tree and published legal precedent reference data remain public. FastAPI docs and OpenAPI expose route descriptions. Local files, repository history, previous deployments, downloads and already-established peer-to-peer media sit outside FastAPI access control. Publish a fresh build and remove previous static snapshots from origins and CDN caches. Keep repository files and the Vite development server off public hosts.
+
+## Protected live routes
+
+All /api routes require authorization, including new routes added under that prefix. The session exchange additionally requires a bearer token and the configured browser origin. Cookie-authenticated mutations and WebSocket connections require that origin.
+
+| Method | Path |
+| --- | --- |
+| POST | `/api/auth/session` |
+| POST | `/api/ollama/warmup` |
+| GET | `/api/ollama/status` |
+| GET | `/api/network-info` |
+| POST | `/api/upload` |
+| GET | `/api/cases/{case_file}/report.pdf` |
+| GET | `/api/cases` |
+| DELETE | `/api/cases/{case_file}` |
+| GET | `/api/tree` |
+| GET | `/api/cases/{case_file}/decision-path` |
+| POST | `/api/cases` |
+| POST | `/api/cases/{case_id}/documents` |
+| POST | `/api/cases/{case_id}/analyze` |
+| GET | `/api/cases/{case_id}/case-analysis` |
+| GET | `/api/delay-precedents` |
+| GET | `/api/cases/{case_id}/case-insights` |
+| GET | `/api/cases/{case_id}/case-report.pdf` |
+| GET | `/api/cases/{case_id}` |
+| GET | `/api/case-registry` |
+| GET | `/api/gpu-status` |
+| GET | `/api/cases/{case_id}/documents/{doc_id}/download` |
+| DELETE | `/api/cases/{case_id}/documents/{doc_id}` |
+| POST | `/api/cases/{case_id}/sessions` |
+| POST | `/api/cases/{case_id}/fact-check` |
+| GET | `/api/cases/{case_id}/fact-check` |
+| GET | `/api/cases/{case_id}/dossier` |
+| POST | `/api/cases/{case_identifier}/chat` |
+| GET | `/api/court/invite-info` |
+| POST | `/api/court/correct-transcript` |
+| GET | `/api/court/asr-status` |
+| POST | `/api/court/analyze-emotion` |
+| GET | `/api/court/rtc-config` |
+| GET | `/api/court/turn-credentials` |
+| POST | `/api/court/transcribe` |
+| GET | `/api/court/rooms/{room_id}/audio/{filename}` |
+| POST | `/api/court/rooms` |
+| GET | `/api/court/rooms` |
+| DELETE | `/api/court/rooms/{room_id}` |
+| GET | `/api/court/rooms/{room_id}` |
+| POST | `/api/court/rooms/{room_id}/face-summary` |
+| POST | `/api/court/rooms/{room_id}/end` |
+| POST | `/api/court/rooms/{room_id}/refresh-context` |
+| POST | `/api/court/rooms/{room_id}/link-case` |
+| GET | `/api/court/rooms/{room_id}/session-report.pdf` |
+| GET | `/api/court/rooms/{room_id}/session-report` |
+| GET | `/api/court/rooms/{room_id}/transcript` |
+| GET | `/api/court/rooms/{room_id}/transcript.pdf` |
+| WS | `/ws/court/{room_id}` |
