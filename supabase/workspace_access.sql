@@ -5,6 +5,7 @@ revoke all on schema anavaya_private from public, anon, authenticated;
 create table if not exists anavaya_private.approved_email (
     email text primary key check (email = lower(trim(email)) and email <> '')
 );
+alter table anavaya_private.approved_email enable row level security;
 
 -- Preapprove the workspace owner. Supabase still verifies mailbox ownership.
 insert into anavaya_private.approved_email (email) values ('yeshwanth9750@gmail.com')
@@ -44,4 +45,5 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function public.anavaya_workspace_expiry() from public, anon;
 grant execute on function public.anavaya_workspace_expiry() to authenticated;
+notify pgrst, 'reload schema';
 commit;
