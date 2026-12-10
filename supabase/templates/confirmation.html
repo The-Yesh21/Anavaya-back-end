@@ -1,0 +1,8 @@
+{{ if eq .Email "yeshwanth9750@gmail.com" }}
+<h2>Your Anavaya sign-in code</h2>
+<p>Enter this one-time code on the Anavaya login page.</p>
+<p><strong>{{ .Token }}</strong></p>
+{{ else }}
+<h2>Confirm your Anavaya account</h2>
+<p><a href="{{ .ConfirmationURL }}">Verify your email address</a> to finish registering.</p>
+{{ end }}

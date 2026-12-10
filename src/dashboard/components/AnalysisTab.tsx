@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
 import { Grid } from "@astryxdesign/core/Grid";
-import { Section } from "@astryxdesign/core/Section";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
@@ -16,8 +15,11 @@ import { Table } from "@astryxdesign/core/Table";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import { List, ListItem } from "@astryxdesign/core/List";
 import {
+  AlertTriangle,
   BookMarked,
   Bot,
+  CheckCircle2,
+  Clock,
   FileDown,
   FileText,
   GitBranch,
@@ -27,7 +29,9 @@ import {
   Link2,
   Scale,
   Sparkles,
+  Users,
 } from "lucide-react";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type {
   CaseDetail,
   CaseDocumentDetail,
@@ -49,6 +53,7 @@ interface AnalysisTabProps {
   fallbackPrecedents: DelayPrecedent[];
   offlineMode: boolean;
   isBusy: boolean;
+  isLoadingCase?: boolean;
   onAnalyzeCase: () => Promise<void>;
   onOpenChat: () => void;
   onInspectDocument: (doc: CaseDocumentDetail) => void;
@@ -56,57 +61,125 @@ interface AnalysisTabProps {
   onOpenDecisionTree: () => void;
 }
 
+interface ParsedParty {
+  name: string;
+  explicitRole?: string;
+}
+
+function parsePartiesList(raw?: string | null): ParsedParty[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: ParsedParty[] = [];
+  for (const part of raw.split(/\s*[;,]\s*/)) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const match = trimmed.match(/^(.+?)\s*\(([^()]{2,60})\)\s*$/);
+    const name = match?.[1] ? match[1].trim() : trimmed;
+    const explicitRole = match?.[2] ? match[2].trim() : undefined;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(explicitRole ? { name, explicitRole } : { name });
+  }
+  return out;
+}
+
+function splitNarrativeParagraphs(raw: string): {
+  lead: string;
+  supporting: string[];
+} {
+  const cleaned = raw.trim();
+  if (!cleaned) return { lead: "Summary unavailable.", supporting: [] };
+  const sentences = cleaned.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
+  if (sentences.length <= 2) {
+    return { lead: cleaned, supporting: [] };
+  }
+  return {
+    lead: sentences.slice(0, 2).join(" "),
+    supporting: sentences.slice(2),
+  };
+}
+
+function metricValueTone(label: string, value: string): "high" | "medium" | "low" | "default" {
+  const l = label.toLowerCase();
+  const v = value.toLowerCase();
+  if (l === "severity") {
+    if (v.includes("fatal") || v.includes("major")) return "high";
+    if (v.includes("moderate")) return "medium";
+    if (v.includes("minor") || v.includes("no injury")) return "low";
+  }
+  if (l === "vulnerability") {
+    if (v === "high") return "high";
+    if (v === "medium") return "medium";
+    if (v === "low") return "low";
+  }
+  return "default";
+}
+
 function PriorityGauge({ priority }: { priority?: string | undefined }) {
   const norm = String(priority || "").toLowerCase();
   const active = norm === "high" || norm === "medium" || norm === "low" ? norm : null;
-  const needle =
+  // Equal 52-degree arcs separated by crisp 12-degree gaps across a 180-degree semi-circle (center 80,78 r=56)
+  const indicator =
     active === "low"
-      ? { cx: 18.4, cy: 36, cls: "fill-success" }
+      ? { cx: 31.3, cy: 50.6, color: "var(--color-success)" }
       : active === "medium"
-        ? { cx: 60, cy: 12, cls: "fill-warning" }
+        ? { cx: 80, cy: 22, color: "var(--color-warning)" }
         : active === "high"
-          ? { cx: 101.6, cy: 36, cls: "fill-error" }
+          ? { cx: 128.7, cy: 50.6, color: "var(--color-error)" }
           : null;
 
   return (
-    <VStack gap={1} hAlign="center">
-      <svg viewBox="0 0 120 68" width="120" height="68" role="img" aria-label={`${priority || "Pending"} priority gauge`}>
+    <div className="anv-gauge-box">
+      <svg
+        viewBox="0 0 160 92"
+        width="156"
+        height="90"
+        role="img"
+        aria-label={`${priority || "Pending"} priority indicator`}
+      >
         <path
-          d="M12 60 A48 48 0 0 1 36 18.43"
-          pathLength={100}
+          d="M 24 78 A 56 56 0 0 1 46.8 32.9"
           fill="none"
-          strokeWidth={active === "low" ? 8 : 5}
+          stroke="var(--color-success)"
+          strokeWidth={active === "low" ? 10 : 7}
           strokeLinecap="round"
-          opacity={active === "low" ? 1 : 0.25}
-          className={`stroke-success ${active === "low" ? "ms-gauge-arc" : ""}`}
+          opacity={active === "low" ? 1 : 0.22}
         />
         <path
-          d="M36 18.43 A48 48 0 0 1 84 18.43"
-          pathLength={100}
+          d="M 55.3 27.7 A 56 56 0 0 1 104.7 27.7"
           fill="none"
-          strokeWidth={active === "medium" ? 8 : 5}
+          stroke="var(--color-warning)"
+          strokeWidth={active === "medium" ? 10 : 7}
           strokeLinecap="round"
-          opacity={active === "medium" ? 1 : 0.25}
-          className={`stroke-warning ${active === "medium" ? "ms-gauge-arc" : ""}`}
+          opacity={active === "medium" ? 1 : 0.22}
         />
         <path
-          d="M84 18.43 A48 48 0 0 1 108 60"
-          pathLength={100}
+          d="M 113.2 32.9 A 56 56 0 0 1 136 78"
           fill="none"
-          strokeWidth={active === "high" ? 8 : 5}
+          stroke="var(--color-error)"
+          strokeWidth={active === "high" ? 10 : 7}
           strokeLinecap="round"
-          opacity={active === "high" ? 1 : 0.25}
-          className={`stroke-error ${active === "high" ? "ms-gauge-arc" : ""}`}
+          opacity={active === "high" ? 1 : 0.22}
         />
-        {needle ? (
-          <circle cx={needle.cx} cy={needle.cy} r={6} className={`${needle.cls} ms-gauge-needle`} />
+        {indicator ? (
+          <circle
+            cx={indicator.cx}
+            cy={indicator.cy}
+            r={6.5}
+            fill="var(--color-background-card)"
+            stroke={indicator.color}
+            strokeWidth={3.5}
+          />
         ) : null}
       </svg>
-      <Text weight="semibold">{priority ? `${priority} Priority` : "Unranked"}</Text>
-      <Text type="supporting" color="secondary">
-        Whole-case CART verdict
+      <Text weight="semibold" style={{ textAlign: "center" }}>
+        {priority ? `${priority} Priority` : "Unranked"}
       </Text>
-    </VStack>
+      <Text type="supporting" color="secondary" style={{ textAlign: "center" }}>
+        Deterministic CART Assessment
+      </Text>
+    </div>
   );
 }
 
@@ -117,6 +190,7 @@ export function AnalysisTab({
   fallbackPrecedents,
   offlineMode,
   isBusy,
+  isLoadingCase = false,
   onAnalyzeCase,
   onOpenChat,
   onInspectDocument,
@@ -171,22 +245,39 @@ export function AnalysisTab({
     activeCase?.documents?.length ||
     0;
 
+  if (isLoadingCase && !activeCase) {
+    return (
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent padding={6}>
+            <VStack gap={5}>
+              <Skeleton width="100%" height={260} radius={3} index={0} />
+              <Skeleton width="100%" height={140} radius={3} index={1} />
+              <Skeleton width="100%" height={220} radius={3} index={2} />
+            </VStack>
+          </LayoutContent>
+        }
+      />
+    );
+  }
+
   if (!activeCase) {
     return (
       <Layout
         height="fill"
         content={
           <LayoutContent padding={6}>
-            <Section maxWidth={640} padding={6}>
+            <Card padding={6} maxWidth={640}>
               <VStack gap={2}>
                 <Heading level={3} accessibilityLevel={2}>
                   No case selected
                 </Heading>
                 <Text color="secondary">
-                  Pick a case file from the sidebar to review its merged whole-case verdict, constitutional grounding, and evidence provenance.
+                  Pick a case file from the sidebar to review its priority assessment, constitutional grounding, and evidence provenance.
                 </Text>
               </VStack>
-            </Section>
+            </Card>
           </LayoutContent>
         }
       />
@@ -199,7 +290,7 @@ export function AnalysisTab({
         height="fill"
         content={
           <LayoutContent padding={6}>
-            <Section maxWidth={640} padding={6}>
+            <Card padding={6} maxWidth={640}>
               <VStack gap={4}>
                 <Heading level={3} accessibilityLevel={2}>
                   Case not yet analysed
@@ -210,13 +301,14 @@ export function AnalysisTab({
                 <Button
                   label="Analyze All Documents"
                   variant="primary"
+                  size="md"
                   icon={<Icon icon={Sparkles} size="sm" />}
                   isDisabled={offlineMode || isBusy || activeCase.documents.length === 0}
                   isLoading={isBusy}
                   onClick={() => void onAnalyzeCase()}
                 />
               </VStack>
-            </Section>
+            </Card>
           </LayoutContent>
         }
       />
@@ -334,46 +426,98 @@ export function AnalysisTab({
     { label: "Turnaround Target", value: tatText },
   ];
 
+  const fullJustification =
+    merged.priority_justification ||
+    merged.rationale ||
+    "Decision Tree evaluation completed across all docket files.";
+  const justificationParts = splitNarrativeParagraphs(fullJustification);
+
+  const gistText =
+    merged.case_gist ||
+    features.plain_summary ||
+    merged.rationale ||
+    "Summary unavailable.";
+  const gistParts = splitNarrativeParagraphs(gistText);
+  const parsedParties = parsePartiesList(features.main_parties);
+
+  const prioLower = String(merged.priority || "").toLowerCase();
+  const PriorityIcon =
+    prioLower === "high"
+      ? AlertTriangle
+      : prioLower === "low"
+        ? CheckCircle2
+        : Clock;
+  const prioToneClass =
+    prioLower === "high" ? "high" : prioLower === "low" ? "low" : "medium";
+
   return (
     <Layout
       height="fill"
       content={
         <LayoutContent padding={6}>
-          <VStack key={activeCase.case_id} gap={5} className="ms-tab-stage">
+          <VStack key={activeCase.case_id} gap={6} className="ms-tab-stage">
             <SpotlightCard padding={5}>
               <VStack gap={5}>
-                <HStack hAlign="between" vAlign="center" gap={6} wrap="wrap">
-                  <VStack gap={3} style={{ flex: "1 1 380px", minWidth: 0 }}>
-                    <HStack gap={2} vAlign="center" wrap="wrap">
-                      <Badge
-                        label={`${merged.priority || "Unranked"} Priority`}
-                        variant={priorityBadgeVariant(merged.priority)}
-                      />
-                      <Text type="supporting" color="secondary" hasTabularNumbers>
-                        {docCount} evidence file{docCount === 1 ? "" : "s"} merged
+                {/* 1. Assessment Heading & Evidence Count */}
+                <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
+                  <Heading level={3} accessibilityLevel={2}>
+                    Whole-Case Priority Assessment
+                  </Heading>
+                  <Badge
+                    label={`${docCount} evidence file${docCount === 1 ? "" : "s"} merged`}
+                    variant="neutral"
+                  />
+                </HStack>
+
+                {/* 2-6. Primary Priority Result, Turnaround Target, Summary, Gauge & Actions */}
+                <div className="anv-assessment-hero">
+                  <VStack gap={4} style={{ flex: "1 1 380px", minWidth: 0 }}>
+                    <div className="anv-priority-result" data-prio={prioToneClass}>
+                      <div className="anv-priority-result-title">
+                        <PriorityIcon size={20} aria-hidden="true" />
+                        <span>
+                          {merged.priority ? `${merged.priority} Priority` : "Unranked"}
+                        </span>
+                      </div>
+                      <div className="anv-priority-result-tat">
+                        Recommended turnaround target: <strong>{tatText}</strong>
+                      </div>
+                    </div>
+
+                    <VStack gap={2}>
+                      <Text as="p" color="primary" style={{ lineHeight: 1.65 }}>
+                        {justificationParts.lead}
                       </Text>
-                    </HStack>
+                      {justificationParts.supporting.length > 0 ? (
+                        <Collapsible
+                          trigger={
+                            <Text type="supporting" weight="medium" color="accent">
+                              Detailed decision justification
+                            </Text>
+                          }
+                          defaultIsOpen={false}
+                        >
+                          <div className="anv-justification-box">
+                            <Text type="supporting" color="secondary" style={{ lineHeight: 1.65 }}>
+                              {fullJustification}
+                            </Text>
+                          </div>
+                        </Collapsible>
+                      ) : null}
+                    </VStack>
 
-                    <Heading level={3} accessibilityLevel={2}>
-                      Whole-Case Judicial Verdict
-                    </Heading>
-
-                    <Text as="p" color="secondary" style={{ textAlign: "justify", lineHeight: 1.6 }}>
-                      {merged.priority_justification || merged.rationale || "Tree evaluation completed across all docket files."}
-                    </Text>
-
-                    <HStack gap={2} wrap="wrap">
+                    <HStack gap={3} wrap="wrap">
                       <Button
                         label="Inspect Tree Path"
                         variant="primary"
-                        size="sm"
+                        size="md"
                         icon={<Icon icon={GitBranch} size="sm" />}
                         onClick={onOpenDecisionTree}
                       />
                       <Button
                         label="Ask Case AI"
                         variant="secondary"
-                        size="sm"
+                        size="md"
                         icon={<Icon icon={Bot} size="sm" />}
                         onClick={onOpenChat}
                       />
@@ -381,7 +525,7 @@ export function AnalysisTab({
                         <Button
                           label="PDF Dossier"
                           variant="secondary"
-                          size="sm"
+                          size="md"
                           icon={<Icon icon={FileDown} size="sm" />}
                           href={`/api/cases/${encodeURIComponent(activeCase.case_id)}/case-report.pdf`}
                           target="_blank"
@@ -390,47 +534,87 @@ export function AnalysisTab({
                     </HStack>
                   </VStack>
 
-                  <VStack hAlign="center" vAlign="center" padding={2} style={{ flex: "0 0 auto" }}>
+                  {/* 5. Refined Priority Gauge */}
+                  <div className="anv-assessment-gauge-wrap">
                     <PriorityGauge priority={merged.priority} />
-                  </VStack>
-                </HStack>
+                  </div>
+                </div>
 
                 <Divider />
 
-                <Grid columns={{ minWidth: 160, max: 3, repeat: "fit" }} gap={3} className="magic-stagger">
+                {/* 7. Uniform 3x2 Structured Assessment Metrics */}
+                <div className="anv-metrics-grid" role="list" aria-label="Assessment metrics">
                   {signalCards.map((item) => (
-                    <Section key={item.label} variant="muted" padding={3}>
-                      <VStack gap={0.5}>
-                        <Text type="supporting" color="secondary">
-                          {item.label}
-                        </Text>
-                        <Text weight="semibold" hasTabularNumbers>
-                          {item.value}
-                        </Text>
-                      </VStack>
-                    </Section>
+                    <div
+                      key={item.label}
+                      role="listitem"
+                      className="anv-metric-tile"
+                    >
+                      <span className="anv-metric-label">{item.label}</span>
+                      <span
+                        className="anv-metric-value"
+                        data-tone={metricValueTone(item.label, item.value)}
+                      >
+                        {item.value}
+                      </span>
+                    </div>
                   ))}
-                </Grid>
+                </div>
               </VStack>
             </SpotlightCard>
 
             <Card padding={5}>
-              <VStack gap={2.5}>
-                <HStack gap={2} vAlign="center">
-                  <Icon icon={FileText} size="sm" color="accent" />
-                  <Heading level={4} accessibilityLevel={3}>
-                    Case Gist &amp; Parties
-                  </Heading>
+              <VStack gap={4}>
+                <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
+                  <HStack gap={2} vAlign="center">
+                    <Icon icon={FileText} size="sm" color="accent" />
+                    <Heading level={4} accessibilityLevel={3}>
+                      Case Gist &amp; Parties
+                    </Heading>
+                  </HStack>
+                  {parsedParties.length > 0 ? (
+                    <Text type="supporting" color="secondary" hasTabularNumbers>
+                      {parsedParties.length} recorded {parsedParties.length === 1 ? "party" : "parties"}
+                    </Text>
+                  ) : null}
                 </HStack>
-                {features.main_parties ? (
-                  <Text type="supporting" color="secondary" style={{ textAlign: "justify" }}>
-                    <strong style={{ color: "var(--color-text-primary)" }}>Parties on record:</strong>{" "}
-                    {features.main_parties}
-                  </Text>
+
+                {parsedParties.length > 0 ? (
+                  <VStack gap={2}>
+                    <HStack gap={1.5} vAlign="center">
+                      <Icon icon={Users} size="xsm" color="secondary" />
+                      <Text type="supporting" weight="medium" color="secondary">
+                        Parties on Record
+                      </Text>
+                    </HStack>
+                    <div className="anv-party-grid" role="list" aria-label="Parties on record">
+                      {parsedParties.map((party) => (
+                        <div key={party.name} role="listitem" className="anv-party-card">
+                          <span className="anv-party-name">{party.name}</span>
+                          {party.explicitRole ? (
+                            <span className="anv-party-role">{party.explicitRole}</span>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </VStack>
                 ) : null}
-                <Text as="p" style={{ textAlign: "justify", lineHeight: 1.65 }}>
-                  {merged.case_gist || features.plain_summary || merged.rationale || "Summary unavailable."}
-                </Text>
+
+                <Divider />
+
+                <VStack gap={2} maxWidth="78ch">
+                  <Text type="supporting" weight="medium" color="secondary">
+                    Incident Summary &amp; Extracted Context
+                  </Text>
+                  <Text as="p" color="primary" style={{ lineHeight: 1.65 }}>
+                    {gistParts.lead}
+                  </Text>
+                  {gistParts.supporting.length > 0 ? (
+                    <Text as="p" color="secondary" style={{ lineHeight: 1.65 }}>
+                      {gistParts.supporting.join(" ")}
+                    </Text>
+                  ) : null}
+                </VStack>
               </VStack>
             </Card>
 

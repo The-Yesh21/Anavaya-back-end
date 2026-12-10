@@ -17,12 +17,17 @@ export async function establishWorkspaceSession(token: string) {
   const response = await fetch("/api/auth/session", {
     method: "POST",
     mode: "same-origin",
+    signal: AbortSignal.timeout(15000),
     redirect: "error",
     headers: { Authorization: `Bearer ${token}` },
   });
   if (response.status !== 204) {
-    throw new Error(response.status === 403
-      ? "Workspace access requires a verified institutional email or administrator approval."
-      : "Could not verify workspace access. Please try logging in again.");
+    const body = await response.json().catch(() => null);
+    if (typeof body?.detail === "string") throw new Error(body.detail);
+    if (response.status === 401) throw new Error("Your session has expired. Please sign in again.");
+    if (response.status === 403) throw new Error("This account does not have workspace access.");
+    throw new Error(
+      "The workspace API could not complete sign-in. Please check the server connection.",
+    );
   }
 }

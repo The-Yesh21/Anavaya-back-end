@@ -15,6 +15,14 @@ values (lower('approved.person@example.org')) on conflict do nothing;
 delete from anavaya_private.approved_email where email = 'approved.person@example.org';
 ~~~
 
+## Owner sign-in
+
+Applying the SQL preapproves **yeshwanth9750@gmail.com**. In Supabase Authentication → Email Templates, set **Magic link or OTP** to [magic_link.html](../supabase/templates/magic_link.html) with the subject “Your Anavaya sign-in code”. Set **Confirm sign up** to [confirmation.html](../supabase/templates/confirmation.html) with the subject “Verify your Anavaya email”. Save both templates in the hosted project. The confirmation template sends a code for the owner's first login and a verification link for institutional and approved external registrations.
+
+On the Login tab, enter the owner address, select **Email me a code**, then enter the OTP from the new email.
+
+A verification link can sign the user in directly. If a link has expired or was already used, the login page displays the callback error and allows a password sign-in for institutional accounts. If credentials succeed but workspace access fails, the page displays the FastAPI error. Check the configured origin and API proxy if the message identifies either one.
+
 ## Configure the application
 
 Use one trusted browser origin for login, dashboard, downloads and courtroom. Proxy /api and /ws to FastAPI. Serve built frontend assets in production. A static-only host needs the same-origin backend proxy and a working /login route. Use HTTPS for deployed origins. For local development run all commands from the repository root.

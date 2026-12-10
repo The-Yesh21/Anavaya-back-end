@@ -2,8 +2,12 @@ import { getAuthClient } from "../lib/auth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
-import { SideNav, SideNavHeading, SideNavItem } from "@astryxdesign/core/SideNav";
+import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { Layout, LayoutHeader } from "@astryxdesign/core/Layout";
+import { Breadcrumbs, BreadcrumbItem } from "@astryxdesign/core/Breadcrumbs";
+import { Popover } from "@astryxdesign/core/Popover";
+import { Tooltip } from "@astryxdesign/core/Tooltip";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VStack, HStack, StackItem } from "@astryxdesign/core/Stack";
 import { Heading, Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
@@ -21,16 +25,15 @@ import { useHotkeys, useMediaQuery } from "@astryxdesign/core/hooks";
 import { useToast } from "@astryxdesign/core/Toast";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import {
-  ArrowLeft,
   Bot,
   FileText,
   FolderKanban,
   FolderPlus,
   Gavel,
   GitBranch,
+  Home,
   Moon,
   RefreshCw,
-  Scale,
   Search,
   Sun,
 } from "lucide-react";
@@ -490,13 +493,23 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const searchSource = useMemo(() => createStaticSource(paletteItems), [paletteItems]);
 
-  const statusBadgeText = systemStatus.offlineMode
-    ? "Static Snapshot"
-    : systemStatus.gpuAvailable
-      ? `${systemStatus.modelName} · GPU`
-      : systemStatus.ollamaRunning
-        ? `${systemStatus.modelName} · CPU`
-        : "Deterministic Rules";
+  const statusLabel = systemStatus.offlineMode
+    ? "Snapshot · Offline"
+    : systemStatus.ollamaRunning || systemStatus.gpuAvailable
+      ? "Local AI · Online"
+      : "Rules Engine · Ready";
+
+  const statusTone = systemStatus.offlineMode
+    ? "neutral"
+    : systemStatus.ollamaRunning || systemStatus.gpuAvailable
+      ? "online"
+      : "standby";
+
+  const hardwareDetail = systemStatus.gpuAvailable
+    ? "GPU Accelerated"
+    : systemStatus.ollamaRunning
+      ? "Local CPU Runtime"
+      : "Rule-Based Standby";
 
   const landingHref =
     typeof window !== "undefined" && window.location.pathname.includes("/dashboard")
@@ -551,23 +564,37 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
               />
             }
             startContent={
-              <Button
-                label="Landing Page"
-                variant="secondary"
-                size="sm"
-                icon={<Icon icon={ArrowLeft} size="sm" />}
-                href={landingHref}
-              />
+              isTabletUp ? (
+                <Breadcrumbs variant="supporting" label="Workspace navigation">
+                  <BreadcrumbItem href={landingHref} startIcon={<Home size={13} />}>
+                    Overview
+                  </BreadcrumbItem>
+                  <BreadcrumbItem isCurrent>Case Docket</BreadcrumbItem>
+                </Breadcrumbs>
+              ) : (
+                <IconButton
+                  label="Return to Anavaya Overview"
+                  tooltip="Back to Overview"
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon={Home} size="sm" />}
+                  href={landingHref}
+                />
+              )
             }
             centerContent={
-              <Button
-                label="Search dockets & commands"
-                variant="secondary"
-                size="sm"
-                icon={<Icon icon={Search} size="sm" />}
-                endContent={<Kbd keys="Ctrl K" />}
+              <button
+                type="button"
+                className="anv-cmd-trigger"
                 onClick={() => setIsPaletteOpen(true)}
-              />
+                aria-label="Search dockets and commands (Ctrl+K)"
+              >
+                <span className="anv-cmd-trigger-left">
+                  <Search size={15} aria-hidden="true" />
+                  <span>Search dockets &amp; commands</span>
+                </span>
+                <Kbd keys="Ctrl K" />
+              </button>
             }
             endContent={
               <HStack gap={2} vAlign="center">
@@ -576,23 +603,67 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                   if (error) window.alert("Sign out failed. Please try again.");
                 }}>Sign out</button>
                 {isTabletUp ? (
-                  <Badge
-                    label={statusBadgeText}
-                    variant={systemStatus.offlineMode ? "neutral" : "success"}
-                  />
+                  <Popover
+                    label="Local AI Engine Status"
+                    placement="below"
+                    alignment="end"
+                    width={280}
+                    padding={4}
+                    content={
+                      <VStack gap={3}>
+                        <HStack hAlign="between" vAlign="center">
+                          <Text weight="semibold">Inference &amp; Compute</Text>
+                          <Badge
+                            label={systemStatus.offlineMode ? "Offline" : "Connected"}
+                            variant={systemStatus.offlineMode ? "neutral" : "success"}
+                          />
+                        </HStack>
+                        <Divider />
+                        <VStack gap={2}>
+                          <HStack hAlign="between" vAlign="center">
+                            <Text type="supporting" color="secondary">Model</Text>
+                            <Text type="supporting" weight="medium">{systemStatus.modelName}</Text>
+                          </HStack>
+                          <HStack hAlign="between" vAlign="center">
+                            <Text type="supporting" color="secondary">Runtime</Text>
+                            <Text type="supporting" weight="medium">{hardwareDetail}</Text>
+                          </HStack>
+                          <HStack hAlign="between" vAlign="center">
+                            <Text type="supporting" color="secondary">Priority Authority</Text>
+                            <Text type="supporting" weight="medium">CART Rules Only</Text>
+                          </HStack>
+                        </VStack>
+                      </VStack>
+                    }
+                  >
+                    <Tooltip
+                      content={`Model: ${systemStatus.modelName} (${hardwareDetail}) — click for system details`}
+                      placement="below"
+                    >
+                      <button
+                        type="button"
+                        className="anv-status-pill"
+                        data-tone={statusTone}
+                        aria-label={`${statusLabel}. Model ${systemStatus.modelName}, ${hardwareDetail}. Click for details.`}
+                      >
+                        <span className="anv-status-dot" aria-hidden="true" />
+                        <span>{statusLabel}</span>
+                      </button>
+                    </Tooltip>
+                  </Popover>
                 ) : null}
                 <IconButton
                   label={`Switch to ${themeMode === "dark" ? "light" : "dark"} theme`}
                   tooltip={`Switch to ${themeMode === "dark" ? "light" : "dark"} mode`}
                   variant="ghost"
-                  size="sm"
+                  size="md"
                   icon={<Icon icon={themeMode === "dark" ? Sun : Moon} size="sm" />}
                   onClick={onToggleTheme}
                 />
                 <Button
                   label="New Case"
                   variant="primary"
-                  size="sm"
+                  size="md"
                   icon={<Icon icon={FolderPlus} size="sm" />}
                   isDisabled={offlineMode}
                   onClick={() => setIsNewCaseOpen(true)}
@@ -603,11 +674,17 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
         }
         sideNav={
           <SideNav
-            resizable={{ defaultWidth: 296, minWidth: 230, maxWidth: 420 }}
+            resizable={{ defaultWidth: 312, minWidth: 260, maxWidth: 420 }}
             header={
               <SideNavHeading
                 heading="Case Docket"
-                subheading={registryState === "loading" ? "Loading cases…" : registryState === "error" ? "Docket unavailable" : `${filteredCases.length} case${filteredCases.length === 1 ? "" : "s"}`}
+                subheading={
+                  registryState === "loading"
+                    ? "Loading cases…"
+                    : registryState === "error"
+                      ? "Docket unavailable"
+                      : `${filteredCases.length} case${filteredCases.length === 1 ? "" : "s"} in docket`
+                }
                 headerEndContent={
                   <IconButton
                     label="Refresh docket"
@@ -621,11 +698,11 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
               />
             }
             topContent={
-              <VStack gap={2} paddingBlockEnd={2}>
+              <VStack gap={3} paddingBlockEnd={2}>
                 <TextInput
                   label="Filter cases"
                   isLabelHidden
-                  size="sm"
+                  size="md"
                   type="search"
                   startIcon={Search}
                   hasClear
@@ -660,12 +737,16 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     />
                   </StackItem>
                 </HStack>
-                {registryState === "ready" && <DocketBreakdownCard
-                  totalCount={registryCases.length}
-                  segments={priorityBreakdown}
-                  activeSegmentId={priorityFilter}
-                  onSelectSegment={(segId) => setPriorityFilter(segId)}
-                />}
+                {registryState === "ready" ? (
+                  <DocketBreakdownCard
+                    totalCount={registryCases.length}
+                    segments={priorityBreakdown}
+                    activeSegmentId={priorityFilter}
+                    onSelectSegment={(segId) => setPriorityFilter(segId)}
+                  />
+                ) : registryState === "loading" ? (
+                  <Skeleton width="100%" height={84} radius={3} />
+                ) : null}
               </VStack>
             }
             footer={
@@ -673,7 +754,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 <Button
                   label="Ask Case AI"
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   width="100%"
                   icon={<Icon icon={Bot} size="sm" />}
                   isDisabled={!activeCaseId}
@@ -682,36 +763,79 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
               </VStack>
             }
           >
-            {filteredCases.length === 0 ? (
+            {registryState === "loading" ? (
+              <VStack padding={2} gap={2}>
+                <Skeleton width="100%" height={54} radius={2} index={0} />
+                <Skeleton width="100%" height={54} radius={2} index={1} />
+                <Skeleton width="100%" height={54} radius={2} index={2} />
+                <Skeleton width="100%" height={54} radius={2} index={3} />
+              </VStack>
+            ) : filteredCases.length === 0 ? (
               <VStack padding={3} gap={1}>
                 <Text type="supporting" color="secondary">
-                  {registryState === "loading" ? "Loading the case docket…" : registryState === "error" ? "Refresh the docket to try again." : registryCases.length ? "No matching dockets." : "No cases recorded yet."}
+                  {registryState === "error"
+                    ? "Refresh the docket to try again."
+                    : registryCases.length
+                      ? "No matching dockets."
+                      : "No cases recorded yet."}
                 </Text>
               </VStack>
             ) : (
-              filteredCases.map((c) => {
-                const prio = c.case_level_priority || c.aggregate_priority;
-                const docCount = c.document_count ?? c.documents?.length ?? 0;
-                return (
-                  <SideNavItem
-                    key={c.case_id}
-                    label={cleanFileTitle(c.title) || c.case_id}
-                    icon={<Icon icon={Scale} size="sm" />}
-                    isSelected={c.case_id === activeCaseId}
-                    onClick={() => setActiveCaseId(c.case_id)}
-                    endContent={
-                      <HStack gap={1} vAlign="center">
-                        <Text type="supporting" color="secondary" hasTabularNumbers>
-                          {docCount}
-                        </Text>
-                        {prio ? (
-                          <Badge label={prio} variant={priorityBadgeVariant(prio)} />
-                        ) : null}
-                      </HStack>
-                    }
-                  />
-                );
-              })
+              <div className="anv-docket-list" role="list" aria-label="Registered case dockets">
+                {filteredCases.map((c) => {
+                  const prio = c.case_level_priority || c.aggregate_priority;
+                  const prioLower = String(prio || "").toLowerCase();
+                  const docCount = c.document_count ?? c.documents?.length ?? 0;
+                  const displayTitle = cleanFileTitle(c.title) || c.case_id;
+                  const rows = rowsByCase.get(c.case_id) || [];
+                  const summaryRow =
+                    rows.find((r) => r.Document_Type?.toLowerCase() === "whole case") || rows[0];
+                  const categoryLabel = summaryRow?.Category;
+                  const isSelected = c.case_id === activeCaseId;
+                  return (
+                    <Tooltip
+                      key={c.case_id}
+                      content={`${displayTitle} (${c.case_id})`}
+                      placement="end"
+                    >
+                      <button
+                        type="button"
+                        role="listitem"
+                        className="anv-docket-row"
+                        data-selected={isSelected ? "true" : "false"}
+                        aria-current={isSelected ? "true" : undefined}
+                        onClick={() => setActiveCaseId(c.case_id)}
+                      >
+                        <div className="anv-docket-row-top">
+                          <span className="anv-docket-title">{displayTitle}</span>
+                          {prio ? (
+                            <span
+                              className="anv-prio-chip"
+                              data-prio={prioLower}
+                            >
+                              <span className="anv-prio-chip-dot" aria-hidden="true" />
+                              <span>{prio}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="anv-docket-row-meta">
+                          <span>{c.case_id}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {docCount} {docCount === 1 ? "file" : "files"}
+                          </span>
+                          {categoryLabel ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="anv-docket-cat">{categoryLabel}</span>
+                            </>
+                          ) : null}
+                        </div>
+                      </button>
+                    </Tooltip>
+                  );
+                })}
+              </div>
             )}
           </SideNav>
         }
@@ -720,33 +844,46 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
         <Layout
           height="fill"
           header={
-            <LayoutHeader hasDivider padding={4}>
+            <LayoutHeader hasDivider padding={4} label="Case header and module navigation">
               <VStack gap={3}>
                 <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
-                  <HStack gap={2} vAlign="center" wrap="wrap">
-                    <Heading level={3} accessibilityLevel={2}>
-                      {activeCase
-                        ? cleanFileTitle(activeCase.title) || activeCase.case_id
-                        : "Judicial Triage Workbench"}
-                    </Heading>
-                    {activeCase ? (
-                      <>
-                        <Text type="label" color="secondary" hasTabularNumbers>
-                          {activeCase.case_id}
-                        </Text>
+                  <VStack gap={1} style={{ flex: "1 1 320px", minWidth: 0 }}>
+                    <HStack gap={3} vAlign="center" wrap="wrap">
+                      <Heading level={2} accessibilityLevel={2}>
+                        <span className="anv-case-heading-serif">
+                          {activeCase
+                            ? cleanFileTitle(activeCase.title) || activeCase.case_id
+                            : "Judicial Triage Workbench"}
+                        </span>
+                      </Heading>
+                      {activeCase ? (
                         <Badge
                           label={activePriority ? `${activePriority} Priority` : "Not Analysed"}
                           variant={priorityBadgeVariant(activePriority)}
                         />
-                      </>
+                      ) : null}
+                    </HStack>
+                    {activeCase ? (
+                      <HStack gap={2} vAlign="center" wrap="wrap">
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          Docket ID: {activeCase.case_id}
+                        </Text>
+                        <Text type="supporting" color="secondary" aria-hidden="true">
+                          ·
+                        </Text>
+                        <Text type="supporting" color="secondary" hasTabularNumbers>
+                          {activeCase.documents?.length || 0}{" "}
+                          {(activeCase.documents?.length || 0) === 1 ? "evidence file" : "evidence files"}
+                        </Text>
+                      </HStack>
                     ) : null}
-                  </HStack>
+                  </VStack>
 
                   {activeCase ? (
                     <Button
                       label="Ask Case AI"
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       icon={<Icon icon={Bot} size="sm" />}
                       onClick={() => setIsChatOpen(true)}
                     />
@@ -804,6 +941,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 fallbackPrecedents={fallbackPrecedents}
                 offlineMode={offlineMode}
                 isBusy={isBusy}
+                isLoadingCase={isLoadingCase || registryState === "loading"}
                 onAnalyzeCase={handleAnalyzeActiveCase}
                 onOpenChat={() => setIsChatOpen(true)}
                 onInspectDocument={setInspectedDoc}

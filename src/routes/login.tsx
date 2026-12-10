@@ -9,11 +9,32 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
+const ownerEmail = "yeshwanth9750@gmail.com";
+
+async function waitForAuth<T>(operation: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(new Error("The account service took too long to respond. Please try again.")),
+          20000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const accessMailbox = import.meta.env["VITE_ACCESS_REQUEST_EMAIL"] || "yeshwanth9750@gmail.com";
 
 async function openWorkspace(token: string) {
   const target = new URL(DASHBOARD_URL, window.location.origin);
-  if (target.origin !== window.location.origin) throw new Error("Configure a same-origin dashboard URL.");
+  if (target.origin !== window.location.origin)
+    throw new Error("Configure a same-origin dashboard URL.");
   await establishWorkspaceSession(token);
   window.location.replace(target.href);
 }
@@ -23,17 +44,28 @@ function LoginPage() {
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("Checking your sign-in session…");
+  const [emailInput, setEmailInput] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const ownerLogin = emailInput.trim().toLowerCase() === ownerEmail;
   const registering = mode === "Register";
   useEffect(() => {
     let active = true;
     async function initialize() {
       try {
-        const { data, error } = await getAuthClient().auth.getSession();
+        const auth = getAuthClient().auth;
+        const initialized = await waitForAuth(auth.initialize());
+        if (initialized.error) throw initialized.error;
+        const { data, error } = await waitForAuth(auth.getSession());
         if (!active) return;
-        if (error) setMessage("Your session could not be restored. Please log in again.");
-        if (data.session) await openWorkspace(data.session.access_token);
-        else setReady(true);
+        if (error) throw error;
+        if (data.session) {
+          setMessage("Signed in. Opening your workspace…");
+          await openWorkspace(data.session.access_token);
+        } else {
+          setMessage("");
+          setReady(true);
+        }
       } catch (error) {
         if (active) {
           setMessage(error instanceof Error ? error.message : "Account access is unavailable.");
@@ -55,22 +87,42 @@ function LoginPage() {
     const email = String(fields.get("email")).trim();
     const password = String(fields.get("password"));
     setBusy(true);
-    setMessage("");
+    setMessage(registering ? "Creating your account…" : "Signing in…");
     try {
       const auth = getAuthClient().auth;
-      const { data, error } = registering
-        ? await auth.signUp({
-            email,
-            password,
-            options: {
-              emailRedirectTo: window.location.origin + window.location.pathname,
-            },
+      const emailRedirectTo = window.location.origin + window.location.pathname;
+      if (ownerLogin && !codeSent) {
+        const { error } = await waitForAuth(
+          auth.signInWithOtp({ email: ownerEmail }),
+        );
+        if (error) throw error;
+        setCodeSent(true);
+        setMessage(
+          "Enter the one-time code sent to your Gmail inbox.",
+        );
+        return;
+      }
+      const result = ownerLogin
+        ? auth.verifyOtp({
+            email: ownerEmail,
+            type: "email",
+            token: String(fields.get("code")).trim(),
           })
-        : await auth.signInWithPassword({ email, password });
+        : registering
+          ? auth.signUp({
+              email,
+              password,
+              options: { emailRedirectTo },
+            })
+          : auth.signInWithPassword({ email, password });
+      const { data, error } = await waitForAuth(result);
       if (error) setMessage(error.message);
-      else if (data.session) await openWorkspace(data.session.access_token);
-      else if (registering) {
+      else if (data.session) {
+        setMessage("Signed in. Opening your workspace…");
+        await openWorkspace(data.session.access_token);
+      } else if (registering) {
         form.reset();
+        setEmailInput(email);
         setMode("Login");
         setVisible(false);
         setMessage("Check your email for a confirmation link before logging in.");
@@ -130,6 +182,7 @@ function LoginPage() {
                 onClick={() => {
                   setMessage("");
                   setMode(option);
+                  setCodeSent(false);
                   setVisible(false);
                 }}
                 className="rounded-md px-5 py-2 text-sm font-semibold text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
@@ -148,9 +201,13 @@ function LoginPage() {
           </p>
           <p className="mb-5 text-sm">
             Using another email?{" "}
-            <a className="underline" href={`mailto:${accessMailbox}?subject=Anavaya%20workspace%20access%20request&body=Please%20approve%20workspace%20access%20for%20this%20email%20address.%0AReason%20for%20access%3A%20`}>
+            <a
+              className="underline"
+              href={`mailto:${accessMailbox}?subject=Anavaya%20workspace%20access%20request&body=Please%20approve%20workspace%20access%20for%20this%20email%20address.%0AReason%20for%20access%3A%20`}
+            >
               Email an access request
-            </a>{" "}before registering.
+            </a>{" "}
+            before registering.
           </p>
           <form method="post" onSubmit={submit}>
             <label htmlFor="access-email" className="mb-2 block text-sm font-semibold">
@@ -159,6 +216,11 @@ function LoginPage() {
             <input
               id="access-email"
               name="email"
+              value={emailInput}
+              onChange={(event) => {
+                setEmailInput(event.target.value);
+                setCodeSent(false);
+              }}
               disabled={!ready || busy}
               type="email"
               required
@@ -166,29 +228,47 @@ function LoginPage() {
               placeholder="you@example.com"
               className={inputClass}
             />
-            <label htmlFor="access-password" className="mt-5 mb-2 block text-sm font-semibold">
-              Password
-            </label>
-            <div className="relative">
-              <input
-                key={mode}
-                id="access-password"
-                name="password"
-                disabled={!ready || busy}
-                type={visible ? "text" : "password"}
-                required
-                autoComplete={registering ? "new-password" : "current-password"}
-                className={`${inputClass} pr-12`}
-              />
-              <button
-                type="button"
-                aria-label={visible ? "Hide password" : "Show password"}
-                onClick={() => setVisible(!visible)}
-                className="absolute inset-y-0 right-0 grid w-12 place-items-center text-muted-foreground hover:text-foreground"
-              >
-                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            </div>
+            {ownerLogin ? (
+              codeSent && (
+                <label className="mt-5 block text-sm font-semibold">
+                  Email code
+                  <input
+                    className={inputClass}
+                    name="code"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    required
+                    disabled={busy}
+                  />
+                </label>
+              )
+            ) : (
+              <>
+                <label htmlFor="access-password" className="mt-5 mb-2 block text-sm font-semibold">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    key={mode}
+                    id="access-password"
+                    name="password"
+                    disabled={!ready || busy}
+                    type={visible ? "text" : "password"}
+                    required
+                    autoComplete={registering ? "new-password" : "current-password"}
+                    className={`${inputClass} pr-12`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => setVisible(!visible)}
+                    className="absolute inset-y-0 right-0 grid w-12 place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </>
+            )}
             <p role="status" className="mt-5 text-sm leading-relaxed text-muted-foreground">
               {message}
             </p>
@@ -197,7 +277,15 @@ function LoginPage() {
               type="submit"
               disabled={!ready || busy}
             >
-              {busy ? "Please wait…" : registering ? "Create account" : "Log in"}{" "}
+              {busy
+                ? "Please wait…"
+                : ownerLogin
+                  ? codeSent
+                    ? "Verify code"
+                    : "Email me a code"
+                  : registering
+                    ? "Create account"
+                    : "Log in"}{" "}
               <ArrowRight size={17} aria-hidden="true" />
             </button>
           </form>
