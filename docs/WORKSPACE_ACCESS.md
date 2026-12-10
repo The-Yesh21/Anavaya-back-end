@@ -15,6 +15,12 @@ values (lower('approved.person@example.org')) on conflict do nothing;
 delete from anavaya_private.approved_email where email = 'approved.person@example.org';
 ~~~
 
+## Owner sign-in
+
+Applying the SQL also preapproves **yeshwanth9750@gmail.com** for the shared workspace. On the Login tab, enter that address and select **Email me a sign-in link**. Open the Supabase email on the device where you want to work. To support entering a code instead, include `{{ .Token }}` alongside the confirmation link in both the **Confirm sign up** and **Magic link or OTP** templates. The owner uses the same verified workspace session as other members.
+
+A verification link can sign the user in directly. If a link has expired or was already used, the login page displays the callback error and allows a password sign-in for institutional accounts. If credentials succeed but workspace access fails, the page displays the FastAPI error. Check the configured origin and API proxy if the message identifies either one.
+
 ## Configure the application
 
 Use one trusted browser origin for login, dashboard, downloads and courtroom. Proxy /api and /ws to FastAPI. Serve built frontend assets in production. A static-only host needs the same-origin backend proxy and a working /login route. Use HTTPS for deployed origins. For local development run all commands from the repository root.

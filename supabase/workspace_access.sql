@@ -6,6 +6,10 @@ create table if not exists anavaya_private.approved_email (
     email text primary key check (email = lower(trim(email)) and email <> '')
 );
 
+-- Preapprove the workspace owner. Supabase still verifies mailbox ownership.
+insert into anavaya_private.approved_email (email) values ('yeshwanth9750@gmail.com')
+on conflict (email) do nothing;
+
 create or replace function anavaya_private.allowed(address text) returns boolean
 language sql stable set search_path = '' as $$
     select lower(address) ~ '^[^@[:space:]]+@drait[.]edu[.]in$'
