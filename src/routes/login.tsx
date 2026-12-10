@@ -47,7 +47,7 @@ function LoginPage() {
   const [message, setMessage] = useState("Checking your sign-in session…");
   const [emailInput, setEmailInput] = useState("");
   const [codeSent, setCodeSent] = useState(false);
-  const ownerLogin = mode === "Login" && emailInput.trim().toLowerCase() === ownerEmail;
+  const ownerLogin = emailInput.trim().toLowerCase() === ownerEmail;
   const registering = mode === "Register";
   useEffect(() => {
     let active = true;
@@ -93,12 +93,12 @@ function LoginPage() {
       const emailRedirectTo = window.location.origin + window.location.pathname;
       if (ownerLogin && !codeSent) {
         const { error } = await waitForAuth(
-          auth.signInWithOtp({ email: ownerEmail, options: { emailRedirectTo } }),
+          auth.signInWithOtp({ email: ownerEmail }),
         );
         if (error) throw error;
         setCodeSent(true);
         setMessage(
-          "Check your Gmail inbox. Open the sign-in link or enter the code from the email.",
+          "Enter the one-time code sent to your Gmail inbox.",
         );
         return;
       }
@@ -282,7 +282,7 @@ function LoginPage() {
                 : ownerLogin
                   ? codeSent
                     ? "Verify code"
-                    : "Email me a sign-in link"
+                    : "Email me a code"
                   : registering
                     ? "Create account"
                     : "Log in"}{" "}

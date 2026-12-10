@@ -17,7 +17,9 @@ delete from anavaya_private.approved_email where email = 'approved.person@exampl
 
 ## Owner sign-in
 
-Applying the SQL also preapproves **yeshwanth9750@gmail.com** for the shared workspace. On the Login tab, enter that address and select **Email me a sign-in link**. Open the Supabase email on the device where you want to work. To support entering a code instead, include `{{ .Token }}` alongside the confirmation link in both the **Confirm sign up** and **Magic link or OTP** templates. The owner uses the same verified workspace session as other members.
+Applying the SQL preapproves **yeshwanth9750@gmail.com**. In Supabase Authentication → Email Templates, set **Magic link or OTP** to [magic_link.html](../supabase/templates/magic_link.html) with the subject “Your Anavaya sign-in code”. Set **Confirm sign up** to [confirmation.html](../supabase/templates/confirmation.html) with the subject “Verify your Anavaya email”. Save both templates in the hosted project. The confirmation template sends a code for the owner's first login and a verification link for institutional and approved external registrations.
+
+On the Login tab, enter the owner address, select **Email me a code**, then enter the OTP from the new email.
 
 A verification link can sign the user in directly. If a link has expired or was already used, the login page displays the callback error and allows a password sign-in for institutional accounts. If credentials succeed but workspace access fails, the page displays the FastAPI error. Check the configured origin and API proxy if the message identifies either one.
 
