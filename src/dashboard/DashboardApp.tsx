@@ -34,10 +34,13 @@ import {
   Home,
   Moon,
   RefreshCw,
+  Scale,
   Search,
   Sun,
 } from "lucide-react";
 import type {
+  BailCorrectionUpdate,
+  BailIntelligenceReport,
   CaseDetail,
   CaseDocumentDetail,
   CaseInsights,
@@ -55,6 +58,7 @@ import {
   createCase,
   deleteCase,
   deleteCaseDocument,
+  fetchBailIntelligence,
   fetchCaseAnalysis,
   fetchCaseDetail,
   fetchCaseInsights,
@@ -65,6 +69,8 @@ import {
   fetchExcelCases,
   fetchSystemStatus,
   priorityBadgeVariant,
+  recomputeBailIntelligence,
+  submitBailCorrections,
   uploadCaseDocument,
   uploadSingleCaseDocument,
   warmupOllama,
@@ -73,6 +79,7 @@ import { AnavayaMark } from "./components/AnavayaMark";
 import { DocketPreloader } from "./components/DocketPreloader";
 import { CaseWorkspaceTab } from "./components/CaseWorkspaceTab";
 import { AnalysisTab } from "./components/AnalysisTab";
+import { BailIntelligenceTab } from "./components/BailIntelligenceTab";
 import { DecisionTreeTab } from "./components/DecisionTreeTab";
 import { CourtroomTab } from "./components/CourtroomTab";
 import { CaseChatDrawer } from "./components/CaseChatDrawer";
@@ -113,6 +120,11 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const [treeData, setTreeData] = useState<TreeNode | null>(null);
   const [isLoadingTree, setIsLoadingTree] = useState(false);
+
+  const [bailReport, setBailReport] = useState<BailIntelligenceReport | null>(null);
+  const [isLoadingBail, setIsLoadingBail] = useState(false);
+  const [isSavingBailCorrection, setIsSavingBailCorrection] = useState(false);
+  const [bailError, setBailError] = useState<string | null>(null);
 
   const [courtrooms, setCourtrooms] = useState<CourtroomSession[]>([]);
   const [isLoadingRooms, setIsLoadingRooms] = useState(false);
@@ -198,6 +210,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
       setActiveCase(detail);
       setCaseAnalysis(detail.case_level || null);
+      setBailReport(detail.case_level?.bail_intelligence || null);
+      setBailError(null);
       setCaseInsights(null);
       setIsLoadingCase(false);
 
@@ -205,6 +219,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       if (request !== bundleRequest.current) return;
       setCaseAnalysis(analysis || detail.case_level || null);
       setCaseInsights(insights);
+      const loadedBail = insights?.bail_intelligence || analysis?.bail_intelligence || detail.case_level?.bail_intelligence || null;
+      if (loadedBail) setBailReport(loadedBail);
 
     } catch (err) {
       if (request !== bundleRequest.current) return;
@@ -225,8 +241,44 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       setActiveCase(null);
       setCaseAnalysis(null);
       setCaseInsights(null);
+      setBailReport(null);
+      setBailError(null);
     }
   }, [activeCaseId, loadCaseBundle]);
+
+  const loadBailIntelligence = useCallback(async (caseId: string, force = false) => {
+    setIsLoadingBail(true);
+    setBailError(null);
+    try {
+      const report = force
+        ? await recomputeBailIntelligence(caseId)
+        : await fetchBailIntelligence(caseId);
+      setBailReport(report);
+    } catch (err) {
+      setBailError(err instanceof Error ? err.message : "Failed to load bail intelligence.");
+    } finally {
+      setIsLoadingBail(false);
+    }
+  }, []);
+
+  const handleSubmitBailCorrections = useCallback(
+    async (updates: BailCorrectionUpdate[], editor?: string) => {
+      if (!activeCaseId) return;
+      setIsSavingBailCorrection(true);
+      try {
+        const updated = await submitBailCorrections(activeCaseId, updates, editor);
+        setBailReport(updated);
+        showToast({
+          body: "Verified parameter saved and bail pathways re-evaluated.",
+          type: "info",
+          uniqueID: "bail-correction-saved",
+        });
+      } finally {
+        setIsSavingBailCorrection(false);
+      }
+    },
+    [activeCaseId, showToast]
+  );
 
   const loadTree = useCallback(async () => {
     if (treeData || isLoadingTree) return;
@@ -260,8 +312,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       void loadTree();
     } else if (activeTab === "courtroom-tab") {
       void refreshCourtrooms();
+    } else if (activeTab === "bail-tab" && activeCaseId && !bailReport && !isLoadingBail && !offlineMode) {
+      void loadBailIntelligence(activeCaseId, false);
     }
-  }, [activeTab, loadTree, refreshCourtrooms]);
+  }, [activeTab, activeCaseId, bailReport, isLoadingBail, offlineMode, loadTree, refreshCourtrooms, loadBailIntelligence]);
 
   const rowsByCase = useMemo(() => {
     const map = new Map<string, ExcelCaseRow[]>();
@@ -902,6 +956,11 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     icon={<Icon icon={FileText} size="sm" />}
                   />
                   <Tab
+                    value="bail-tab"
+                    label="Bail Intelligence"
+                    icon={<Icon icon={Scale} size="sm" />}
+                  />
+                  <Tab
                     value="tree-tab"
                     label="Decision Tree"
                     icon={<Icon icon={GitBranch} size="sm" />}
@@ -947,6 +1006,20 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 onInspectDocument={setInspectedDoc}
                 onSelectPrecedent={setSelectedPrecedent}
                 onOpenDecisionTree={() => setActiveTab("tree-tab")}
+                onOpenBailIntelligence={() => setActiveTab("bail-tab")}
+              />
+            ) : activeTab === "bail-tab" ? (
+              <BailIntelligenceTab
+                activeCase={activeCase}
+                bailReport={bailReport}
+                isLoading={isLoadingBail}
+                isSavingCorrection={isSavingBailCorrection}
+                offlineMode={offlineMode}
+                errorMessage={bailError}
+                onRecompute={async () => {
+                  if (activeCaseId) await loadBailIntelligence(activeCaseId, true);
+                }}
+                onSubmitCorrections={handleSubmitBailCorrections}
               />
             ) : activeTab === "tree-tab" ? (
               <DecisionTreeTab

@@ -59,6 +59,7 @@ interface AnalysisTabProps {
   onInspectDocument: (doc: CaseDocumentDetail) => void;
   onSelectPrecedent: (precedent: DelayPrecedent) => void;
   onOpenDecisionTree: () => void;
+  onOpenBailIntelligence?: () => void;
 }
 
 interface ParsedParty {
@@ -196,6 +197,7 @@ export function AnalysisTab({
   onInspectDocument,
   onSelectPrecedent,
   onOpenDecisionTree,
+  onOpenBailIntelligence,
 }: AnalysisTabProps) {
   const merged = useMemo<WholeCaseAnalysis | null>(() => {
     if (caseAnalysis && (caseAnalysis.priority || caseAnalysis.has_analysis)) {
@@ -529,6 +531,15 @@ export function AnalysisTab({
                           icon={<Icon icon={FileDown} size="sm" />}
                           href={`/api/cases/${encodeURIComponent(activeCase.case_id)}/case-report.pdf`}
                           target="_blank"
+                        />
+                      ) : null}
+                      {onOpenBailIntelligence ? (
+                        <Button
+                          label="Bail Intelligence"
+                          variant="secondary"
+                          size="md"
+                          icon={<Icon icon={Scale} size="sm" />}
+                          onClick={onOpenBailIntelligence}
                         />
                       ) : null}
                     </HStack>

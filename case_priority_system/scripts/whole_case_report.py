@@ -68,9 +68,150 @@ def delay_precedents_block(precedents):
     return "".join(items)
 
 
+def bail_intelligence_block(bail_intel) -> str:
+    """Render all 12 BERE report sections cleanly using MuPDF-safe HTML tables and lists."""
+    if not bail_intel or not isinstance(bail_intel, dict):
+        return "<p>Bail Intelligence (BERE) assessment not yet computed for this case.</p>"
+
+    ov = bail_intel.get("overview") or {}
+    det = bail_intel.get("detention_analysis") or {}
+    proc = det.get("procedural_framework") or {}
+    pathways = bail_intel.get("pathways") or []
+    params = bail_intel.get("extracted_parameters") or {}
+    missing = bail_intel.get("missing_information") or []
+    limits = bail_intel.get("limitations_and_verification") or []
+    safeguards = bail_intel.get("ethical_safeguards") or []
+    refs = bail_intel.get("retrieved_references") or []
+
+    # 1. Overview & Applicable Legal Framework
+    framework_html = (
+        f"<p><strong>Applicable Procedural Framework:</strong> {esc(str(proc.get('applicable_code', 'Unknown')))}<br>"
+        f"<strong>Transition / Savings Basis:</strong> {esc(str(proc.get('savings_rule', '')))}<br>"
+        f"<strong>Special Statutes Engaged:</strong> {esc(', '.join(ov.get('special_statutes_active') or []) or 'None detected')}<br>"
+        f"<strong>Summary Counts:</strong> {ov.get('statutory_entitlements_count', 0)} Potential Statutory Entitlement(s), "
+        f"{ov.get('discretionary_available_count', 0)} Discretionary / Conditional Remedy(ies), "
+        f"{ov.get('verification_required_count', 0)} Legal Verification Required, "
+        f"{ov.get('insufficient_info_count', 0)} Insufficient Information</p>"
+    )
+
+    # 2. Extracted Case Parameters Table
+    param_rows = []
+    for k, p in params.items():
+        if not isinstance(p, dict):
+            continue
+        val = p.get("value")
+        val_str = ", ".join(str(x) for x in val) if isinstance(val, list) else ("Unknown" if val is None else str(val))
+        st = str(p.get("status") or "unknown")
+        src = str(p.get("source_document") or "—")
+        snip = str(p.get("supporting_text") or "")[:140]
+        param_rows.append(
+            f"<tr>"
+            f"<td>{esc(str(p.get('label') or k))}</td>"
+            f"<td><strong>{esc(val_str)}</strong></td>"
+            f"<td>{esc(st.upper())}</td>"
+            f"<td>{esc(src)}</td>"
+            f"<td>{esc(snip)}</td>"
+            f"</tr>"
+        )
+    params_table = (
+        "<table class='merge-table'><thead><tr>"
+        "<th>Parameter</th><th>Value</th><th>Status</th><th>Source Document</th><th>Supporting Excerpt</th>"
+        "</tr></thead><tbody>" + ("".join(param_rows) or "<tr><td colspan='5'>No parameters extracted.</td></tr>") + "</tbody></table>"
+    )
+
+    # 3. Bail Pathways Table + Statutory/Discretionary Details & Citations
+    pw_rows = []
+    pw_details = []
+    td_style = "vertical-align:top;padding:6px 8px;border-bottom:1px solid #E5E1D9;"
+    for pw in pathways:
+        cites = "; ".join(c.get("title", "") for c in (pw.get("verified_citations") or [])[:3])
+        rests = "; ".join(pw.get("statutory_restrictions") or []) or "None triggered on current record"
+        pw_rows.append(
+            f"<tr>"
+            f"<td style='{td_style}'><strong>{esc(str(pw.get('bail_type', '')))}</strong><br><span style='font-size:10px;color:#6B7280;'>{esc(str(pw.get('nature', '')))}</span></td>"
+            f"<td style='{td_style}'><strong>{esc(str(pw.get('status', '')))}</strong></td>"
+            f"<td style='{td_style}'>{esc(str(pw.get('governing_section', '')))}</td>"
+            f"<td style='{td_style}'>{esc(str(pw.get('competent_authority', '')))}</td>"
+            f"</tr>"
+        )
+        pw_details.append(
+            f"<p><strong>{esc(str(pw.get('bail_type', '')))} [{esc(str(pw.get('status', '')))}]:</strong> "
+            f"{esc(str(pw.get('reason', '')))}<br>"
+            f"<em>Restrictions/Exceptions:</em> {esc(rests)}<br>"
+            f"<em>Verified References:</em> {esc(cites)}</p>"
+        )
+
+    pathways_table = (
+        "<table class='merge-table'><thead><tr>"
+        "<th>Bail Pathway</th><th>Applicability Status</th><th>Governing Provision</th><th>Competent Judicial Authority</th>"
+        "</tr></thead><tbody>" + ("".join(pw_rows) or "<tr><td colspan='4'>No pathways evaluated.</td></tr>") + "</tbody></table>"
+    )
+
+    # 4. Detention Calculation & Chronology
+    custody_days_str = f"{det.get('custody_days')} days ({det.get('custody_basis', 'unknown')})" if det.get("custody_days") is not None else "Unknown"
+    deadline_str = (
+        f"{det.get('effective_investigation_deadline_days')} days ({det.get('deadline_statute', '')})"
+        if det.get("effective_investigation_deadline_days") is not None
+        else "Unknown"
+    )
+    det_html = (
+        f"<p><strong>Detention &amp; Default Bail Summary:</strong> Custody Duration: {esc(custody_days_str)} | "
+        f"Investigation Deadline: {esc(deadline_str)} | "
+        f"Statutory Deadline Date: {esc(str(det.get('statutory_deadline_date') or 'Unresolved'))} ({esc(str(det.get('deadline_date_status', '')))})<br>"
+        f"<strong>Default Bail Finding:</strong> {esc(str(det.get('default_bail_explanation', '')))}<br>"
+        f"<strong>Undertrial Release (BNSS s.479 / CrPC s.436A):</strong> {esc(str(det.get('undertrial_explanation', '')))}</p>"
+    )
+    tl_rows = "".join(
+        f"<tr><td>{esc(str(ev.get('label', '')))}</td>"
+        f"<td>{esc(str(ev.get('date') or 'Unresolved'))}</td>"
+        f"<td>{esc(str(ev.get('status', '')).upper())}</td>"
+        f"<td>{esc(str(ev.get('detail', '')))}</td></tr>"
+        for ev in (det.get("timeline_events") or [])
+    )
+    if tl_rows:
+        det_html += (
+            "<table class='merge-table'><thead><tr>"
+            "<th>Milestone</th><th>Date</th><th>Date Status</th><th>Methodology Note</th>"
+            "</tr></thead><tbody>" + tl_rows + "</tbody></table>"
+        )
+
+    # 5. Missing Info, Verified References, Limitations & Judicial Safeguards
+    miss_html = (
+        "<p><strong>Missing / Conflicting Information:</strong> "
+        + (", ".join(esc(str(m.get("label", ""))) + f" ({esc(str(m.get('status', '')))})" for m in missing) or "None — core parameters extracted.")
+        + "</p>"
+    )
+    refs_html = (
+        "<p><strong>Retrieved Knowledge Base Provisions (Version " + esc(str(bail_intel.get("kb_version", ""))) + "):</strong> "
+        + ("; ".join(f"{esc(str(r.get('rule_id', '')))}: {esc(str(r.get('statute', '')))} {esc(str(r.get('section', '')))}" for r in refs) or "Standard statutory KB applied.")
+        + "</p>"
+    )
+    limits_html = (
+        "<p><strong>Limitations &amp; Judicial Verification Requirements:</strong><br>"
+        + "<br>".join(f"- {esc(str(l))}" for l in (limits + safeguards))
+        + "</p>"
+    )
+
+    return (
+        framework_html
+        + "<h4 style='margin:8px 0 4px;'>Multi-Label Bail Applicability Matrix</h4>"
+        + pathways_table
+        + "<h4 style='margin:8px 0 4px;'>Statutory &amp; Discretionary Reasoning</h4>"
+        + "".join(pw_details)
+        + "<h4 style='margin:8px 0 4px;'>Detention Calculations &amp; Custody Chronology</h4>"
+        + det_html
+        + "<h4 style='margin:8px 0 4px;'>Extracted Case Parameters &amp; Document Traceability</h4>"
+        + params_table
+        + miss_html
+        + refs_html
+        + limits_html
+    )
+
+
 def build_whole_case_report_html(case_id, title, features, priority, analysis,
                                  merge_info=None, corroboration=None,
-                                 per_doc=None, computed_at="", case_gist="") -> str:
+                                 per_doc=None, computed_at="", case_gist="",
+                                 bail_intelligence=None) -> str:
     """Full HTML for the whole-case report (same look as per-document reports)."""
     now = computed_at or datetime.now().strftime("%d %B %Y, %H:%M")
     theme = PRIORITY_THEME.get(priority, PRIORITY_THEME["Medium"])
@@ -245,6 +386,12 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
             accent="#B45309",
         ),
 
+        section(
+            "XIV. Bail Intelligence &amp; Legal Applicability Assessment (BERE)",
+            bail_intelligence_block(bail_intelligence),
+            accent="#1E3A8A",
+        ),
+
         legal_notice_box(
             "<strong>STATUTORY DISCLAIMER &amp; JUDICIAL ADVISORY NOTICE:</strong> "
             "This document is an automated evidentiary intake and whole-case priority synthesis compiled by the "
@@ -265,7 +412,7 @@ def build_whole_case_report_html(case_id, title, features, priority, analysis,
 def save_whole_case_report(case_id, title, features, priority, analysis,
                            merge_info=None, corroboration=None, per_doc=None,
                            computed_at="", reports_dir=REPORTS_DIR,
-                           case_gist="") -> str:
+                           case_gist="", bail_intelligence=None) -> str:
     """Render the whole-case PDF and return its path."""
     os.makedirs(reports_dir, exist_ok=True)
     out_path = os.path.join(reports_dir, f"{case_id}_whole_case_report.pdf")
@@ -273,6 +420,45 @@ def save_whole_case_report(case_id, title, features, priority, analysis,
         case_id, title, features, priority, analysis,
         merge_info=merge_info, corroboration=corroboration,
         per_doc=per_doc, computed_at=computed_at, case_gist=case_gist,
+        bail_intelligence=bail_intelligence,
     )
     clean_doc_title = f"{case_id} · {title}" if title else case_id
     return render_pdf(html, out_path, priority=priority, doc_title=clean_doc_title)
+
+
+def save_bail_report_pdf(case_id: str, title: str, bail_intelligence: dict,
+                         reports_dir: str = REPORTS_DIR) -> str:
+    """Render standalone BERE Bail Applicability & Detention Intelligence PDF."""
+    os.makedirs(reports_dir, exist_ok=True)
+    out_path = os.path.join(reports_dir, f"{case_id}_bail_applicability_report.pdf")
+    ov = (bail_intelligence or {}).get("overview") or {}
+    now = str((bail_intelligence or {}).get("evaluated_at") or datetime.now().strftime("%d %B %Y, %H:%M"))[:19].replace("T", " ")
+    banner_html = (
+        '<table class="hero-table" style="width:100%;border-spacing:0;margin:0 0 12px 0;">'
+        '<tr><td class="page-header">'
+        '<div class="kicker">REPUBLIC OF INDIA · ANAVAYA BERE ENGINE</div>'
+        f'<h1>Bail Applicability Report — {esc(title)}</h1>'
+        '<div class="sub">Deterministic Multi-Label Statutory &amp; Precedent Analysis under BNSS 2023 / CrPC 1973 and Special Acts (Decoupled from CART Priority &amp; CHAKSHU)</div>'
+        f'<div class="meta-row">Case Docket: <strong>{esc(case_id)}</strong> · Procedural Code: <strong>{esc(str(ov.get("procedural_code", "Unknown")))}</strong> · Generated: {esc(now)} UTC</div>'
+        '</td></tr>'
+        '<tr><td style="background:#956B25;color:#ffffff;font-family:Helvetica,Arial,sans-serif;'
+        'font-weight:bold;font-size:10.5px;letter-spacing:1.5px;padding:7px 24px;'
+        'border-bottom:4px solid #C9A227;">'
+        'DETERMINISTIC BAIL INTELLIGENCE ADVISORY (NON-PREDICTIVE JUDICIAL AID)</td></tr>'
+        '</table>'
+    )
+    body = "\n".join([
+        banner_html,
+        section(
+            "BERE Bail Intelligence, Detention Calculation & Statutory Traceability",
+            bail_intelligence_block(bail_intelligence),
+            accent="#956B25",
+        ),
+        legal_notice_box(
+            "<strong>JUDICIAL VERIFICATION NOTICE (BERE):</strong> This report assists judicial review by "
+            "mapping extracted facts against verified Indian statutory provisions and precedents. It does not "
+            "predict bail outcomes or substitute for sovereign judicial discretion."
+        ),
+    ])
+    html = f"<html><head><meta charset='utf-8'></head><body>{body}</body></html>"
+    return render_pdf(html, out_path, priority="Medium", doc_title=f"{case_id} · Bail Applicability Report")

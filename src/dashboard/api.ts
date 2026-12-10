@@ -1,4 +1,6 @@
 import type {
+  BailCorrectionUpdate,
+  BailIntelligenceReport,
   CaseDetail,
   CaseInsights,
   ChatTurn,
@@ -366,4 +368,58 @@ export function cleanFileTitle(name: string | undefined): string {
     .replace(/\[WHOLE CASE\]\s*/i, "")
     .replace(/_/g, " ")
     .replace(/\.[a-z0-9]+$/i, "");
+}
+
+export async function fetchBailIntelligence(
+  caseId: string,
+  recompute = false
+): Promise<BailIntelligenceReport> {
+  const qs = recompute ? "?recompute=true" : "";
+  const res = await fetch(
+    `/api/cases/${encodeURIComponent(caseId)}/bail-intelligence${qs}`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as BailIntelligenceReport;
+}
+
+export async function recomputeBailIntelligence(
+  caseId: string
+): Promise<BailIntelligenceReport> {
+  const res = await fetch(
+    `/api/cases/${encodeURIComponent(caseId)}/bail-intelligence/recompute`,
+    { method: "POST" }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as BailIntelligenceReport;
+}
+
+export async function submitBailCorrections(
+  caseId: string,
+  updates: BailCorrectionUpdate[],
+  editor = "Judicial Officer"
+): Promise<BailIntelligenceReport> {
+  const res = await fetch(
+    `/api/cases/${encodeURIComponent(caseId)}/bail-intelligence/corrections`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ updates, editor }),
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { detail?: string }).detail || `HTTP ${res.status}`);
+  }
+  return (await res.json()) as BailIntelligenceReport;
+}
+
+export function bailReportPdfUrl(caseId: string): string {
+  return `/api/cases/${encodeURIComponent(caseId)}/bail-report.pdf`;
 }

@@ -1,0 +1,424 @@
+[
+  {
+    "case_id": "BERE-REF-01-BAILABLE",
+    "description": "Pure bailable offence (IPC 323 / BNS 115) in custody with indigent surety waiver flag",
+    "evaluation_date": "2025-09-15",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "FIR_Bailable_Hurt.pdf",
+        "doc_type": "FIR",
+        "text": "FIR dated 2025-09-01 registered at Police Station Mumbai, Maharashtra u/s 115(2) BNS (corresponding to IPC 323). Accused was arrested on 2025-09-05 and first judicial remand on 2025-09-06. Accused is currently in judicial custody and is indigent and unable to furnish surety."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Potential Statutory Entitlement",
+      "regular_bail": "Not Applicable",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Not Applicable",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": null
+  },
+  {
+    "case_id": "BERE-REF-02-REGULAR-NONBAILABLE",
+    "description": "Non-bailable IPC 420 / BNS 318 post-arrest regular bail in custody",
+    "evaluation_date": "2025-10-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Remand_Cheating.pdf",
+        "doc_type": "Other",
+        "text": "FIR dated 2025-08-20 registered in Maharashtra u/s 318(4) BNS (IPC 420). Accused was arrested on 2025-09-10 and first remand on 2025-09-11. Accused is in judicial custody. Charge-sheet has not been filed. Pending bail application is pending before JMFC. No previous convictions."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": null
+  },
+  {
+    "case_id": "BERE-REF-03-PREARREST-ANTICIPATORY",
+    "description": "Pre-arrest anticipatory bail in non-bailable offence (same state)",
+    "evaluation_date": "2025-10-10",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Anticipatory_Petition.pdf",
+        "doc_type": "Petition",
+        "text": "FIR registered on 2025-10-01 in Delhi u/s 316(2) BNS (IPC 406). Applicant resides in Delhi and is not yet arrested, facing reasonable apprehension of arrest after notice and NBW issued. Bail application is pending."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Not Applicable",
+      "anticipatory_bail": "Available for Judicial Consideration",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": null
+  },
+  {
+    "case_id": "BERE-REF-04-DEFAULT-BAIL-60D-ELAPSED",
+    "description": "Rakesh Kumar Paul 60-day default bail: BNS 108 / IPC 306 (up to 10y, no 10y min, no life), 65 days remand, no charge sheet",
+    "evaluation_date": "2025-11-15",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Remand_Report_108.pdf",
+        "doc_type": "FIR",
+        "text": "FIR dated 2025-09-01 registered in Karnataka u/s 108 BNS (IPC 306), abetment of suicide punishable with imprisonment up to 10 years. Accused is in judicial custody since first remand on 2025-09-10. Investigation is still pending and no charge sheet filed."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Potential Statutory Entitlement",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "rakesh_kumar_paul_60d"
+  },
+  {
+    "case_id": "BERE-REF-05-CHRONOLOGY-ACCRUED-UDAY",
+    "description": "Uday Mohanlal Acharya: default bail app filed Day 62 before belated charge sheet on Day 64",
+    "evaluation_date": "2025-11-20",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Chronology_Order.pdf",
+        "doc_type": "Other",
+        "text": "FIR dated 2025-09-01 registered in Gujarat u/s 318(4) BNS. Accused is in judicial custody with first remand on 2025-09-10. Default bail application was filed on 2025-11-11. Charge sheet filed on 2025-11-13."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Potential Statutory Entitlement",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "uday_acharya_accrued"
+  },
+  {
+    "case_id": "BERE-REF-06-CHRONOLOGY-EXTINGUISHED",
+    "description": "Belated charge sheet filed Day 62 before default bail app on Day 65 -> right extinguished",
+    "evaluation_date": "2025-11-20",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Chronology_Extinguished.pdf",
+        "doc_type": "Other",
+        "text": "FIR dated 2025-09-01 registered in Gujarat u/s 318(4) BNS. Accused is in judicial custody with first remand on 2025-09-10. Charge sheet filed on 2025-11-11. Default bail application was filed on 2025-11-14."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "uday_acharya_extinguished"
+  },
+  {
+    "case_id": "BERE-REF-07-UNDERTRIAL-FIRST-TIME",
+    "description": "BNSS s.479(1) First-time offender 1/3 undertrial threshold satisfied on CrPC transitional case (1382 Prisons retrospective rule)",
+    "evaluation_date": "2025-06-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Jail_Custody_Certificate.pdf",
+        "doc_type": "Other",
+        "text": "FIR dated 2024-02-01 registered in Rajasthan u/s 379 IPC (maximum imprisonment 3 years). Accused is an undertrial prisoner with first remand on 2024-02-05. Charge sheet filed on 2024-03-20. First-time offender with no previous conviction and no other pending criminal cases."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Potential Statutory Entitlement",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "CrPC 1973",
+    "expected_deadline_days": 60,
+    "expected_exception": "bnss_479_retrospective_one_third"
+  },
+  {
+    "case_id": "BERE-REF-08-UNDERTRIAL-MULTI-CASE-BAR",
+    "description": "BNSS s.479(2) bar: multiple pending criminal cases exclude statutory undertrial release",
+    "evaluation_date": "2025-11-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Antecedent_Report.pdf",
+        "doc_type": "Other",
+        "text": "FIR dated 2024-07-15 in Maharashtra u/s 303(2) BNS (3 years max). Accused is an undertrial prisoner with first remand on 2024-07-20. Charge sheet filed on 2024-09-01. Report lists 3 pending criminal cases."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "bnss_479_2_multiple_cases_bar"
+  },
+  {
+    "case_id": "BERE-REF-09-MEDICAL-PMLA-PROVISO",
+    "description": "PMLA s.45 First Proviso + Medical Bail triggered by documented cardiac hospital report",
+    "evaluation_date": "2025-09-10",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "PMLA_Medical_Board.pdf",
+        "doc_type": "Other",
+        "text": "ECIR under PMLA Act registered on 2025-08-01 in Maharashtra. Accused is in judicial custody with first remand on 2025-08-05. Suffering from critical cardiac coronary artery disease requiring bypass surgery per medical report. Charge sheet has not been filed."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Available for Judicial Consideration",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Insufficient Information",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Available for Judicial Consideration",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "pmla_45_proviso_sick"
+  },
+  {
+    "case_id": "BERE-REF-10-INTERSTATE-TRANSIT-BAIL",
+    "description": "Interstate FIR (Maharashtra) vs Accused location (Karnataka) -> Anticipatory + Transit Bail concurrently",
+    "evaluation_date": "2025-10-05",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Transit_Petition.pdf",
+        "doc_type": "Petition",
+        "text": "FIR registered in Maharashtra on 2025-09-25 u/s 318(4) BNS (IPC 420). Accused resides in Karnataka and is not yet arrested, facing reasonable apprehension of arrest."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Not Applicable",
+      "anticipatory_bail": "Available for Judicial Consideration",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Available for Judicial Consideration"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "priya_indoria_interstate"
+  },
+  {
+    "case_id": "BERE-REF-11-NDPS-COMMERCIAL",
+    "description": "NDPS Commercial quantity triggers s.37 twin conditions & 180-day deadline",
+    "evaluation_date": "2025-12-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "NDPS_Seizure_Remand.pdf",
+        "doc_type": "FIR",
+        "text": "FIR dated 2025-09-01 in Punjab under NDPS Act Section 21 involving commercial quantity contraband. Accused is in judicial custody since first remand on 2025-09-02. Investigation is ongoing and charge sheet has not been filed."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Conditionally Applicable",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Insufficient Information",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 180,
+    "expected_exception": "ndps_s37_commercial"
+  },
+  {
+    "case_id": "BERE-REF-12-SCST-S18-PREARREST",
+    "description": "SC/ST PoA Act pre-arrest anticipatory bail conditionally applicable under Prathvi Raj Chauhan",
+    "evaluation_date": "2025-10-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "SCST_Petition.pdf",
+        "doc_type": "Petition",
+        "text": "FIR dated 2025-09-20 registered in Madhya Pradesh u/s 118(2) BNS read with SC/ST (Prevention of Atrocities) Act Section 3(1)(r). Accused is not yet arrested and apprehends arrest."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Not Applicable",
+      "anticipatory_bail": "Conditionally Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Conditionally Applicable",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Insufficient Information"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 90,
+    "expected_exception": "scst_s18_bar"
+  },
+  {
+    "case_id": "BERE-REF-13-BNSS-482-4-BAR",
+    "description": "BNS s.65 aggravated minor sexual offence strictly barred from Anticipatory Bail u/s 482(4)",
+    "evaluation_date": "2025-10-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Aggravated_Sexual_FIR.pdf",
+        "doc_type": "FIR",
+        "text": "FIR dated 2025-09-22 in Haryana under Section 65 BNS read with POCSO Act Section 4. Accused is not yet arrested and seeks anticipatory bail."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Not Applicable",
+      "regular_bail": "Not Applicable",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Conditionally Applicable",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 90,
+    "expected_exception": "bnss_482_4_bar"
+  },
+  {
+    "case_id": "BERE-REF-14-JUVENILE-JJ12",
+    "description": "Child in Conflict with Law (age 16) charged with non-bailable offence -> JJ Act s.12 mandatory bail override",
+    "evaluation_date": "2025-10-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "JJB_Memo.pdf",
+        "doc_type": "Other",
+        "text": "FIR dated 2025-09-20 in Maharashtra u/s 109 BNS. Accused aged 16 years is a juvenile in conflict with law under JJ Act, currently in custody since first remand on 2025-09-21."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Potential Statutory Entitlement",
+      "regular_bail": "Potential Statutory Entitlement",
+      "anticipatory_bail": "Not Applicable",
+      "default_bail": "Not Applicable",
+      "undertrial_release": "Not Applicable",
+      "interim_bail": "Available for Judicial Consideration",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 90,
+    "expected_exception": "jj_act_s12_override"
+  },
+  {
+    "case_id": "BERE-REF-15-MISSING-INFO",
+    "description": "Sparse document missing sections, dates, custody -> abstains via Insufficient Information",
+    "evaluation_date": "2025-10-01",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Incomplete_Slip.pdf",
+        "doc_type": "Other",
+        "text": "Preliminary GD entry mentioning a neighbourhood dispute between two parties."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Insufficient Information",
+      "regular_bail": "Insufficient Information",
+      "anticipatory_bail": "Insufficient Information",
+      "default_bail": "Insufficient Information",
+      "undertrial_release": "Insufficient Information",
+      "interim_bail": "Insufficient Information",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Insufficient Information"
+    },
+    "expected_procedural_prefix": "Unknown",
+    "expected_deadline_days": null,
+    "expected_exception": null
+  },
+  {
+    "case_id": "BERE-REF-16-CONFLICTING-DOCS",
+    "description": "Contradictory documents on first remand date and bailable classification -> Legal Verification Required",
+    "evaluation_date": "2025-11-15",
+    "documents": [
+      {
+        "doc_id": "d1",
+        "title": "Police_Memo_A.pdf",
+        "doc_type": "FIR",
+        "text": "FIR dated 2025-08-10 in Maharashtra alleging a bailable offence. First remand on 2025-08-15. Accused is in judicial custody and no charge sheet filed."
+      },
+      {
+        "doc_id": "d2",
+        "title": "Remand_Sheet_B.pdf",
+        "doc_type": "Other",
+        "text": "Non-bailable offence u/s 318(4) BNS added. First remand on 2025-09-25. Charge sheet has not been filed."
+      }
+    ],
+    "expected_statuses": {
+      "bailable_offence": "Legal Verification Required",
+      "regular_bail": "Legal Verification Required",
+      "anticipatory_bail": "Legal Verification Required",
+      "default_bail": "Legal Verification Required",
+      "undertrial_release": "Legal Verification Required",
+      "interim_bail": "Legal Verification Required",
+      "medical_bail": "Insufficient Information",
+      "transit_anticipatory_bail": "Not Applicable"
+    },
+    "expected_procedural_prefix": "BNSS 2023",
+    "expected_deadline_days": 60,
+    "expected_exception": "document_conflict_detected"
+  }
+]
