@@ -1743,6 +1743,17 @@ def get_case_insights(case_id: str):
         case_text=f"{cl.get('case_gist', '')} {feats.get('plain_summary', '')}",
     )
 
+    bail_intelligence = cl.get("bail_intelligence")
+    if bail_intelligence is None and getattr(case, "documents", None):
+        try:
+            from case_priority_system.scripts.bere.service import evaluate_case_bail
+            bail_intelligence = evaluate_case_bail(case)
+            if isinstance(case.case_level, dict):
+                case.case_level["bail_intelligence"] = bail_intelligence
+                case_manager._persist(case)
+        except Exception as e:
+            print(f"case-insights: bail intelligence failed (non-fatal): {e}")
+
     return _repair_tree({
         "case_id": case.case_id,
         "title": case.title,
@@ -1752,7 +1763,88 @@ def get_case_insights(case_id: str):
         "evidence": evidence,
         "path": path_obj,
         "delay_precedents": delay_precedents,
+        "bail_intelligence": bail_intelligence,
     })
+
+
+class BailCorrectionItem(BaseModel):
+    parameter: str
+    value: object
+    supporting_document: str = ""
+    supporting_text: str = ""
+
+
+class BailCorrectionsRequest(BaseModel):
+    updates: list[BailCorrectionItem]
+    editor: str = "Judicial Officer"
+
+
+@app.get("/api/cases/{case_id}/bail-intelligence")
+def get_case_bail_intelligence(case_id: str, recompute: bool = False):
+    """Return deterministic multi-label BERE bail applicability & detention intelligence."""
+    case = _get_case_or_404(case_id)
+    cl = case.case_level or {}
+    report = None if recompute else cl.get("bail_intelligence")
+    if not report:
+        from case_priority_system.scripts.bere.service import evaluate_case_bail
+        report = evaluate_case_bail(case)
+        if not isinstance(case.case_level, dict):
+            case.case_level = {}
+        case.case_level["bail_intelligence"] = report
+        case_manager._persist(case)
+    return report
+
+
+@app.post("/api/cases/{case_id}/bail-intelligence/recompute")
+def recompute_case_bail_intelligence(case_id: str, use_llm: bool = False):
+    """Force deterministic recomputation of BERE bail intelligence from current case files & corrections."""
+    case = _get_case_or_404(case_id)
+    from case_priority_system.scripts.bere.service import evaluate_case_bail
+    report = evaluate_case_bail(case, use_llm=use_llm)
+    if not isinstance(case.case_level, dict):
+        case.case_level = {}
+    case.case_level["bail_intelligence"] = report
+    case_manager._persist(case)
+    return report
+
+
+@app.post("/api/cases/{case_id}/bail-intelligence/corrections")
+def update_case_bail_corrections(case_id: str, body: BailCorrectionsRequest):
+    """Apply authorized judicial officer parameter corrections with evidence traceability and recompute BERE."""
+    case = _get_case_or_404(case_id)
+    if not body.updates:
+        raise HTTPException(status_code=400, detail="At least one parameter correction is required.")
+    from case_priority_system.scripts.bere.service import apply_bail_corrections
+    try:
+        report = apply_bail_corrections(
+            case,
+            [u.model_dump() for u in body.updates],
+            editor=body.editor.strip() or "Judicial Officer",
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    case_manager._persist(case)
+    return report
+
+
+@app.get("/api/cases/{case_id}/bail-report.pdf")
+def get_case_bail_report_pdf(case_id: str):
+    """Generate and download standalone BERE Bail Applicability & Detention Intelligence PDF."""
+    case = _get_case_or_404(case_id)
+    cl = case.case_level or {}
+    report = cl.get("bail_intelligence")
+    if not report:
+        from case_priority_system.scripts.bere.service import evaluate_case_bail
+        report = evaluate_case_bail(case)
+        if not isinstance(case.case_level, dict):
+            case.case_level = {}
+        case.case_level["bail_intelligence"] = report
+        case_manager._persist(case)
+    from case_priority_system.scripts.whole_case_report import REPORTS_DIR, save_bail_report_pdf
+    pdf_path = save_bail_report_pdf(case.case_id, case.title, report, reports_dir=REPORTS_DIR)
+    if not pdf_path or not os.path.exists(pdf_path):
+        raise HTTPException(status_code=500, detail="Bail applicability report generation failed.")
+    return FileResponse(pdf_path, media_type="application/pdf", filename=f"{case.case_id}_bail_applicability_report.pdf")
 
 
 @app.get("/api/cases/{case_id}/case-report.pdf")

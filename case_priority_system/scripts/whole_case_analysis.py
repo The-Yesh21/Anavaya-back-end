@@ -750,6 +750,23 @@ def analyze_case_whole(case, model_data=None) -> dict:
         for d in case.documents if d.analysis
     ]
 
+    existing_case_level = getattr(case, "case_level", None) or {}
+    existing_bail_corrections = dict(existing_case_level.get("bail_corrections") or {})
+    existing_bail_history = list(existing_case_level.get("bail_correction_history") or [])
+
+    bail_intelligence = None
+    try:
+        from case_priority_system.scripts.bere.service import evaluate_case_bail
+        bail_intelligence = evaluate_case_bail(
+            case,
+            corrections=existing_bail_corrections,
+            use_llm=False,
+        )
+        if existing_bail_history:
+            bail_intelligence["correction_history"] = existing_bail_history
+    except Exception as e:
+        print(f"whole-case: bail intelligence evaluation failed (non-fatal): {e}")
+
     # Case-level PDF report (best-effort, never blocks the result).
     report_pdf = ""
     try:
@@ -759,6 +776,7 @@ def analyze_case_whole(case, model_data=None) -> dict:
             merge_info=merge_info, corroboration=corroboration,
             per_doc=per_doc, reports_dir=REPORTS_DIR,
             case_gist=merged.get("case_gist", ""),
+            bail_intelligence=bail_intelligence,
         )
     except Exception as e:
         print(f"whole-case: PDF report generation failed (non-fatal): {e}")
@@ -843,6 +861,9 @@ def analyze_case_whole(case, model_data=None) -> dict:
         "ipc_sections": ipc_sections,
         "turnaround_time": turnaround_time,
         "case_gist": merged.get("case_gist", ""),
+        "bail_intelligence": bail_intelligence,
+        "bail_corrections": existing_bail_corrections,
+        "bail_correction_history": existing_bail_history,
         "report_pdf": report_pdf,
         "computed_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
     }
