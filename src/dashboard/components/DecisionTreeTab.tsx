@@ -1,10 +1,27 @@
 import type { CSSProperties } from "react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Crosshair, Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Crosshair,
+  FastForward,
+  Maximize,
+  Maximize2,
+  Minimize,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import archivedTree from "../../../public/dashboard/api/tree.json";
 import { Badge } from "@astryxdesign/core/Badge";
 import { priorityBadgeVariant } from "../api";
 import type { PathStep, TreeNode, WholeCaseAnalysis } from "../types";
+import type { TreeGraphEdgeInput, TwoDViewTarget } from "./tree3d/openmotionChoreography";
+import type { PlaybackHudState } from "./tree3d/Tree3DViewport";
+
+const Tree3DViewport = lazy(() =>
+  import("./tree3d/Tree3DViewport").then((m) => ({ default: m.Tree3DViewport }))
+);
 
 interface Props {
   treeData: TreeNode | null;
@@ -391,13 +408,57 @@ export function DecisionTreeTab({
   const viewport = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 });
   const [availableWidth, setAvailableWidth] = useState(640);
+  const [viewportDims, setViewportDims] = useState({ w: 800, h: 460 });
   const focusModeRef = useRef<"overview" | "route" | "manual">("route");
   const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+    typeof window !== "undefined"
+      ? Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      : false
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setPrefersReducedMotion(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
+
+  const hasVisibleTraceInitial = traceMatchesFullTree && hasRoute;
+  const [is3DActive, setIs3DActive] = useState(
+    () => !prefersReducedMotion && hasVisibleTraceInitial
+  );
+  const [is3DPlaying, setIs3DPlaying] = useState(true);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [skip3DNonce, setSkip3DNonce] = useState(0);
+  const [jumpStep, setJumpStep] = useState<number | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hudState, setHudState] = useState<PlaybackHudState>({
+    phase: "scene1_reveal",
+    stepIndex: 0,
+    totalSteps: Math.max(1, activePathSteps.length),
+    ruleLabel: activePathSteps[0]?.condition || "Initializing root rule",
+    isComplete: false,
+  });
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
 
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const measure = () => setAvailableWidth(el.clientWidth);
+    const measure = () => {
+      setAvailableWidth(el.clientWidth);
+      if (el.clientWidth > 0 && el.clientHeight > 0) {
+        setViewportDims({ w: el.clientWidth, h: el.clientHeight });
+      }
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -643,7 +704,7 @@ export function DecisionTreeTab({
     : 0;
   const inspectEffect = formatEffectLabel(inspect?.step?.effect || inspect?.step?.impact);
 
-  const edges = useMemo(
+  const edges = useMemo<(TreeGraphEdgeInput & { d: string })[]>(
     () =>
       graph.nodes
         .filter((n) => n.parent)
@@ -661,6 +722,16 @@ export function DecisionTreeTab({
           const ruleLabel = branchEdgeLabel(p.model, n.childIndex, p.step);
           return {
             id: n.id,
+            parentId: p.id,
+            childIndex: n.childIndex ?? 0,
+            x1: x,
+            y1: y,
+            cx1: mid,
+            cy1: y,
+            cx2: mid,
+            cy2: endY,
+            x2: endX,
+            y2: endY,
             d,
             midX: mid,
             midY,
@@ -671,6 +742,81 @@ export function DecisionTreeTab({
         }),
     [graph.nodes, path, nodeWidth, nodeHeight, activePathSteps]
   );
+
+  // Target 2D view used for Scene 5 exact pixel convergence
+  const target2DView = useMemo<TwoDViewTarget>(() => {
+    if (!graph.nodes.length) return { x: 0, y: 0, scale: 1 };
+    const w = Math.max(320, viewportDims.w);
+    const h = Math.max(320, viewportDims.h);
+    const overview = !hasVisibleTrace;
+    const focus = overview ? [] : graph.nodes.filter((n) => n.step);
+    const left = focus.length ? Math.min(...focus.map((n) => n.x)) : 0;
+    const top = focus.length ? Math.min(...focus.map((n) => n.y)) : 0;
+    const width = Math.max(
+      1,
+      focus.length ? Math.max(...focus.map((n) => n.x)) + nodeWidth - left : graph.width
+    );
+    const height = Math.max(
+      1,
+      focus.length ? Math.max(...focus.map((n) => n.y)) + nodeHeight - top : graph.height
+    );
+    const rawScale = Math.min((w - 36) / width, (h - 36) / height);
+    const floor = !overview && focus.length ? 0.92 : 0.22;
+    const ceil = !overview && focus.length ? 1.35 : 1.15;
+    const scale = Math.max(floor, Math.min(ceil, rawScale));
+    const scaledW = width * scale;
+    const scaledH = height * scale;
+    return {
+      scale,
+      x: (scaledW <= w - 36 ? (w - scaledW) / 2 : 20) - left * scale,
+      y: (scaledH <= h - 36 ? (h - scaledH) / 2 : 20) - top * scale,
+    };
+  }, [graph, viewportDims, hasVisibleTrace, nodeWidth, nodeHeight]);
+
+  const launchFullTree3D = useCallback(() => {
+    setMode("all");
+    setSelected(null);
+    if (!prefersReducedMotion && traceMatchesFullTree && hasRoute) {
+      setIs3DActive(true);
+      setIs3DPlaying(true);
+      setJumpStep(null);
+      setReplay((r) => r + 1);
+    } else {
+      setIs3DActive(false);
+    }
+  }, [prefersReducedMotion, traceMatchesFullTree, hasRoute]);
+
+  const handle3DHudUpdate = useCallback(
+    (hud: PlaybackHudState) => {
+      setHudState(hud);
+      // Pre-align underlying 2D tree view smoothly right as Scene 5 flattening begins
+      if (hud.phase === "scene5_flatten") {
+        focusModeRef.current = "route";
+        setView(target2DView);
+      }
+      if (hud.phase === "scene2_evaluate" || hud.phase === "scene4_terminal") {
+        const step = activePathSteps[hud.stepIndex];
+        if (step) setSelected(step.node_id);
+      }
+    },
+    [target2DView, activePathSteps]
+  );
+
+  const handle3DCompleteTo2D = useCallback((matchedView: TwoDViewTarget) => {
+    focusModeRef.current = "route";
+    setView(matchedView);
+    setIs3DActive(false);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    const el = viewport.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      void el.requestFullscreen?.().catch(() => {});
+    } else {
+      void document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
 
   return (
     <section className="decision-explorer">
@@ -698,10 +844,7 @@ export function DecisionTreeTab({
           <button
             type="button"
             aria-pressed={!path}
-            onClick={() => {
-              setMode("all");
-              setSelected(null);
-            }}
+            onClick={launchFullTree3D}
           >
             Full model tree
           </button>
@@ -710,6 +853,7 @@ export function DecisionTreeTab({
               type="button"
               aria-pressed={path}
               onClick={() => {
+                setIs3DActive(false);
                 setMode("path");
                 setSelected(null);
               }}
@@ -719,6 +863,48 @@ export function DecisionTreeTab({
           )}
         </div>
         <div>
+          {!path && hasVisibleTrace && !prefersReducedMotion && (
+            <>
+              <button
+                type="button"
+                aria-pressed={is3DActive && is3DPlaying}
+                onClick={() => {
+                  if (!is3DActive) {
+                    launchFullTree3D();
+                  } else {
+                    setIs3DPlaying((p) => !p);
+                  }
+                }}
+                title={is3DActive ? (is3DPlaying ? "Pause 3D traversal" : "Resume 3D traversal") : "Play 3D decision journey"}
+              >
+                {is3DActive && is3DPlaying ? <Pause size={15} /> : <Play size={15} />}
+                {is3DActive ? (is3DPlaying ? "Pause" : "Play") : "3D Tour"}
+              </button>
+              {is3DActive && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSkip3DNonce((n) => n + 1)}
+                    title="Flatten 3D model smoothly into 2D tree"
+                  >
+                    <FastForward size={15} /> Skip to 2D
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlaybackSpeed((s) => (s === 0.75 ? 1 : s === 1 ? 1.5 : s === 1.5 ? 2 : 0.75))
+                    }
+                    title="Cycle 3D playback speed"
+                  >
+                    {playbackSpeed}x
+                  </button>
+                  <span className="decision-step-badge" aria-live="polite" title={hudState.ruleLabel}>
+                    Step {Math.min(hudState.totalSteps, hudState.stepIndex + 1)}/{hudState.totalSteps}
+                  </span>
+                </>
+              )}
+            </>
+          )}
           <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>
             <Minus size={16} />
           </button>
@@ -731,19 +917,48 @@ export function DecisionTreeTab({
           <button type="button" onClick={resetReadableZoom} title="Zoom to 105% readable scale">
             100%
           </button>
-          <button type="button" onClick={() => fit(true)}>
+          <button
+            type="button"
+            onClick={() => {
+              setIs3DActive(false);
+              fit(true);
+            }}
+          >
             <Maximize2 size={15} /> {path ? "Fit path" : "Fit tree"}
           </button>
           {!path && hasVisibleTrace && (
-            <button type="button" onClick={() => fit(false, 1.0)}>
+            <button
+              type="button"
+              onClick={() => {
+                setIs3DActive(false);
+                fit(false, 1.0);
+              }}
+            >
               <Crosshair size={15} /> Focus route
             </button>
           )}
           {hasVisibleTrace && (
-            <button type="button" onClick={() => setReplay((r) => r + 1)}>
+            <button
+              type="button"
+              onClick={() => {
+                if (!path && !prefersReducedMotion) {
+                  launchFullTree3D();
+                } else {
+                  setReplay((r) => r + 1);
+                }
+              }}
+            >
               <RotateCcw size={15} /> Replay
             </button>
           )}
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen viewport"}
+            title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+          >
+            {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
+          </button>
         </div>
       </div>
 
@@ -869,6 +1084,27 @@ export function DecisionTreeTab({
             );
           })}
         </div>
+        {!path && hasVisibleTrace && is3DActive && !prefersReducedMotion && (
+          <Suspense fallback={null}>
+            <Tree3DViewport
+              nodes={graph.nodes}
+              edges={edges}
+              activePathSteps={activePathSteps}
+              nodeWidth={nodeWidth}
+              nodeHeight={nodeHeight}
+              activePriority={activePriority}
+              isPlaying={is3DPlaying}
+              speed={playbackSpeed}
+              replayNonce={replay}
+              skipNonce={skip3DNonce}
+              jumpToStep={jumpStep}
+              target2DView={target2DView}
+              onHudUpdate={handle3DHudUpdate}
+              onCompleteTo2D={handle3DCompleteTo2D}
+              onFallbackTo2D={() => setIs3DActive(false)}
+            />
+          </Suspense>
+        )}
       </div>
 
       <footer className="decision-inspector">
