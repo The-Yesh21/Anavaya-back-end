@@ -172,6 +172,167 @@ export interface WholeCaseAnalysis {
   }>;
   path_steps?: PathStep[];
   path_node_ids?: number[];
+  bail_intelligence?: BailIntelligenceReport | null;
+}
+
+export type BailApplicabilityStatus =
+  | "Potential Statutory Entitlement"
+  | "Available for Judicial Consideration"
+  | "Conditionally Applicable"
+  | "Not Applicable"
+  | "Insufficient Information"
+  | "Legal Verification Required";
+
+export interface BailParameterEnvelope {
+  label: string;
+  value: unknown;
+  status: "extracted" | "unknown" | "conflicting" | string;
+  source_document?: string | null;
+  supporting_text?: string | null;
+  extracted_by?: string | null;
+  values_by_document?: Array<{
+    document: string;
+    value: unknown;
+    supporting_text: string;
+  }>;
+}
+
+export interface DetentionTimelineEvent {
+  event_type: string;
+  label: string;
+  date: string | null;
+  status: "verified" | "statutory_deadline" | "estimated_deadline" | "unresolved" | string;
+  detail: string;
+}
+
+export interface DetentionAnalysis {
+  evaluation_date: string;
+  procedural_framework: {
+    applicable_code: string;
+    savings_rule: string;
+    transitional_conflict?: boolean;
+    anchor_date?: string | null;
+    anchor_source?: string;
+    bnss_479_retrospective_note?: string;
+  };
+  custody_status: string;
+  custody_days: number | null;
+  custody_basis: string;
+  arrest_date?: string | null;
+  first_remand_date?: string | null;
+  fir_date?: string | null;
+  charge_sheet_status?: string;
+  charge_sheet_date?: string | null;
+  bail_application_date?: string | null;
+  base_investigation_deadline_days?: number | null;
+  effective_investigation_deadline_days?: number | null;
+  statutory_deadline_date?: string | null;
+  deadline_date_status?: string;
+  deadline_statute?: string;
+  default_bail_trigger?: string;
+  default_bail_explanation: string;
+  undertrial_status?: string;
+  undertrial_fraction?: number | null;
+  undertrial_threshold_days?: number | null;
+  undertrial_max_cap_days?: number | null;
+  undertrial_threshold_date?: string | null;
+  undertrial_explanation: string;
+  timeline_events: DetentionTimelineEvent[];
+  methodology: string[];
+  unresolved_requirements: string[];
+}
+
+export interface BailCitation {
+  title: string;
+  court: string;
+  principle: string;
+  source_url: string;
+}
+
+export interface BailPathwayEvaluation {
+  rule_id: string;
+  pathway_key: string;
+  bail_type: string;
+  status: BailApplicabilityStatus | string;
+  governing_statute: string;
+  governing_section: string;
+  legacy_crpc_equivalent: string;
+  nature: string;
+  reason: string;
+  competent_authority: string;
+  eligibility_conditions: {
+    satisfied: string[];
+    unsatisfied: string[];
+    unknown: string[];
+  };
+  statutory_restrictions: string[];
+  required_supporting_documents: string[];
+  relevant_parameters: Array<{
+    parameter: string;
+    label: string;
+    value: unknown;
+    status: string;
+    source_document?: string | null;
+    supporting_text?: string | null;
+  }>;
+  verified_citations: BailCitation[];
+  legal_review_status: string;
+  detailed_reasoning: {
+    statutory_framework: string;
+    exceptions_applicable: string[];
+    special_act_impact: string[];
+  };
+}
+
+export interface BailIntelligenceReport {
+  engine_version: string;
+  kb_version: string;
+  evaluated_at: string;
+  overview: {
+    total_pathways_evaluated: number;
+    applicable_count: number;
+    statutory_entitlements_count: number;
+    statutory_entitlements: string[];
+    discretionary_available_count: number;
+    discretionary_available: string[];
+    verification_required_count: number;
+    verification_required: string[];
+    insufficient_info_count: number;
+    insufficient_info_pathways: string[];
+    missing_or_conflicting_count: number;
+    procedural_code: string;
+    juvenile_override_active: boolean;
+    special_statutes_active: string[];
+  };
+  extracted_parameters: Record<string, BailParameterEnvelope>;
+  detention_analysis: DetentionAnalysis;
+  pathways: BailPathwayEvaluation[];
+  retrieved_references: Array<{
+    rule_id: string;
+    bail_type: string;
+    statute: string;
+    section: string;
+    relevance_score: number;
+    legal_review_status: string;
+    source_url: string;
+  }>;
+  missing_information: Array<{
+    parameter: string;
+    label: string;
+    status: string;
+    current_value?: unknown;
+    supporting_text?: string | null;
+  }>;
+  limitations_and_verification: string[];
+  ethical_safeguards: string[];
+  audit_trail?: Record<string, unknown>;
+}
+
+export interface BailCorrectionUpdate {
+  parameter: string;
+  value: unknown;
+  supporting_document: string;
+  supporting_text: string;
 }
 
 export interface CaseDetail {
@@ -201,6 +362,7 @@ export interface CaseInsights {
   evidence?: EvidenceInsight[];
   path?: PathInfo | null;
   delay_precedents?: DelayPrecedent[];
+  bail_intelligence?: BailIntelligenceReport | null;
 }
 
 export interface ExcelCaseRow {
