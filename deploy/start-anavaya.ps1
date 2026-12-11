@@ -122,6 +122,7 @@ $authSettings = ConvertFrom-StringData (Get-Content -Raw (Join-Path $RepoRoot ".
 $env:SUPABASE_URL = $authSettings.VITE_SUPABASE_URL.Trim('"', "'")
 $env:SUPABASE_PUBLISHABLE_KEY = $authSettings.VITE_SUPABASE_PUBLISHABLE_KEY.Trim('"', "'")
 $env:ANAVAYA_ORIGIN = $publicUrl
+$env:ANAVAYA_ADDITIONAL_ORIGINS = "https://anavaya.runs-on.dev,https://app-lyart-one-58.vercel.app"
 # Restart this app's backend to pick up the public origin.
 Get-CimInstance Win32_Process | Where-Object {
     $_.Name -match "^python" -and $_.CommandLine -like "*uvicorn case_priority_system.app:app*"

@@ -106,7 +106,7 @@ async def add_cache_control_headers(request: Request, call_next):
     return response
 
 # Wrap the authorization middleware so allowed browser preflights reach CORS first.
-app.add_middleware(CORSMiddleware, allow_origins=[workspace_auth.browser_origin()],
+app.add_middleware(CORSMiddleware, allow_origins=workspace_auth.browser_origins(),
                    allow_methods=["*"], allow_headers=["*"])
 
 
@@ -117,7 +117,7 @@ def set_workspace_session(request: Request):
     for path in ("/api", "/ws"):
         response.set_cookie(workspace_auth.COOKIE, token, path=path,
                             max_age=max(0, int(expiry - time.time())), httponly=True,
-                            secure=workspace_auth.browser_origin().startswith("https://"),
+                            secure=request.headers["origin"].startswith("https://"),
                             samesite="strict")
     return response
 

@@ -13,6 +13,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://overreach-headrest-gosling.ngrok-free.dev/api/:path*"
+    },
+    {
       "source": "/dashboard",
       "destination": "/dashboard/index.html"
     },

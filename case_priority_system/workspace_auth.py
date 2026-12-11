@@ -15,11 +15,17 @@ def browser_origin():
     return os.environ.get("ANAVAYA_ORIGIN", "").rstrip("/")
 
 
+def browser_origins():
+    origins = [browser_origin()]
+    origins.extend(os.environ.get("ANAVAYA_ADDITIONAL_ORIGINS", "").split(","))
+    return [origin.strip().rstrip("/") for origin in origins if origin.strip()]
+
+
 def require_origin(connection):
-    origin = browser_origin()
+    origin = connection.headers.get("origin", "")
     parts = urlsplit(origin)
     local = parts.hostname in {"localhost", "127.0.0.1", "::1"}
-    if (not origin or connection.headers.get("origin") != origin or
+    if (origin not in browser_origins() or
             not (parts.scheme == "https" or (local and parts.scheme == "http"))):
         raise HTTPException(403, "Browser origin is not configured or allowed.")
 

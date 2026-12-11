@@ -68,6 +68,20 @@ class WorkspaceBoundary(unittest.IsolatedAsyncioTestCase):
         ]:
             self.assertEqual((await request(path, "POST", headers))["status"], status)
 
+    @patch.dict(os.environ, ANAVAYA_ORIGIN="https://test.local",
+                ANAVAYA_ADDITIONAL_ORIGINS="https://production.example")
+    @patch.object(auth, "verify_token", return_value=int(time.time()) + 600)
+    async def test_additional_origin_requires_exact_match(self, verify):
+        bearer = (b"authorization", b"Bearer test-token")
+        for origin, expected in [
+            (b"https://production.example", 204),
+            (b"https://production.example.evil", 403),
+            (b"https://preview.example", 403),
+        ]:
+            response = await request("/api/auth/session", "POST",
+                                     [bearer, (b"origin", origin)])
+            self.assertEqual(response["status"], expected)
+
     @patch.dict(os.environ, SUPABASE_URL="https://project.example", SUPABASE_PUBLISHABLE_KEY="key")
     @patch.object(auth.requests, "post")
     def test_project_verification(self, post):

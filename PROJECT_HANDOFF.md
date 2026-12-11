@@ -405,3 +405,4 @@ When anything in this project changes, append an entry here (date · what change
 | 2026-12-11 | Branded authentication emails with the existing scales logo, cream and gold styling, copyable OTP and email verification button. |
 | 2026-12-11 | Replaced tunnel-facing Vite development serving with a production landing build to remove dependency-cache 504 failures. Added an early asset-load error screen with reload, resource status and copyable diagnostics that omit URL queries and tokens. |
 | 2026-12-11 | Isolated the running public Node server in a build snapshot after a subsequent .output rebuild deleted its referenced login modules. Module-load diagnostics now include the failing asset path when available. |
+| 2026-12-12 | Added the missing Vercel /api proxy to the hardware backend and exact production-origin authorization so Supabase sessions can be exchanged on the deployed frontend. Secure cookies follow the validated requesting origin. |

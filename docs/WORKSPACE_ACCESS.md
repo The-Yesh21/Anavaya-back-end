@@ -120,3 +120,7 @@ All /api routes require authorization, including new routes added under that pre
 The remote launcher builds the landing application and runs the production Node server on loopback port 8084. The combined nginx listener forwards /landing/ to that HTTP server. Use the updated deploy/nginx-anavaya.conf when installing the nginx configuration. The launcher loads the publishable Supabase configuration from .env.local and sets the backend browser origin to the active ngrok URL.
 
 The page loads an inline error handler before its application modules. Failed scripts or stylesheets, module-load rejections, and a startup timeout display a reload action and copyable diagnostics. Reports contain the page path, asset path, UTC timestamp, failure type, and the status from a fresh resource check. Query strings, fragments and credentials are excluded. The resource check describes the retry response, which can differ from the original failure. If nginx or ngrok cannot deliver any HTML, their own upstream error response applies.
+
+## Vercel session routing
+
+Vercel forwards /api requests to the stable ngrok origin configured in vercel.json. The hardware host, nginx and ngrok must be running for case access. FastAPI also reads ANAVAYA_ADDITIONAL_ORIGINS as a comma-separated list of exact trusted origins. The launcher includes https://anavaya.runs-on.dev and https://app-lyart-one-58.vercel.app. Configure additional preview domains explicitly before testing them. Supabase frontend variables must be available in the deployment environment.
