@@ -7,7 +7,8 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import PAGE_LOAD_GUARD from "../lib/page-load-guard.js?raw";
 import appCss from "../styles.css?url";
 import { THEME_INIT_SCRIPT } from "../components/landing/ThemeToggle";
 import { Preloader } from "../components/preloader/Preloader";
@@ -152,6 +153,7 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: PAGE_LOAD_GUARD }} />
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: PRELOADER_BOOT }} />
@@ -166,6 +168,9 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  useEffect(() => {
+    window.dispatchEvent(new Event("anavaya:hydrated"));
+  }, []);
   const { queryClient } = Route.useRouteContext();
 
   return (

@@ -113,7 +113,7 @@ export default defineConfig(({ mode, command }) => {
           client: { files: ["**/server/**"], specifiers: ["server-only"] },
         },
       }),
-      ...(command === "build" ? [nitro()] : []),
+      ...(command === "build" ? [nitro({ baseURL: process.env["VITE_BASE"] ?? "/" })] : []),
       viteReact(),
     ],
   };
