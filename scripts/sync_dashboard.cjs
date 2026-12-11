@@ -28,4 +28,10 @@ function copyDirRecursive(src, dest) {
 // 1. Copy dashboard static files
 copyDirRecursive(srcStatic, destDashboard);
 
+// Vercel clean URLs serve this page at /dashboard without a trailing slash.
+// Keep all relative assets inside the published dashboard directory.
+const dashboardIndex = path.join(destDashboard, 'index.html');
+const dashboardHtml = fs.readFileSync(dashboardIndex, 'utf8');
+fs.writeFileSync(dashboardIndex, dashboardHtml.replace('<head>', '<head>\n  <base href="/dashboard/">'));
+
 console.log('[Sync] Dashboard assets synchronized successfully to public/dashboard.');
