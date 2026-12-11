@@ -1743,7 +1743,13 @@ def get_case_insights(case_id: str):
         case_text=f"{cl.get('case_gist', '')} {feats.get('plain_summary', '')}",
     )
 
-    bail_intelligence = cl.get("bail_intelligence")
+    from case_priority_system.scripts.bere.rule_engine import BERE_ENGINE_VERSION
+    cached_bail = cl.get("bail_intelligence")
+    bail_intelligence = (
+        cached_bail
+        if (isinstance(cached_bail, dict) and cached_bail.get("engine_version") == BERE_ENGINE_VERSION)
+        else None
+    )
     if bail_intelligence is None and getattr(case, "documents", None):
         try:
             from case_priority_system.scripts.bere.service import evaluate_case_bail
@@ -1784,7 +1790,13 @@ def get_case_bail_intelligence(case_id: str, recompute: bool = False):
     """Return deterministic multi-label BERE bail applicability & detention intelligence."""
     case = _get_case_or_404(case_id)
     cl = case.case_level or {}
-    report = None if recompute else cl.get("bail_intelligence")
+    from case_priority_system.scripts.bere.rule_engine import BERE_ENGINE_VERSION
+    cached = None if recompute else cl.get("bail_intelligence")
+    report = (
+        cached
+        if (isinstance(cached, dict) and cached.get("engine_version") == BERE_ENGINE_VERSION)
+        else None
+    )
     if not report:
         from case_priority_system.scripts.bere.service import evaluate_case_bail
         report = evaluate_case_bail(case)
@@ -1832,7 +1844,13 @@ def get_case_bail_report_pdf(case_id: str):
     """Generate and download standalone BERE Bail Applicability & Detention Intelligence PDF."""
     case = _get_case_or_404(case_id)
     cl = case.case_level or {}
-    report = cl.get("bail_intelligence")
+    from case_priority_system.scripts.bere.rule_engine import BERE_ENGINE_VERSION
+    cached = cl.get("bail_intelligence")
+    report = (
+        cached
+        if (isinstance(cached, dict) and cached.get("engine_version") == BERE_ENGINE_VERSION)
+        else None
+    )
     if not report:
         from case_priority_system.scripts.bere.service import evaluate_case_bail
         report = evaluate_case_bail(case)

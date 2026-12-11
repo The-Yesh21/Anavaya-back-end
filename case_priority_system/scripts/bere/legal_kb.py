@@ -17,7 +17,7 @@ import re
 from collections import Counter
 from typing import Any
 
-BERE_KB_VERSION = "1.1.0"
+BERE_KB_VERSION = "1.2.0"
 BNSS_COMMENCEMENT_DATE = "2024-07-01"
 
 # Official statutory portal anchors (public Indian legislative / court repositories)
@@ -453,8 +453,13 @@ OFFENCE_CLASSIFICATION_TABLE: dict[str, dict[str, Any]] = {
     "BNS 117": {"ipc": "IPC 325", "title": "Voluntarily causing grievous hurt", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 7, "life_or_death": False},
     "IPC 326": {"bns": "BNS 118(2)", "title": "Grievous hurt by dangerous weapons", "bailable": False, "cognizable": True, "min_years": 1, "max_years": 10, "life_or_death": True},
     "BNS 118": {"ipc": "IPC 326", "title": "Hurt or grievous hurt by dangerous weapons", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 10, "life_or_death": True},
+    "BNS 125": {"ipc": "IPC 336/337/338", "title": "Act endangering life or personal safety of others", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 3, "life_or_death": False},
+    "BNS 125(A)": {"ipc": "IPC 337", "title": "Act endangering life causing simple hurt", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.5, "life_or_death": False},
+    "BNS 125(B)": {"ipc": "IPC 338", "title": "Act endangering life causing grievous hurt", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 3, "life_or_death": False},
     "IPC 341": {"bns": "BNS 126(2)", "title": "Wrongful restraint", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.08, "life_or_death": False},
     "BNS 126": {"ipc": "IPC 341", "title": "Wrongful restraint", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.08, "life_or_death": False},
+    "BNS 281": {"ipc": "IPC 279", "title": "Rash driving or riding on a public way", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.5, "life_or_death": False},
+    "IPC 279": {"bns": "BNS 281", "title": "Rash driving or riding on a public way", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.5, "life_or_death": False},
     # Sexual / Gender / Kidnapping
     "IPC 354": {"bns": "BNS 74", "title": "Assault or criminal force to woman with intent to outrage modesty", "bailable": False, "cognizable": True, "min_years": 1, "max_years": 5, "life_or_death": False},
     "BNS 74": {"ipc": "IPC 354", "title": "Assault or criminal force to woman with intent to outrage modesty", "bailable": False, "cognizable": True, "min_years": 1, "max_years": 5, "life_or_death": False},
@@ -465,6 +470,13 @@ OFFENCE_CLASSIFICATION_TABLE: dict[str, dict[str, Any]] = {
     "IPC 363": {"bns": "BNS 137(2)", "title": "Kidnapping", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 7, "life_or_death": False},
     "BNS 137": {"ipc": "IPC 363", "title": "Kidnapping", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 7, "life_or_death": False},
     "IPC 364A": {"bns": "BNS 140(2)", "title": "Kidnapping for ransom", "bailable": False, "cognizable": True, "min_years": 14, "max_years": None, "life_or_death": True},
+    "BNS 140": {"ipc": "IPC 364/364A", "title": "Kidnapping or abducting in order to murder or for ransom", "bailable": False, "cognizable": True, "min_years": 10, "max_years": None, "life_or_death": True},
+    "BNS 140(2)": {"ipc": "IPC 364A", "title": "Kidnapping for ransom", "bailable": False, "cognizable": True, "min_years": 14, "max_years": None, "life_or_death": True},
+    "BNS 308": {"ipc": "IPC 384", "title": "Extortion", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 7, "life_or_death": False},
+    "BNS 308(2)": {"ipc": "IPC 384", "title": "Punishment for extortion", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 7, "life_or_death": False},
+    "IPC 384": {"bns": "BNS 308(2)", "title": "Extortion", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 3, "life_or_death": False},
+    "BNS 61": {"ipc": "IPC 120B", "title": "Criminal conspiracy (severity tracks underlying offence)", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.5, "life_or_death": False},
+    "IPC 120B": {"bns": "BNS 61(2)", "title": "Criminal conspiracy (severity tracks underlying offence)", "bailable": True, "cognizable": True, "min_years": 0, "max_years": 0.5, "life_or_death": False},
     # Property / Economic / Fraud / Intimidation
     "IPC 379": {"bns": "BNS 303(2)", "title": "Theft", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 3, "life_or_death": False},
     "BNS 303": {"ipc": "IPC 379", "title": "Theft", "bailable": False, "cognizable": True, "min_years": 0, "max_years": 3, "life_or_death": False},

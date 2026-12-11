@@ -100,10 +100,10 @@ def _extract_sections_from_text(text: str) -> list[tuple[str, str]]:
     seen: set[str] = set()
 
     patterns = [
-        # e.g. Sections 302, 307 IPC / u/s 302/34 IPC / BNS Section 103(1)
-        (r"\b(?:BNS|Bharatiya\s+Nyaya\s+Sanhita)\s*(?:,?\s*2023)?\s*(?:Section|Sec\.?|s\.?|u/s)?\s*(\d+[A-Z]?(?:\(\d+\))?)", "BNS"),
-        (r"(?:Section|Sec\.?|Ss\.?|u/s)\s*((?:\d+[A-Z]?(?:\(\d+\))?(?:\s*(?:,|/|and)\s*)?)+)\s*(?:of\s+(?:the\s+)?)?(BNS|IPC|BNSS|CrPC|NDPS|POCSO|UAPA|PMLA)", None),
-        (r"\b(\d+[A-Z]?(?:\(\d+\))?)\s+(IPC|BNS|BNSS|CrPC)\b", None),
+        # e.g. BNS 140(2), 308(2), 61(2) / BNS Section 105, 125(b), 281
+        (r"\b(?:BNS|Bharatiya\s+Nyaya\s+Sanhita)\b(?:,?\s*2023)?\s*(?:Section|Sec\.?|Ss\.?|u/s)?\s*((?:\d+[A-Z]?(?:\([a-zA-Z0-9]+\))?(?:\s*(?:,|/|and)\s*)?)+)", "BNS"),
+        (r"(?:Section|Sec\.?|Ss\.?|u/s)\s*((?:\d+[A-Z]?(?:\([a-zA-Z0-9]+\))?(?:\s*(?:,|/|and)\s*)?)+)\s*(?:of\s+(?:the\s+)?)?\b(BNSS|BNS|IPC|CrPC|NDPS|POCSO|UAPA|PMLA)\b", None),
+        (r"\b(\d+[A-Z]?(?:\([a-zA-Z0-9]+\))?)\s+(IPC|BNSS|BNS|CrPC)\b", None),
         (r"\b(?:NDPS|POCSO|UAPA|PMLA|SC/?ST)\s*(?:Act)?\s*(?:,?\s*\d{4})?\s*(?:Section|Sec\.?|s\.?|u/s)\s*(\d+[A-Z]?(?:\([a-zA-Z0-9]+\))?)", "SPECIAL"),
     ]
 
@@ -111,10 +111,12 @@ def _extract_sections_from_text(text: str) -> list[tuple[str, str]]:
         for m in re.finditer(pat, text, re.IGNORECASE):
             snip = _snippet(text, m.start(), m.end())
             if fixed_code == "BNS":
-                sec = f"BNS {m.group(1).upper()}"
-                if sec not in seen:
-                    seen.add(sec)
-                    found.append((sec, snip))
+                raw_nums = re.findall(r"\d+[A-Z]?(?:\([a-zA-Z0-9]+\))?", m.group(1))
+                for num in raw_nums:
+                    sec = f"BNS {num.upper()}"
+                    if sec not in seen:
+                        seen.add(sec)
+                        found.append((sec, snip))
             elif fixed_code == "SPECIAL":
                 full = m.group(0).upper()
                 act = next(
@@ -127,11 +129,8 @@ def _extract_sections_from_text(text: str) -> list[tuple[str, str]]:
                     found.append((sec, snip))
             else:
                 code = m.group(2).upper()
-                raw_nums = re.findall(r"\d+[A-Z]?(?:\(\d+\))?", m.group(1))
+                raw_nums = re.findall(r"\d+[A-Z]?(?:\([a-zA-Z0-9]+\))?", m.group(1))
                 for num in raw_nums:
-                    if num in {"34", "120B", "149"} and len(raw_nums) > 1:
-                        # Common constructive-liability sections: keep too
-                        pass
                     sec = f"{code} {num.upper()}"
                     if sec not in seen:
                         seen.add(sec)
@@ -225,7 +224,7 @@ def _extract_single_doc_signals(doc: dict[str, Any]) -> dict[str, dict[str, Any]
         record("offence_nature", case_type.strip(), f"Extracted document classification: {case_type.strip()}", by="case_analysis_metadata")
 
     # 3. Dates: FIR, Arrest, First Remand, Charge Sheet, Bail Application
-    date_pat = r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+,?\s+\d{4})"
+    date_pat = r"(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[A-Za-z]+,?[\s-]+\d{4})"
     date_rules = [
         ("fir_date", rf"(?:FIR\s*(?:No\.?[^.\n]*)?(?:dated|registered(?:\s+[^.\n]{{0,40}})?\s+on|date\s*[:of]*)|date\s+of\s+FIR\s*[:\-]?)\s*{date_pat}"),
         ("arrest_date", rf"(?:arrested\s+on|date\s+of\s+arrest\s*[:\-]?|taken\s+into\s+custody\s+on)\s*{date_pat}"),
@@ -239,13 +238,22 @@ def _extract_single_doc_signals(doc: dict[str, Any]) -> dict[str, dict[str, Any]
             parsed = parse_date_value(m.group(1))
             if parsed:
                 record(field, parsed.isoformat(), _snippet(full_text, m.start(), m.end()))
+    if "fir_date" not in signals and (
+        str(doc.get("doc_type") or "").upper() == "FIR"
+        or re.search(r"\b(?:FIRST\s+INFORMATION\s+REPORT|FIR\s*No|FIR\s+number)\b", full_text, re.IGNORECASE)
+    ):
+        m_fir_hdr = re.search(rf"\bDate\s*(?:&|/)\s*Time\s*[:\-\s\n]+{date_pat}", full_text, re.IGNORECASE)
+        if m_fir_hdr:
+            parsed_fir = parse_date_value(m_fir_hdr.group(1))
+            if parsed_fir:
+                record("fir_date", parsed_fir.isoformat(), _snippet(full_text, m_fir_hdr.start(), m_fir_hdr.end()))
 
     # 4. Custody Status & Duration
     if re.search(r"\b(?:in\s+(?:judicial|police)\s+custody|undertrial\s+prisoner|lodged\s+in\s+(?:central\s+|district\s+)?jail|currently\s+in\s+custody|accused\s+(?:was|is)\s+arrested)\b", full_text, re.IGNORECASE):
         m = re.search(r"\b(?:in\s+(?:judicial|police)\s+custody|undertrial\s+prisoner|lodged\s+in\s+(?:central\s+|district\s+)?jail|currently\s+in\s+custody|accused\s+(?:was|is)\s+arrested)\b", full_text, re.IGNORECASE)
         record("custody_status", "in_custody", _snippet(full_text, m.start(), m.end()))
-    elif re.search(r"\b(?:apprehension\s+of\s+arrest|apprehending\s+arrest|not\s+yet\s+arrested|pre[-\s]?arrest|anticipatory\s+bail|seeking\s+protection\s+from\s+arrest|notice\s+u/s\s*(?:41A|35))\b", full_text, re.IGNORECASE):
-        m = re.search(r"\b(?:apprehension\s+of\s+arrest|apprehending\s+arrest|not\s+yet\s+arrested|pre[-\s]?arrest|anticipatory\s+bail|seeking\s+protection\s+from\s+arrest|notice\s+u/s\s*(?:41A|35))\b", full_text, re.IGNORECASE)
+    elif re.search(r"\b(?:apprehension\s+of\s+arrest|apprehending\s+arrest|not\s+yet\s+arrested|pre[-\s]?arrest|anticipatory\s+bail|seeking\s+protection\s+from\s+arrest|notice\s+u/s\s*(?:41A|35)|quashing\s+of\s+coercive\s+(?:warrants|steps|action))\b", full_text, re.IGNORECASE):
+        m = re.search(r"\b(?:apprehension\s+of\s+arrest|apprehending\s+arrest|not\s+yet\s+arrested|pre[-\s]?arrest|anticipatory\s+bail|seeking\s+protection\s+from\s+arrest|notice\s+u/s\s*(?:41A|35)|quashing\s+of\s+coercive\s+(?:warrants|steps|action))\b", full_text, re.IGNORECASE)
         record("custody_status", "pre_arrest", _snippet(full_text, m.start(), m.end()))
     elif re.search(r"\b(?:released\s+on\s+bail|currently\s+on\s+bail|enlarged\s+on\s+bail)\b", full_text, re.IGNORECASE):
         m = re.search(r"\b(?:released\s+on\s+bail|currently\s+on\s+bail|enlarged\s+on\s+bail)\b", full_text, re.IGNORECASE)
@@ -312,10 +320,19 @@ def _extract_single_doc_signals(doc: dict[str, Any]) -> dict[str, dict[str, Any]
         m = re.search(r"\b(?:indigent|poor\s+person|unable\s+to\s+furnish\s+surety)\b", full_text, re.IGNORECASE)
         record("indigent_surety_waiver", True, _snippet(full_text, m.start(), m.end()))
 
-    # 8. Documented Medical Conditions
+    # 8. Documented Medical Conditions (must pertain to accused/applicant/prisoner, never victim/patient clinical records)
     m_med = re.search(r"\b(?:diagnosed\s+with|suffering\s+from|medical\s+(?:report|board|record)[^.\n]{0,40}|critical\s+(?:illness|cardiac|renal|oncology|cancer)|dialysis|post[-\s]?operative|terminally\s+ill|hospitalized\s+for)\s+([^.\n;]{4,80})", full_text, re.IGNORECASE)
     if m_med:
-        record("medical_conditions", m_med.group(0).strip(), _snippet(full_text, m_med.start(), m_med.end()))
+        ctx_before = full_text[max(0, m_med.start() - 260):m_med.start()]
+        is_victim_record = bool(
+            (
+                re.search(r"\b(?:victim|patient\s+name|pediatric\s+icu|picu|trauma\s+icu|child\s+patient)\b", ctx_before + "\n" + full_text[:1200], re.IGNORECASE)
+                or re.search(r"\b(?:child's|master\s+[A-Z]|victim\s+[A-Z])\b", ctx_before, re.IGNORECASE)
+            )
+            and not re.search(r"\b(?:accused|applicant|prisoner|undertrial|petitioner)\s+(?:is|was|suffers|diagnosed|hospitalized|admitted)\b", ctx_before, re.IGNORECASE)
+        )
+        if not is_victim_record:
+            record("medical_conditions", m_med.group(0).strip(), _snippet(full_text, m_med.start(), m_med.end()))
 
     # 9. Pending & Previous Bail Applications / Orders
     if re.search(r"\b(?:bail\s+application\s+is\s+pending|pending\s+(?:regular|anticipatory)\s+bail|seeking\s+interim\s+bail\s+pending)\b", full_text, re.IGNORECASE):
@@ -327,39 +344,42 @@ def _extract_single_doc_signals(doc: dict[str, Any]) -> dict[str, dict[str, Any]
         record("previous_bail_orders", m_prev_bail.group(0).strip(), _snippet(full_text, m_prev_bail.start(), m_prev_bail.end()))
 
     # 10. Territorial Jurisdiction (FIR State vs Accused Location State)
-    lower_text = full_text.lower()
+    cleaned_jur_text = re.sub(r"bar\s+council\s+of\s+[^\n]+", " ", full_text, flags=re.IGNORECASE)
+    lower_text = cleaned_jur_text.lower()
+    states_pat = "|".join(_INDIAN_STATES)
     m_fir_state = re.search(
-        r"(?:fir\b[^.\n]{0,45}?(?:registered|lodged|filed)[^.\n]{0,45}?\b(?:in|at)\s*|police\s+station[^.\n]{0,45}?,\s*)\b("
-        + "|".join(_INDIAN_STATES)
-        + r")\b",
+        rf"(?:fir\b[^.\n]{{0,45}}?(?:registered|lodged|filed)[^.\n]{{0,45}}?\b(?:in|at)\s*|police\s+station[^.\n]{{0,45}}?,\s*|in\s+the\s+high\s+court\s+of\s+|govt\.?\s+of\s+nct\s+of\s+)\b({states_pat})\b"
+        rf"|\b({states_pat})\s+(?:state\s+)?police\b",
         lower_text,
         re.IGNORECASE,
     )
     m_res_state = re.search(
-        r"\b(?:accused|applicant)\s+(?:resides|resident\s+of|located\s+(?:in|at)|currently\s+(?:in|at))[^.\n]{0,45}?\b("
-        + "|".join(_INDIAN_STATES)
-        + r")\b",
+        rf"\b(?:accused|applicant)\s+(?:resides|resident\s+of|located\s+(?:in|at)|currently\s+(?:in|at))[^.\n]{{0,45}}?\b({states_pat})\b",
         lower_text,
         re.IGNORECASE,
     )
     if m_fir_state:
-        record("fir_jurisdiction", m_fir_state.group(1).title(), _snippet(full_text, m_fir_state.start(), m_fir_state.end()))
+        matched_state = m_fir_state.group(1) or m_fir_state.group(2)
+        record("fir_jurisdiction", matched_state.title(), _snippet(cleaned_jur_text, m_fir_state.start(), m_fir_state.end()))
     if m_res_state:
-        record("accused_location_jurisdiction", m_res_state.group(1).title(), _snippet(full_text, m_res_state.start(), m_res_state.end()))
+        record("accused_location_jurisdiction", m_res_state.group(1).title(), _snippet(cleaned_jur_text, m_res_state.start(), m_res_state.end()))
     if not m_fir_state:
-        # Fallback single-state mention if unambiguous (skip text span matched as accused residence)
+        # Fallback earliest-position unambiguous state mention (prevents body citations overriding document header)
         res_val = signals.get("accused_location_jurisdiction", {}).get("value", "").lower()
+        earliest: Optional[tuple[int, str, re.Match[str]]] = None
         for st in _INDIAN_STATES:
             if st == res_val:
                 continue
             m_st = re.search(r"\b" + re.escape(st) + r"\b", lower_text)
-            if m_st:
-                record("fir_jurisdiction", st.title(), _snippet(full_text, m_st.start(), m_st.end()))
-                break
+            if m_st and (earliest is None or m_st.start() < earliest[0]):
+                earliest = (m_st.start(), st, m_st)
+        if earliest:
+            _, st, m_st = earliest
+            record("fir_jurisdiction", st.title(), _snippet(cleaned_jur_text, m_st.start(), m_st.end()))
 
     # 11. Reasonable Apprehension of Arrest
-    if re.search(r"\b(?:reasonable\s+apprehension\s+of\s+arrest|non[-\s]?bailable\s+warrant|NBW\s+issued|threat\s+of\s+imminent\s+arrest|apprehends\s+arrest)\b", full_text, re.IGNORECASE):
-        m = re.search(r"\b(?:reasonable\s+apprehension\s+of\s+arrest|non[-\s]?bailable\s+warrant|NBW\s+issued|threat\s+of\s+imminent\s+arrest|apprehends\s+arrest)\b", full_text, re.IGNORECASE)
+    if re.search(r"\b(?:reasonable\s+apprehension\s+of\s+arrest|non[-\s]?bailable\s+warrant|NBW\s+issued|threat\s+of\s+imminent\s+arrest|apprehends\s+arrest|quashing\s+of\s+coercive\s+(?:warrants|steps|action))\b", full_text, re.IGNORECASE):
+        m = re.search(r"\b(?:reasonable\s+apprehension\s+of\s+arrest|non[-\s]?bailable\s+warrant|NBW\s+issued|threat\s+of\s+imminent\s+arrest|apprehends\s+arrest|quashing\s+of\s+coercive\s+(?:warrants|steps|action))\b", full_text, re.IGNORECASE)
         record("apprehension_of_arrest", True, _snippet(full_text, m.start(), m.end()))
 
     # 12. Documented allegations concerning evidence tampering, witness intimidation, or absconding

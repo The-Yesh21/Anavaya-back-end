@@ -72,9 +72,9 @@ def parse_date_value(raw: Any) -> Optional[date]:
             except ValueError:
                 pass
 
-    # DD Month YYYY (e.g. 15 July 2024, 2nd August, 2024)
+    # DD Month YYYY or DD-MMM-YYYY (e.g. 15 July 2024, 14-OCT-2026)
     m = re.search(
-        r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})\b",
+        r"\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+),?[\s-]+(\d{4})\b",
         text,
         re.IGNORECASE,
     )

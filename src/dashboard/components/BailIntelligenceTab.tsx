@@ -279,80 +279,92 @@ export function BailIntelligenceTab({
 
   if (!activeCase) {
     return (
-      <Layout height="auto">
-        <LayoutContent padding={6}>
-          <Card padding={5}>
-            <VStack gap={3}>
-              <Heading level={3} accessibilityLevel={3}>
-                Bail Intelligence Engine (BERE)
-              </Heading>
-              <Text color="secondary">
-                Select a case from the docket sidebar to inspect multi-label statutory and discretionary bail applicability, custody timelines, and legal traceability.
-              </Text>
-            </VStack>
-          </Card>
-        </LayoutContent>
-      </Layout>
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent padding={6}>
+            <Card padding={5}>
+              <VStack gap={3}>
+                <Heading level={3} accessibilityLevel={3}>
+                  Bail Intelligence Engine (BERE)
+                </Heading>
+                <Text color="secondary">
+                  Select a case from the docket sidebar to inspect multi-label statutory and discretionary bail applicability, custody timelines, and legal traceability.
+                </Text>
+              </VStack>
+            </Card>
+          </LayoutContent>
+        }
+      />
     );
   }
 
   if (isLoading && !bailReport) {
     return (
-      <Layout height="auto">
-        <LayoutContent padding={6}>
-          <VStack gap={4}>
-            <Skeleton height="120px" />
-            <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4}>
-              <Skeleton height="220px" />
-              <Skeleton height="220px" />
-              <Skeleton height="220px" />
-              <Skeleton height="220px" />
-            </Grid>
-          </VStack>
-        </LayoutContent>
-      </Layout>
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent padding={6}>
+            <VStack gap={4}>
+              <Skeleton height="120px" />
+              <Grid columns={{ minWidth: 320, max: 2, repeat: "fit" }} gap={4}>
+                <Skeleton height="220px" />
+                <Skeleton height="220px" />
+                <Skeleton height="220px" />
+                <Skeleton height="220px" />
+              </Grid>
+            </VStack>
+          </LayoutContent>
+        }
+      />
     );
   }
 
   if (errorMessage && !bailReport) {
     return (
-      <Layout height="auto">
-        <LayoutContent padding={6}>
-          <Banner
-            status="error"
-            title="Could not evaluate Bail Intelligence"
-            description={errorMessage}
-            endContent={<Button label="Retry Evaluation" variant="secondary" size="sm" onClick={() => void onRecompute()} />}
-          />
-        </LayoutContent>
-      </Layout>
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent padding={6}>
+            <Banner
+              status="error"
+              title="Could not evaluate Bail Intelligence"
+              description={errorMessage}
+              endContent={<Button label="Retry Evaluation" variant="secondary" size="sm" onClick={() => void onRecompute()} />}
+            />
+          </LayoutContent>
+        }
+      />
     );
   }
 
   if (!bailReport) {
     return (
-      <Layout height="auto">
-        <LayoutContent padding={6}>
-          <Card padding={5}>
-            <VStack gap={4}>
-              <Heading level={3} accessibilityLevel={3}>
-                Bail Intelligence Not Yet Evaluated
-              </Heading>
-              <Text color="secondary">
-                Upload or review case records and compute deterministic applicability across all 8 Indian bail remedies under BNSS 2023 / CrPC 1973 and Special Acts.
-              </Text>
-              <Button
-                label="Compute Bail Intelligence"
-                variant="primary"
-                size="md"
-                icon={<Icon icon={Scale} size="sm" />}
-                isDisabled={offlineMode}
-                onClick={() => void onRecompute()}
-              />
-            </VStack>
-          </Card>
-        </LayoutContent>
-      </Layout>
+      <Layout
+        height="fill"
+        content={
+          <LayoutContent padding={6}>
+            <Card padding={5}>
+              <VStack gap={4}>
+                <Heading level={3} accessibilityLevel={3}>
+                  Bail Intelligence Not Yet Evaluated
+                </Heading>
+                <Text color="secondary">
+                  Upload or review case records and compute deterministic applicability across all 8 Indian bail remedies under BNSS 2023 / CrPC 1973 and Special Acts.
+                </Text>
+                <Button
+                  label="Compute Bail Intelligence"
+                  variant="primary"
+                  size="md"
+                  icon={<Icon icon={Scale} size="sm" />}
+                  isDisabled={offlineMode}
+                  onClick={() => void onRecompute()}
+                />
+              </VStack>
+            </Card>
+          </LayoutContent>
+        }
+      />
     );
   }
 
@@ -360,9 +372,11 @@ export function BailIntelligenceTab({
   const det = bailReport.detention_analysis;
 
   return (
-    <Layout height="auto">
-      <LayoutContent padding={6}>
-        <VStack gap={6}>
+    <Layout
+      height="fill"
+      content={
+        <LayoutContent padding={6}>
+          <VStack gap={6}>
           {/* A. Bail Applicability Overview */}
           <Card padding={5}>
             <VStack gap={5}>
@@ -766,6 +780,7 @@ export function BailIntelligenceTab({
               <Table
                 columns={paramColumns}
                 data={parameterRows}
+                idKey="key"
                 emptyState={
                   <Text type="supporting" color="secondary">
                     No parameters match the current filter.
@@ -907,8 +922,9 @@ export function BailIntelligenceTab({
               </VStack>
             </VStack>
           </Card>
-        </VStack>
-      </LayoutContent>
-    </Layout>
+          </VStack>
+        </LayoutContent>
+      }
+    />
   );
 }
