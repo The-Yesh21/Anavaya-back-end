@@ -123,4 +123,4 @@ The page loads an inline error handler before its application modules. Failed sc
 
 ## Vercel session routing
 
-Vercel forwards /api requests to the stable ngrok origin configured in vercel.json. The hardware host, nginx and ngrok must be running for case access. FastAPI also reads ANAVAYA_ADDITIONAL_ORIGINS as a comma-separated list of exact trusted origins. The launcher includes https://anavaya.runs-on.dev and https://app-lyart-one-58.vercel.app. Configure additional preview domains explicitly before testing them. Supabase frontend variables must be available in the deployment environment.
+The Vercel server entry forwards /api requests to the stable ngrok origin configured in src/server/api-proxy.ts and adds the ngrok warning-bypass header. The hardware host, nginx and ngrok must be running for case access. FastAPI also reads ANAVAYA_ADDITIONAL_ORIGINS as a comma-separated list of exact trusted origins. The launcher includes https://anavaya.runs-on.dev and https://app-lyart-one-58.vercel.app. Configure additional preview domains explicitly before testing them. Supabase frontend variables must be available in the deployment environment.
