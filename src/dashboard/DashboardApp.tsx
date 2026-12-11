@@ -122,6 +122,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const [isLoadingTree, setIsLoadingTree] = useState(false);
 
   const [bailReport, setBailReport] = useState<BailIntelligenceReport | null>(null);
+  const bailRequest = useRef(0);
   const [isLoadingBail, setIsLoadingBail] = useState(false);
   const [isSavingBailCorrection, setIsSavingBailCorrection] = useState(false);
   const [bailError, setBailError] = useState<string | null>(null);
@@ -200,6 +201,9 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const loadCaseBundle = useCallback(async (caseId: string) => {
     setIsLoadingCase(true);
     const request = ++bundleRequest.current;
+    bailRequest.current += 1;
+    setBailReport(null);
+    setBailError(null);
     try {
       const detailPromise = fetchCaseDetail(caseId);
       const analysisPromise = fetchCaseAnalysis(caseId);
@@ -247,17 +251,22 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   }, [activeCaseId, loadCaseBundle]);
 
   const loadBailIntelligence = useCallback(async (caseId: string, force = false) => {
+    const req = ++bailRequest.current;
     setIsLoadingBail(true);
     setBailError(null);
     try {
       const report = force
         ? await recomputeBailIntelligence(caseId)
         : await fetchBailIntelligence(caseId);
+      if (req !== bailRequest.current) return;
       setBailReport(report);
     } catch (err) {
+      if (req !== bailRequest.current) return;
       setBailError(err instanceof Error ? err.message : "Failed to load bail intelligence.");
     } finally {
-      setIsLoadingBail(false);
+      if (req === bailRequest.current) {
+        setIsLoadingBail(false);
+      }
     }
   }, []);
 
@@ -312,10 +321,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       void loadTree();
     } else if (activeTab === "courtroom-tab") {
       void refreshCourtrooms();
-    } else if (activeTab === "bail-tab" && activeCaseId && !bailReport && !isLoadingBail && !offlineMode) {
+    } else if (activeTab === "bail-tab" && activeCaseId && !bailReport && !isLoadingBail && !bailError && !offlineMode) {
       void loadBailIntelligence(activeCaseId, false);
     }
-  }, [activeTab, activeCaseId, bailReport, isLoadingBail, offlineMode, loadTree, refreshCourtrooms, loadBailIntelligence]);
+  }, [activeTab, activeCaseId, bailReport, isLoadingBail, bailError, offlineMode, loadTree, refreshCourtrooms, loadBailIntelligence]);
 
   const rowsByCase = useMemo(() => {
     const map = new Map<string, ExcelCaseRow[]>();

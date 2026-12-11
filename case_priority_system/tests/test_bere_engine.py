@@ -333,6 +333,84 @@ class TestBEREEngineAndBenchmark(unittest.TestCase):
             [(p["pathway_key"], p["status"]) for p in run_biased["pathways"]],
         )
 
+    def test_integrated_fir_extraction_victim_guard_and_cache_invalidation(self):
+        """Regression tests for real docket FIR formats, victim clinical records, and stale cache invalidation."""
+        fir_case = Case(
+            case_id="ANV-2099-9992",
+            title="State of Maharashtra v. Accused — Pediatric ICU Extortion",
+            created_at="2026-10-15T00:00:00",
+            created_by="Clerk",
+            source="AUTO_ID",
+            documents=[
+                CaseDocument(
+                    doc_id="p1",
+                    filename="Exhibit_P01_FIR_CR_2026.pdf",
+                    doc_type="FIR",
+                    path="",
+                    uploaded_at="2026-10-15T00:00:00",
+                    analysis={
+                        "text_excerpt": (
+                            "FORM NO. IIF-I — INTEGRATED FIRST INFORMATION REPORT\n"
+                            "MAHARASHTRA STATE POLICE • BANDRA DIVISION\n"
+                            "Recorded under Section 173 Bharatiya Nagarik Suraksha Sanhita (BNSS), 2023\n"
+                            "FIR No: 412/2026\nDate & Time: 14-OCT-2026 21:45 IST\n"
+                            "Acts & Sections: BNS 140(2), 308(2),\n61(2) & IT Act Sec 66\n"
+                            "Victim Master Aarav Sharma suffers from severe post-operative myocarditis."
+                        )
+                    },
+                ),
+                CaseDocument(
+                    doc_id="p2",
+                    filename="Exhibit_P02_Pediatric_ICU.pdf",
+                    doc_type="Medical",
+                    path="",
+                    uploaded_at="2026-10-15T00:00:00",
+                    analysis={
+                        "text_excerpt": (
+                            "EMERGENCY CLINICAL RECORD\n"
+                            "Patient Name: Master Aarav Sharma\nWard / Bed: PICU Bed 04\n"
+                            "Critical post-operative state following emergency surgery."
+                        )
+                    },
+                ),
+                CaseDocument(
+                    doc_id="d1",
+                    filename="Exhibit_D01_Defence.pdf",
+                    doc_type="Other",
+                    path="",
+                    uploaded_at="2026-10-15T00:00:00",
+                    analysis={
+                        "text_excerpt": (
+                            "Bar Council of Maharashtra & Goa: MAH/1089/2012\n"
+                            "The Defence prays for immediate quashing of coercive warrants against accused."
+                        )
+                    },
+                ),
+            ],
+            case_level={
+                # Simulate stale cached engine version from earlier build
+                "bail_intelligence": {"engine_version": "bere-engine-1.0.0+kb-1.1.0", "overview": {"applicable_count": 0}}
+            },
+        )
+        rep = evaluate_case_bail(fir_case, evaluation_date=date(2026, 10, 20), evaluated_at="2026-10-20T10:00:00Z")
+        ep = rep["extracted_parameters"]
+        self.assertEqual(ep["fir_date"]["value"], "2026-10-14")
+        self.assertIn("BNSS 2023", rep["overview"]["procedural_code"])
+        self.assertEqual(ep["applicable_sections"]["value"], ["BNS 140(2)", "BNS 308(2)", "BNS 61(2)"])
+        self.assertEqual(ep["fir_jurisdiction"]["value"], "Maharashtra")
+        self.assertEqual(ep["custody_status"]["value"], "pre_arrest")
+        self.assertTrue(ep["apprehension_of_arrest"]["value"])
+        self.assertEqual(ep["medical_conditions"]["status"], "unknown")
+        self.assertGreaterEqual(rep["overview"]["applicable_count"], 2)
+
+        # Verify stale cached version is automatically invalidated by GET handler
+        from case_priority_system.scripts.bere.rule_engine import BERE_ENGINE_VERSION
+        with patch("case_priority_system.app.case_manager.get_case", return_value=fir_case), \
+             patch("case_priority_system.app.case_manager._persist"):
+            refreshed = get_case_bail_intelligence("ANV-2099-9992")
+            self.assertEqual(refreshed["engine_version"], BERE_ENGINE_VERSION)
+            self.assertGreaterEqual(refreshed["overview"]["applicable_count"], 2)
+
 
 class TestBEREApiAndPdfIntegration(unittest.TestCase):
     def test_api_endpoints_corrections_and_pdf_export(self):
