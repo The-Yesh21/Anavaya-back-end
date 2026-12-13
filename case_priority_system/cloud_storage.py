@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -84,12 +85,13 @@ class SnapshotStore:
         self.root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".restore-", dir=self.root) as temporary:
             staging = Path(temporary)
-            for name, digest in manifest.items():
+            def download(item):
+                name, digest = item
                 existing = self.root / name
                 if existing.is_file():
                     with existing.open("rb") as source:
                         if hashlib.file_digest(source, "sha256").hexdigest() == digest:
-                            continue
+                            return
                 path = staging / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 response = self._call("GET", f"/storage/v1/object/{BUCKET}/{digest}", stream=True)
@@ -100,6 +102,10 @@ class SnapshotStore:
                         output.write(chunk)
                 if hashed.hexdigest() != digest:
                     raise ValueError("Durable workspace object failed integrity check")
+            # Bound startup latency without holding the entire docket in memory.
+            # Request headers are immutable; the pool shares the HTTP connection pool.
+            with ThreadPoolExecutor(max_workers=4) as downloads:
+                list(downloads.map(download, manifest.items()))
             for path in list(self.files()):
                 if path.relative_to(self.root).as_posix() not in manifest:
                     path.unlink()
