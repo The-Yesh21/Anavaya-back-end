@@ -1128,3 +1128,16 @@
 @media (max-width: 719px) {
   .anv-case-header .anv-case-heading-serif { font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
+
+.anv-mobile-assessment { padding: 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-background-card); }
+.anv-mobile-assessment summary { min-height: 32px; cursor: pointer; font-weight: 600; font-size: 14px; line-height: 1.5; }
+.anv-mobile-assessment p { margin: 12px 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.anv-mobile-evidence { list-style: none; margin: 0; padding: 0; }
+.anv-mobile-evidence li { padding: 12px 0; border-top: 1px solid var(--color-border); min-width: 0; }
+.anv-mobile-document { display: flex; gap: 10px; align-items: center; min-height: 44px; width: 100%; text-align: left; color: var(--color-text-primary); font: inherit; font-weight: 600; }
+.anv-mobile-document svg { flex-shrink: 0; color: var(--color-accent); }
+.anv-mobile-document span { overflow-wrap: anywhere; min-width: 0; }
+.anv-mobile-evidence-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 12px; line-height: 1.5; color: var(--color-text-secondary); }
+.anv-mobile-evidence-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.anv-mobile-evidence-actions :is(button, a) { min-width: 44px; min-height: 44px; }
+.anv-mobile-document:focus-visible, .anv-mobile-assessment summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }

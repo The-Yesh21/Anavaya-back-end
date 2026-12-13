@@ -121,6 +121,7 @@ function CaseWorkspaceInner(
   } = props;
 
   const isWide = useMediaQuery("(min-width: 960px)");
+  const isPhone = useMediaQuery("(max-width: 719px)");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [docType, setDocType] = useState<string>("Other");
   const [quickSingleFile, setQuickSingleFile] = useState<File | null>(null);
@@ -138,6 +139,34 @@ function CaseWorkspaceInner(
     if (!pendingFiles.length) return;
     await onUploadEvidence(pendingFiles, docType);
     setPendingFiles([]);
+  }
+
+  function documentActions(doc: CaseDocumentDetail) {
+    return (
+        <HStack gap={1} vAlign="center">
+          {doc.priority && !offlineMode ? (
+            <IconButton
+              label="Download document PDF report"
+              tooltip="Download document PDF"
+              variant="ghost"
+              size={isPhone ? "md" : "sm"}
+              icon={<Icon icon={FileDown} size="xsm" />}
+              href={`/api/cases/${encodeURIComponent(doc.filename)}/report.pdf`}
+              target="_blank"
+            />
+          ) : null}
+          {!offlineMode ? (
+            <IconButton
+              label="Remove document"
+              tooltip="Remove from case"
+              variant="ghost"
+              size={isPhone ? "md" : "sm"}
+              icon={<Icon icon={Trash2} size="xsm" />}
+              onClick={() => onRequestDeleteDoc(doc)}
+            />
+          ) : null}
+        </HStack>
+      );
   }
 
   const allColumns: TableColumn<CaseDocumentDetail>[] = [
@@ -186,31 +215,7 @@ function CaseWorkspaceInner(
     {
       key: "actions",
       header: "Actions",
-      renderCell: (doc) => (
-        <HStack gap={1} vAlign="center">
-          {doc.priority && !offlineMode ? (
-            <IconButton
-              label="Download document PDF report"
-              tooltip="Download document PDF"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={FileDown} size="xsm" />}
-              href={`/api/cases/${encodeURIComponent(doc.filename)}/report.pdf`}
-              target="_blank"
-            />
-          ) : null}
-          {!offlineMode ? (
-            <IconButton
-              label="Remove document"
-              tooltip="Remove from case"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={Trash2} size="xsm" />}
-              onClick={() => onRequestDeleteDoc(doc)}
-            />
-          ) : null}
-        </HStack>
-      ),
+      renderCell: documentActions,
     },
   ];
 
@@ -404,7 +409,13 @@ function CaseWorkspaceInner(
                   </Banner>
                 ) : null}
 
-                {activeCase.case_level?.priority_justification ? (
+                {activeCase.case_level?.priority_justification && isPhone ? (
+                  <details className="anv-mobile-assessment">
+                    <summary>Priority assessment: {effectivePriority || "Pending"}</summary>
+                    <p>{activeCase.case_level.priority_justification}</p>
+                    <Button label="Open Analysis" variant="secondary" size="md" onClick={onOpenAnalysisTab} />
+                  </details>
+                ) : activeCase.case_level?.priority_justification ? (
                   <Banner
                     status={
                       String(effectivePriority || "").toLowerCase() === "high"
@@ -424,7 +435,7 @@ function CaseWorkspaceInner(
                   />
                 ) : null}
 
-                <Card padding={5}>
+                <Card padding={isPhone ? 3 : 5}>
                   <VStack gap={3}>
                     <VStack gap={1}>
                       <HStack gap={2} vAlign="center" wrap="wrap">
@@ -455,6 +466,22 @@ function CaseWorkspaceInner(
                           </Text>
                         </VStack>
                       </div>
+                    ) : isPhone ? (
+                      <ul className="anv-mobile-evidence" aria-label="Case evidence">
+                        {activeCase.documents.map((doc) => (
+                          <li key={doc.doc_id}>
+                            <button type="button" className="anv-mobile-document" onClick={() => onInspectDocument(doc)}>
+                              <FileSearch size={20} aria-hidden="true" />
+                              <span>{cleanFileTitle(doc.filename) || doc.filename}</span>
+                            </button>
+                            <div className="anv-mobile-evidence-meta">
+                              <span>{doc.doc_type || "Other evidence"}{doc.uploaded_at ? ` · ${new Date(doc.uploaded_at).toLocaleDateString()}` : ""}</span>
+                              <Badge label={doc.priority || "Pending"} variant={priorityBadgeVariant(doc.priority)} />
+                            </div>
+                            <div className="anv-mobile-evidence-actions">{documentActions(doc)}</div>
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
                       <Table<CaseDocumentDetail>
                         data={activeCase.documents}
@@ -469,7 +496,7 @@ function CaseWorkspaceInner(
                 </Card>
 
                 {!isWide && sidePanelBody ? (
-                  <Card padding={5}>{sidePanelBody}</Card>
+                  <Card padding={isPhone ? 3 : 5}>{sidePanelBody}</Card>
                 ) : null}
               </>
             ) : null}
