@@ -1,5 +1,16 @@
 # Cloud case workspace
 
+Deployed and verified on 2026-12-14: [workspace](https://anavaya.runs-on.dev),
+[alternate Vercel domain](https://app-lyart-one-58.vercel.app), and
+[Render readiness](https://anavaya-api.onrender.com/healthz).
+[PR #63](https://github.com/The-Yesh21/Anavaya-back-end/pull/63) merged as
+`d5840dd`; both services deployed that release from `main`. Supabase's signup hook
+is enabled. The private import contains eight cases and 263 files. A fresh owner
+OTP session opened all eight cases after the new Render instance restored them,
+and the authenticated whole-case dossier downloaded as a valid 235,714-byte PDF.
+Anonymous Vercel docket and Supabase snapshot reads returned 401; local-only
+cloud routes returned 403. No browser console errors were recorded in that test.
+
 The deployment is Vercel (frontend and same-origin API proxy), Render (Python
 FastAPI, free compute), and Supabase (Auth, private Storage and Postgres manifest).
 The PC is unnecessary for cloud sign-in and the case docket. Supabase sends and
