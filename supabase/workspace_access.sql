@@ -7,8 +7,12 @@ create table if not exists anavaya_private.approved_email (
 );
 alter table anavaya_private.approved_email enable row level security;
 
--- Preapprove the workspace owner. Supabase still verifies mailbox ownership.
-insert into anavaya_private.approved_email (email) values ('yeshwanth9750@gmail.com')
+-- Preapprove the workspace owner and designated staff. Supabase still verifies mailbox ownership.
+insert into anavaya_private.approved_email (email) values
+    ('yeshwanth9750@gmail.com'),
+    ('ssr16032006@gmail.com'),
+    ('rohitphadnis679@gmail.com'),
+    ('saugatk000@gmail.com')
 on conflict (email) do nothing;
 
 create or replace function anavaya_private.allowed(address text) returns boolean

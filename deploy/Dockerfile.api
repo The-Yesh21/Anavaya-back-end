@@ -1,0 +1,13 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ANAVAYA_DEPLOYMENT=cloud ANAVAYA_USE_LLM=0
+WORKDIR /app
+COPY deploy/requirements-cloud.txt /app/deploy/requirements-cloud.txt
+RUN pip install --no-cache-dir -r deploy/requirements-cloud.txt
+COPY case_priority_system/app.py case_priority_system/workspace_auth.py case_priority_system/cloud_app.py case_priority_system/cloud_storage.py /app/case_priority_system/
+COPY case_priority_system/scripts /app/case_priority_system/scripts
+COPY case_priority_system/models/priority_classifier.pkl /app/case_priority_system/models/priority_classifier.pkl
+COPY case_priority_system/static /app/case_priority_system/static
+COPY case_priority_system/CONSTITUTION_GUIDELINES.md /app/case_priority_system/CONSTITUTION_GUIDELINES.md
+RUN useradd --create-home anavaya && chown -R anavaya:anavaya /app
+USER anavaya
+CMD ["sh", "-c", "uvicorn case_priority_system.cloud_app:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1 --limit-concurrency 8"]

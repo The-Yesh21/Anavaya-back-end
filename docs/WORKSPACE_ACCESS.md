@@ -15,11 +15,11 @@ values (lower('approved.person@example.org')) on conflict do nothing;
 delete from anavaya_private.approved_email where email = 'approved.person@example.org';
 ~~~
 
-## Owner sign-in
+## Staff OTP sign-in
 
-Applying the SQL preapproves **yeshwanth9750@gmail.com**. In Supabase Authentication → Email Templates, set **Magic link or OTP** to [magic_link.html](../supabase/templates/magic_link.html) with the subject “Your Anavaya sign-in code”. Set **Confirm sign up** to [confirmation.html](../supabase/templates/confirmation.html) with the subject “Verify your Anavaya email”. Save both templates in the hosted project. The confirmation template sends a code for the owner's first login and a verification link for institutional and approved external registrations.
+Applying the SQL preapproves **yeshwanth9750@gmail.com**, **ssr16032006@gmail.com**, **rohitphadnis679@gmail.com**, and **saugatk000@gmail.com**. These staff accounts use OTP sign-in and have access to the shared workspace. In Supabase Authentication → Email Templates, set **Magic link or OTP** to [magic_link.html](../supabase/templates/magic_link.html) with the subject “Your Anavaya sign-in code”. Set **Confirm sign up** to [confirmation.html](../supabase/templates/confirmation.html) with the subject “Verify your Anavaya email”. Save both templates in the hosted project. The confirmation template sends a code for the staff accounts’ first login and a verification link for institutional and approved external registrations.
 
-On the Login tab, enter the owner address, select **Email me a code**, then enter the OTP from the new email.
+On the Login tab, enter an approved staff address, select **Email me a code**, then enter the OTP from the new email.
 
 A verification link can sign the user in directly. If a link has expired or was already used, the login page displays the callback error and allows a password sign-in for institutional accounts. If credentials succeed but workspace access fails, the page displays the FastAPI error. Check the configured origin and API proxy if the message identifies either one.
 
@@ -57,7 +57,7 @@ For a single-origin deployment serving the dashboard at / and the landing app un
 
 FastAPI accepts an Authorization bearer access token. It sends that token over HTTPS to the configured project's PostgREST RPC, which verifies the JWT and checks the current Auth user, session, email confirmation and workspace eligibility. Missing or expired credentials receive 401, denied membership receives 403, and verifier outages fail closed. A browser exchanges its bearer token at POST /api/auth/session for expiring HttpOnly SameSite=Strict cookies scoped to /api and /ws. This also authenticates native download links, media requests and WebSocket handshakes. The dashboard renews cookies when Supabase refreshes its token. An existing socket ends at its original token expiry. Reopen the dashboard to renew the session before rejoining a long-running trial.
 
-Membership grants access to the shared docket, including edits and deletion. Existing courtroom participant and judge checks still apply. The application has no per-case ownership policy. Page shells, static assets, model tree and published legal precedent reference data remain public. FastAPI docs and OpenAPI expose route descriptions. Local files, repository history, previous deployments, downloads and already-established peer-to-peer media sit outside FastAPI access control. Publish a fresh build and remove previous static snapshots from origins and CDN caches. Keep repository files and the Vite development server off public hosts.
+Membership grants access to the shared docket, including edits and deletion. Existing courtroom participant and judge checks still apply. The application has no per-case ownership policy. Page shells, static assets and published static legal reference data remain public. The model tree and precedent API responses require authorization. Local FastAPI docs and OpenAPI expose route descriptions; the cloud entry point blocks them. Local files, repository history, previous deployments, downloads and already-established peer-to-peer media sit outside FastAPI access control. Publish a fresh build and remove previous static snapshots from origins and CDN caches. Keep repository files and the Vite development server off public hosts.
 
 ## Protected live routes
 
@@ -81,6 +81,10 @@ All /api routes require authorization, including new routes added under that pre
 | GET | `/api/cases/{case_id}/case-analysis` |
 | GET | `/api/delay-precedents` |
 | GET | `/api/cases/{case_id}/case-insights` |
+| GET | `/api/cases/{case_id}/bail-intelligence` |
+| POST | `/api/cases/{case_id}/bail-intelligence/recompute` |
+| POST | `/api/cases/{case_id}/bail-intelligence/corrections` |
+| GET | `/api/cases/{case_id}/bail-report.pdf` |
 | GET | `/api/cases/{case_id}/case-report.pdf` |
 | GET | `/api/cases/{case_id}` |
 | GET | `/api/case-registry` |
@@ -123,4 +127,4 @@ The page loads an inline error handler before its application modules. Failed sc
 
 ## Vercel session routing
 
-The Vercel server entry forwards /api requests to the stable ngrok origin configured in src/server/api-proxy.ts and adds the ngrok warning-bypass header. The hardware host, nginx and ngrok must be running for case access. FastAPI also reads ANAVAYA_ADDITIONAL_ORIGINS as a comma-separated list of exact trusted origins. The launcher includes https://anavaya.runs-on.dev and https://app-lyart-one-58.vercel.app. Configure additional preview domains explicitly before testing them. Supabase frontend variables must be available in the deployment environment.
+The Vercel server entry forwards /api requests to the server-only ANAVAYA_BACKEND_URL origin. Set this runtime variable to the Render backend for PC-independent case access; see [Cloud deployment](CLOUD_DEPLOYMENT.md). The local nginx launcher sets it to the active ngrok origin for local demos. The proxy also adds the ngrok warning-bypass header. FastAPI reads ANAVAYA_ADDITIONAL_ORIGINS as a comma-separated list of exact trusted origins. Configure preview domains explicitly before testing them. Supabase frontend variables must be available at build time. Never prefix the backend service role key with VITE_.

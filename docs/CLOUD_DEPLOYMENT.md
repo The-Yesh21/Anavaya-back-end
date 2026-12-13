@@ -1,0 +1,113 @@
+# Cloud case workspace
+
+The deployment is Vercel (frontend and same-origin API proxy), Render (Python
+FastAPI, free compute), and Supabase (Auth, private Storage and Postgres manifest).
+The PC is unnecessary for cloud sign-in and the case docket. Supabase sends and
+verifies OTPs; Python authorizes the resulting session through the existing
+JWT-verifying workspace RPC. The Decision Tree alone assigns priority. Cloud
+uploads use deterministic feature extraction with `ANAVAYA_USE_LLM=0`.
+Cloud uploads accept searchable PDFs. Image OCR remains available on the local
+server; existing image evidence is retained by the persistence adapter.
+
+## Configuration
+
+Run commands from the repository root. Apply `supabase/workspace_access.sql` and
+then `supabase/cloud_storage.sql` in the existing Supabase project's SQL editor.
+The latter creates the private `anavaya-workspace` bucket and a versioned manifest
+in `anavaya_private.workspace_snapshot`. Only the server's service role can call
+the snapshot RPCs. No browser Storage policies are added.
+
+Use `render.yaml` or create a Docker web service with:
+
+| Setting | Value |
+| --- | --- |
+| Dockerfile | `deploy/Dockerfile.api` |
+| Root/build context | repository root |
+| Compute | Free, 512 MB |
+| Health check | `/healthz` |
+| Auto deploy | Off; deploy reviewed commits manually |
+| Workers/instances | Exactly one each |
+| `SUPABASE_URL` | existing project's HTTPS URL |
+| `SUPABASE_PUBLISHABLE_KEY` | existing publishable key for JWT verification |
+| `SUPABASE_SECRET_KEY` | server-only `sb_secret_...` key for persistence |
+| `ANAVAYA_ORIGIN` | `https://anavaya.runs-on.dev` |
+| `ANAVAYA_ADDITIONAL_ORIGINS` | `https://app-lyart-one-58.vercel.app` |
+
+Store the service role key only in Render's secret environment and the ignored
+local migration file, never Git, logs, chat, or a `VITE_` variable. Vercel needs
+`ANAVAYA_BACKEND_URL=https://YOUR-SERVICE.onrender.com` as a **server runtime**
+variable. Keep the existing `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_PUBLISHABLE_KEY`; those two are intentionally public. Redeploy
+Vercel after configuring the backend origin. There is no hardcoded ngrok fallback.
+`SUPABASE_SERVICE_ROLE_KEY` is accepted as a compatibility alias for an existing
+legacy server JWT. Prefer a modern secret key for new deployments.
+
+## One-time case import
+
+Populate the ignored `.env.cloud.local` with the server credential, pause local
+case edits for the import, and run:
+
+```powershell
+python -m case_priority_system.cloud_storage --env-file .env.cloud.local
+```
+
+The importer refuses an already initialized cloud workspace. It copies the
+current registry, documents, workbook, decision graphs and PDF reports to a
+temporary staging directory, normalizes Windows relative paths for Linux, and
+publishes one snapshot. Local files stay unchanged. Courtroom rooms and recordings
+are excluded. The local and cloud workspaces become separate after this import;
+subsequent local edits are not synchronized automatically.
+
+## Persistence and operational limits
+
+Render's filesystem is a disposable cache. Startup verifies and restores the
+manifest's files before becoming healthy. Case requests run serially. Successful
+responses, including downloads, wait until any changed files reach private
+Supabase Storage and Postgres publishes their complete manifest atomically.
+Updates compare the previous manifest version to prevent a stale worker from
+overwriting a newer workspace. Errors restore authoritative state and clear
+application caches; recovery failure makes health checks fail until restart.
+
+Use one worker and one instance. This compatibility adapter is intended for the
+small shared docket, not high concurrency. Old unreferenced content objects are
+retained; monitor Supabase storage and bandwidth quotas and back up the manifest
+and private bucket together. A private bucket is not a backup policy. Do not
+delete objects based solely on filename or age.
+
+The free Render service sleeps after 15 idle minutes and may take about a minute
+(longer when restoring files) to start. Its 512 MB memory limit and monthly free
+hours still apply. No keep-alive service or paid compute is enabled. The login
+shows a wake-up message and **Retry opening workspace** reuses the verified
+Supabase session. Free compute cannot provide an always-on availability promise.
+[Render free service limits](https://render.com/docs/free)
+
+## Local features and route boundary
+
+The cloud entry point exposes only `/api/*` and a public `/healthz` readiness
+response. Existing workspace authentication protects all allowed API routes.
+All websocket connections are refused. The following paths return local-only
+errors and are never forwarded to the PC:
+
+- `/api/court/*`, `/api/ollama/*`, `/api/network-info`
+- `/api/cases/{id}/chat`, `/api/cases/{id}/sessions`, `/api/cases/{id}/fact-check`
+- `/court/*`, `/companion*`, `/ws/*`
+
+Static paths, FastAPI docs and OpenAPI are unavailable at the cloud backend.
+Vercel may still serve static courtroom page shells; processing and signaling
+are disabled in the cloud. Use the existing local server for courtroom and chat.
+The nginx launcher explicitly sets `ANAVAYA_BACKEND_URL` to its local tunnel for
+its production Node process. Vite development continues to use its loopback
+proxy. Local credentials and exact browser-origin checks remain required.
+
+Membership still grants access to the shared docket, including edits and
+deletion. There is no per-case ownership model. Previously downloaded files,
+repository history and previous deployments remain outside this API boundary.
+
+## Release checks
+
+Check cloud `/healthz`, anonymous API denial, and local-only route denial. Then
+sign in through Vercel, verify the OTP, open the docket and a document download.
+Check case creation/upload and deterministic analysis. Restart the Render
+service and confirm the same case, document and report return. Check cold-start
+retry after idle sleep. Do not claim deployment complete from a health check
+alone; OTP delivery needs the user's mailbox and an actual verified session.

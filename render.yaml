@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: anavaya-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/Dockerfile.api
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: ANAVAYA_ORIGIN
+        value: https://anavaya.runs-on.dev
+      - key: ANAVAYA_ADDITIONAL_ORIGINS
+        value: https://app-lyart-one-58.vercel.app
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
