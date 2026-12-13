@@ -79,7 +79,10 @@ class SnapshotStore:
 
     def restore(self, version, manifest):
         # Verify every object before changing the live working copy.
-        with tempfile.TemporaryDirectory() as temporary:
+        # Render mounts /tmp separately: staging beside the workspace is required
+        # for atomic os.replace to stay on the same filesystem.
+        self.root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".restore-", dir=self.root) as temporary:
             staging = Path(temporary)
             for name, digest in manifest.items():
                 existing = self.root / name

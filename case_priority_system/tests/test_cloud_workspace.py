@@ -1,9 +1,10 @@
 import asyncio
 import hashlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from case_priority_system.cloud_storage import SnapshotStore, valid_path
 from case_priority_system.cloud_app import CloudWorkspace
@@ -55,7 +56,14 @@ class StorageTests(unittest.TestCase):
         other = SnapshotStore(self.root, "https://example.supabase.co", "server-fixture")
         other.session = self.remote
         case.write_bytes(b"ephemeral disk corruption")
-        other.refresh()
+        replace = os.replace
+
+        def same_filesystem_replace(source, target):
+            self.assertTrue(Path(source).is_relative_to(self.root))
+            replace(source, target)
+
+        with patch("case_priority_system.cloud_storage.os.replace", side_effect=same_filesystem_replace):
+            other.refresh()
         self.assertEqual(case.read_bytes(), b'{"title":"fixture"}')
         case.unlink()
         other.commit()
