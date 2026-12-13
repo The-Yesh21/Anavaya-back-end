@@ -99,6 +99,7 @@ interface DashboardAppProps {
 export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const showToast = useToast();
   const isTabletUp = useMediaQuery("(min-width: 720px)");
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   const [registryCases, setRegistryCases] = useState<RegistryCase[]>([]);
   const [excelRows, setExcelRows] = useState<ExcelCaseRow[]>([]);
@@ -642,6 +643,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       <AppShell
         height="fill"
         variant="elevated"
+        mobileNav={{ isOpen: isMobileNavOpen, onOpenChange: setIsMobileNavOpen }}
         topNav={
           <TopNav
             label="Anavaya primary navigation"
@@ -688,10 +690,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             }
             endContent={
               <HStack gap={2} vAlign="center">
-                <button type="button" onClick={async () => {
+                {isTabletUp ? <button type="button" onClick={async () => {
                   const { error } = await getAuthClient().auth.signOut({ scope: "local" });
                   if (error) window.alert("Sign out failed. Please try again.");
-                }}>Sign out</button>
+                }}>Sign out</button> : null}
                 {isTabletUp ? (
                   <Popover
                     label="Local AI Engine Status"
@@ -750,14 +752,21 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                   icon={<Icon icon={themeMode === "dark" ? Sun : Moon} size="sm" />}
                   onClick={onToggleTheme}
                 />
-                <Button
+                {isTabletUp ? <Button
                   label="New Case"
                   variant="primary"
                   size="md"
                   icon={<Icon icon={FolderPlus} size="sm" />}
                   isDisabled={offlineMode}
                   onClick={() => setIsNewCaseOpen(true)}
-                />
+                /> : <IconButton
+                  label="Create new case"
+                  variant="primary"
+                  size="md"
+                  icon={<Icon icon={FolderPlus} size="sm" />}
+                  isDisabled={offlineMode}
+                  onClick={() => setIsNewCaseOpen(true)}
+                />}
               </HStack>
             }
           />
@@ -789,6 +798,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             }
             topContent={
               <VStack gap={3} paddingBlockEnd={2}>
+                {!isTabletUp ? <Button label="Sign out" variant="secondary" onClick={async () => {
+                  const { error } = await getAuthClient().auth.signOut({ scope: "local" });
+                  if (error) window.alert("Sign out failed. Please try again.");
+                }} /> : null}
                 <TextInput
                   label="Filter cases"
                   isLabelHidden
@@ -895,7 +908,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                         data-selected={isSelected ? "true" : "false"}
                         aria-current={isSelected ? "true" : undefined}
                         aria-busy={isSelected && isOpeningCase ? true : undefined}
-                        onClick={() => setActiveCaseId(c.case_id)}
+                        onClick={() => { setActiveCaseId(c.case_id); setIsMobileNavOpen(false); }}
                       >
                         <div className="anv-docket-row-top">
                           <span className="anv-docket-title">{displayTitle}</span>
@@ -936,7 +949,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
         <Layout
           height="fill"
           header={
-            <LayoutHeader hasDivider padding={4} label="Case header and module navigation">
+            <LayoutHeader hasDivider padding={isTabletUp ? 4 : 3} className="anv-case-header" label="Case header and module navigation">
               <VStack gap={3}>
                 <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
                   <VStack gap={1} style={{ flex: "1 1 320px", minWidth: 0 }}>
@@ -985,7 +998,18 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                   ) : null}
                 </HStack>
 
-                <TabList value={activeTab} onChange={setActiveTab} role="tablist" size="md">
+                {!isTabletUp ? (
+                  <label className="anv-mobile-module">
+                    <span>Case module</span>
+                    <select value={activeTab} onChange={(event) => setActiveTab(event.target.value)}>
+                      <option value="case-tab">Case &amp; Evidence</option>
+                      <option value="details-tab">Analysis</option>
+                      <option value="bail-tab">Bail Intelligence</option>
+                      <option value="tree-tab">Decision Tree</option>
+                      <option value="courtroom-tab">Courtroom</option>
+                    </select>
+                  </label>
+                ) : <TabList value={activeTab} onChange={setActiveTab} role="tablist" size="md">
                   <Tab
                     value="case-tab"
                     label="Case & Evidence"
@@ -1011,7 +1035,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     label="Courtroom"
                     icon={<Icon icon={Gavel} size="sm" />}
                   />
-                </TabList>
+                </TabList>}
               </VStack>
             </LayoutHeader>
           }
