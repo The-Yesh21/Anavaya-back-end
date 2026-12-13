@@ -1,0 +1,15 @@
+.git
+node_modules
+.output
+.env*
+scratch
+case_priority_system/cases
+case_priority_system/case_documents
+case_priority_system/courtrooms
+case_priority_system/reports
+case_priority_system/decision_graphs
+case_priority_system/case_results.xlsx
+case_priority_system/certs
+case_priority_system/courtroom_turn.json
+**/__pycache__
+**/*.pyc

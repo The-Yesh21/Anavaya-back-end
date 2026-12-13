@@ -252,6 +252,8 @@ def _prewarm_excel_cache():
 @app.on_event("startup")
 async def startup_event():
     """Pre-warm Excel/case caches and ensure Ollama daemon + model warm up in background."""
+    if os.environ.get("ANAVAYA_DEPLOYMENT") == "cloud":
+        return  # Cloud storage restores before serving; local GPU/LLM stays on the PC.
     # Import the daemon auto-start helper so we can trigger it here
     try:
         from case_priority_system.scripts.inference_pipeline import _ensure_ollama_daemon
@@ -263,7 +265,7 @@ async def startup_event():
         asyncio.create_task(asyncio.to_thread(case_manager.list_cases))
     asyncio.create_task(asyncio.to_thread(_cached_gpu_info))
     asyncio.create_task(asyncio.to_thread(_ensure_ollama_daemon))
-    if preload_ollama_model is not None:
+    if preload_ollama_model is not None and os.environ.get("ANAVAYA_DEPLOYMENT") != "cloud":
         logger.info("Server starting: Triggering background Ollama model pre-warm...")
         asyncio.create_task(asyncio.to_thread(preload_ollama_model))
 
@@ -569,7 +571,7 @@ def safe_transform_encoder(encoders, key, value, default=0):
 
 @app.post("/api/upload", summary="Quick Document Ingestion & Priority Classification", tags=["Triage Pipeline"])
 async def upload_case(file: UploadFile = File(...)):
-    if preload_ollama_model is not None:
+    if preload_ollama_model is not None and os.environ.get("ANAVAYA_DEPLOYMENT") != "cloud":
         asyncio.create_task(asyncio.to_thread(preload_ollama_model))
     return await asyncio.to_thread(_upload_case_sync, file)
 
@@ -584,6 +586,8 @@ def _upload_case_sync(file: UploadFile):
         raise HTTPException(status_code=400,
                             detail="Only PDF and image files are supported (PDF, JPG, PNG, WEBP).")
     is_image = any(lower_name.endswith(ext) for ext in _IMAGE_EXTS)
+    if is_image and os.environ.get("ANAVAYA_DEPLOYMENT") == "cloud":
+        raise HTTPException(415, "Cloud analysis requires a searchable PDF. Image OCR is available on the local server.")
     
     # Validate the filename BEFORE touching the filesystem (path traversal /
     # script-injection guard). os.path.basename blocks directory escape.
@@ -1152,6 +1156,8 @@ async def add_case_document(case_id: str, file: UploadFile = File(...),
     _ALLOWED_DOC_EXTS = (".pdf", ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff")
     filename = os.path.basename(file.filename or "document.pdf")
     lower = filename.lower()
+    if not lower.endswith(".pdf") and os.environ.get("ANAVAYA_DEPLOYMENT") == "cloud":
+        raise HTTPException(415, "Cloud analysis requires a searchable PDF. Image OCR is available on the local server.")
     if not any(lower.endswith(ext) for ext in _ALLOWED_DOC_EXTS):
         raise HTTPException(status_code=400, detail="Only PDF and image files are supported (PDF, JPG, PNG, WEBP).")
     try:
@@ -1165,7 +1171,7 @@ async def add_case_document(case_id: str, file: UploadFile = File(...),
 
 @app.post("/api/cases/{case_id}/analyze")
 async def analyze_case(case_id: str):
-    if preload_ollama_model is not None:
+    if preload_ollama_model is not None and os.environ.get("ANAVAYA_DEPLOYMENT") != "cloud":
         asyncio.create_task(asyncio.to_thread(preload_ollama_model))
     return await asyncio.to_thread(_analyze_case_sync, case_id)
 
@@ -1812,7 +1818,7 @@ def recompute_case_bail_intelligence(case_id: str, use_llm: bool = False):
     """Force deterministic recomputation of BERE bail intelligence from current case files & corrections."""
     case = _get_case_or_404(case_id)
     from case_priority_system.scripts.bere.service import evaluate_case_bail
-    report = evaluate_case_bail(case, use_llm=use_llm)
+    report = evaluate_case_bail(case, use_llm=use_llm and os.environ.get("ANAVAYA_DEPLOYMENT") != "cloud")
     if not isinstance(case.case_level, dict):
         case.case_level = {}
     case.case_level["bail_intelligence"] = report

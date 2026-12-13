@@ -14,13 +14,18 @@ export function getAuthClient() {
 }
 
 export async function establishWorkspaceSession(token: string) {
-  const response = await fetch("/api/auth/session", {
-    method: "POST",
-    mode: "same-origin",
-    signal: AbortSignal.timeout(15000),
-    redirect: "error",
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/session", {
+      method: "POST",
+      mode: "same-origin",
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new Error("The workspace backend may be waking up. Wait about a minute, then retry sign-in. Use the same verified session; a new email code is not needed.");
+  }
   if (response.status !== 204) {
     const body = await response.json().catch(() => null);
     if (typeof body?.detail === "string") throw new Error(body.detail);

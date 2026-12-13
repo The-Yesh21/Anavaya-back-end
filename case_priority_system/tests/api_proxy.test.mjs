@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { proxyWorkspaceApi } from '../../src/server/api-proxy.ts';
+process.env.ANAVAYA_BACKEND_URL = 'https://overreach-headrest-gosling.ngrok-free.dev';
 
 test('forwards browser API requests and preserves two session cookies', async () => {
   const original = globalThis.fetch;
@@ -24,6 +25,27 @@ test('forwards browser API requests and preserves two session cookies', async ()
     assert.equal(response.headers.getSetCookie().length,2);
     assert.equal(response.headers.get('cache-control'),'private, no-store');
   } finally { globalThis.fetch = original; }
+});
+
+test('uses configured cloud origin and rejects host wake-up HTML', async () => {
+  const original = globalThis.fetch;
+  const configured = process.env.ANAVAYA_BACKEND_URL;
+  try {
+    process.env.ANAVAYA_BACKEND_URL = 'https://fixture.onrender.com';
+    globalThis.fetch = async request => {
+      assert.equal(request.url, 'https://fixture.onrender.com/api/case-registry');
+      return new Response('<html>Waking up</html>', {headers:{'content-type':'text/html'}});
+    };
+    const response = await proxyWorkspaceApi(new Request('https://example.org/api/case-registry'));
+    assert.equal(response.status,503);
+    assert.equal(response.headers.get('retry-after'),'60');
+    assert.match((await response.json()).detail,/waking up/);
+    delete process.env.ANAVAYA_BACKEND_URL;
+    assert.equal((await proxyWorkspaceApi(new Request('https://example.org/api/cases'))).status,502);
+  } finally {
+    globalThis.fetch = original;
+    process.env.ANAVAYA_BACKEND_URL = configured;
+  }
 });
 
 test('streams uploads, preserves authorization failures and download bytes', async () => {

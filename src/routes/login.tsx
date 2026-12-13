@@ -9,7 +9,12 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
-const ownerEmail = "yeshwanth9750@gmail.com";
+const staffOtpEmails = new Set([
+  "yeshwanth9750@gmail.com",
+  "ssr16032006@gmail.com",
+  "rohitphadnis679@gmail.com",
+  "saugatk000@gmail.com",
+]);
 
 async function waitForAuth<T>(operation: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,7 +52,8 @@ function LoginPage() {
   const [message, setMessage] = useState("Checking your sign-in session…");
   const [emailInput, setEmailInput] = useState("");
   const [codeSent, setCodeSent] = useState(false);
-  const ownerLogin = emailInput.trim().toLowerCase() === ownerEmail;
+  const [hasVerifiedSession, setHasVerifiedSession] = useState(false);
+  const staffOtpLogin = staffOtpEmails.has(emailInput.trim().toLowerCase());
   const registering = mode === "Register";
   useEffect(() => {
     let active = true;
@@ -60,6 +66,7 @@ function LoginPage() {
         if (!active) return;
         if (error) throw error;
         if (data.session) {
+          setHasVerifiedSession(true);
           setMessage("Signed in. Opening your workspace…");
           await openWorkspace(data.session.access_token);
         } else {
@@ -84,27 +91,27 @@ function LoginPage() {
     if (!ready || busy) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
-    const email = String(fields.get("email")).trim();
+    const email = String(fields.get("email")).trim().toLowerCase();
     const password = String(fields.get("password"));
     setBusy(true);
     setMessage(registering ? "Creating your account…" : "Signing in…");
     try {
       const auth = getAuthClient().auth;
       const emailRedirectTo = window.location.origin + window.location.pathname;
-      if (ownerLogin && !codeSent) {
+      if (staffOtpLogin && !codeSent) {
         const { error } = await waitForAuth(
-          auth.signInWithOtp({ email: ownerEmail }),
+          auth.signInWithOtp({ email }),
         );
         if (error) throw error;
         setCodeSent(true);
         setMessage(
-          "Enter the one-time code sent to your Gmail inbox.",
+          "Enter the one-time code sent to your email inbox.",
         );
         return;
       }
-      const result = ownerLogin
+      const result = staffOtpLogin
         ? auth.verifyOtp({
-            email: ownerEmail,
+            email,
             type: "email",
             token: String(fields.get("code")).trim(),
           })
@@ -118,6 +125,7 @@ function LoginPage() {
       const { data, error } = await waitForAuth(result);
       if (error) setMessage(error.message);
       else if (data.session) {
+        setHasVerifiedSession(true);
         setMessage("Signed in. Opening your workspace…");
         await openWorkspace(data.session.access_token);
       } else if (registering) {
@@ -129,6 +137,24 @@ function LoginPage() {
       } else setMessage("Login could not be completed. Please try again.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not reach the account service.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function retryWorkspace() {
+    setBusy(true);
+    setMessage("Connecting to the workspace… The free backend may take about a minute to wake up.");
+    try {
+      const { data, error } = await waitForAuth(getAuthClient().auth.getSession());
+      if (error) throw error;
+      if (!data.session) {
+        setHasVerifiedSession(false);
+        setCodeSent(false);
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+      await openWorkspace(data.session.access_token);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The workspace is unavailable. Please retry.");
     } finally {
       setBusy(false);
     }
@@ -228,7 +254,7 @@ function LoginPage() {
               placeholder="you@example.com"
               className={inputClass}
             />
-            {ownerLogin ? (
+            {staffOtpLogin ? (
               codeSent && (
                 <label className="mt-5 block text-sm font-semibold">
                   Email code
@@ -279,7 +305,7 @@ function LoginPage() {
             >
               {busy
                 ? "Please wait…"
-                : ownerLogin
+                : staffOtpLogin
                   ? codeSent
                     ? "Verify code"
                     : "Email me a code"
@@ -289,6 +315,12 @@ function LoginPage() {
               <ArrowRight size={17} aria-hidden="true" />
             </button>
           </form>
+          {hasVerifiedSession && (
+            <button type="button" disabled={busy} onClick={() => void retryWorkspace()}
+              className="mt-4 min-h-12 w-full rounded-md border border-border px-4 font-semibold disabled:opacity-50">
+              Retry opening workspace
+            </button>
+          )}
         </div>
       </section>
     </main>
