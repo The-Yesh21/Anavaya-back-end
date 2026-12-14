@@ -78,6 +78,7 @@ import {
 import { AnavayaMark } from "./components/AnavayaMark";
 import { DocketPreloader } from "./components/DocketPreloader";
 import { CaseWorkspaceTab } from "./components/CaseWorkspaceTab";
+import { CaseLoadingPanel } from "./components/CaseLoadingPanel";
 import { AnalysisTab } from "./components/AnalysisTab";
 import { BailIntelligenceTab } from "./components/BailIntelligenceTab";
 import { DecisionTreeTab } from "./components/DecisionTreeTab";
@@ -115,6 +116,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const [caseInsights, setCaseInsights] = useState<CaseInsights | null>(null);
   const bundleRequest = useRef(0);
   const [isLoadingCase, setIsLoadingCase] = useState(false);
+  const [caseLoadError, setCaseLoadError] = useState<{ caseId: string; message: string } | null>(null);
+  const [isLoadingAssessment, setIsLoadingAssessment] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>("case-tab");
 
@@ -200,8 +203,16 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const loadCaseBundle = useCallback(async (caseId: string) => {
     setIsLoadingCase(true);
+    setIsLoadingAssessment(true);
+    setCaseLoadError(null);
+    setActiveCase(null);
+    setCaseAnalysis(null);
+    setCaseInsights(null);
+    setInspectedDoc(null);
+    setIsChatOpen(false);
     const request = ++bundleRequest.current;
     bailRequest.current += 1;
+    setIsLoadingBail(false);
     setBailReport(null);
     setBailError(null);
     try {
@@ -228,13 +239,18 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
     } catch (err) {
       if (request !== bundleRequest.current) return;
+      const message = err instanceof Error ? err.message : `Failed to load case ${caseId}`;
+      setCaseLoadError({ caseId, message });
       showToast({
-        body: err instanceof Error ? err.message : `Failed to load case ${caseId}`,
+        body: message,
         type: "error",
         uniqueID: `load-${caseId}`,
       });
     } finally {
-      if (request === bundleRequest.current) setIsLoadingCase(false);
+      if (request === bundleRequest.current) {
+        setIsLoadingCase(false);
+        setIsLoadingAssessment(false);
+      }
     }
   }, [showToast]);
 
@@ -247,7 +263,11 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       setCaseInsights(null);
       setBailReport(null);
       setBailError(null);
+      setCaseLoadError(null);
+      setIsLoadingCase(false);
+      setIsLoadingAssessment(false);
     }
+    return () => { bundleRequest.current += 1; bailRequest.current += 1; };
   }, [activeCaseId, loadCaseBundle]);
 
   const loadBailIntelligence = useCallback(async (caseId: string, force = false) => {
@@ -321,10 +341,10 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       void loadTree();
     } else if (activeTab === "courtroom-tab") {
       void refreshCourtrooms();
-    } else if (activeTab === "bail-tab" && activeCaseId && !bailReport && !isLoadingBail && !bailError && !offlineMode) {
+    } else if (activeTab === "bail-tab" && activeCaseId && activeCase?.case_id === activeCaseId && !isLoadingCase && !isLoadingAssessment && !bailReport && !isLoadingBail && !bailError && !offlineMode) {
       void loadBailIntelligence(activeCaseId, false);
     }
-  }, [activeTab, activeCaseId, bailReport, isLoadingBail, bailError, offlineMode, loadTree, refreshCourtrooms, loadBailIntelligence]);
+  }, [activeTab, activeCaseId, activeCase, isLoadingCase, isLoadingAssessment, bailReport, isLoadingBail, bailError, offlineMode, loadTree, refreshCourtrooms, loadBailIntelligence]);
 
   const rowsByCase = useMemo(() => {
     const map = new Map<string, ExcelCaseRow[]>();
@@ -375,7 +395,14 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     });
   }, [registryCases, rowsByCase, searchQuery, priorityFilter, categoryFilter]);
 
-  const activePriority =
+  const selectedDocket = registryCases.find(c => c.case_id === activeCaseId);
+  const selectedCaseTitle = cleanFileTitle(selectedDocket?.title || "") || activeCaseId || "Judicial Triage Workbench";
+  const selectedCaseError = caseLoadError?.caseId === activeCaseId ? caseLoadError.message : null;
+  const isOpeningCase = Boolean(activeCaseId && !selectedCaseError &&
+    (isLoadingCase || activeCase?.case_id !== activeCaseId));
+  const hasSelectedCase = Boolean(activeCase && activeCase.case_id === activeCaseId && !isOpeningCase && !selectedCaseError);
+
+  const activePriority = !hasSelectedCase ? null :
     caseAnalysis?.priority ||
     activeCase?.case_level?.priority ||
     activeCase?.aggregate_priority ||
@@ -820,7 +847,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                   size="md"
                   width="100%"
                   icon={<Icon icon={Bot} size="sm" />}
-                  isDisabled={!activeCaseId}
+                  isDisabled={!hasSelectedCase}
                   onClick={() => setIsChatOpen(true)}
                 />
               </VStack>
@@ -867,10 +894,12 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                         className="anv-docket-row"
                         data-selected={isSelected ? "true" : "false"}
                         aria-current={isSelected ? "true" : undefined}
+                        aria-busy={isSelected && isOpeningCase ? true : undefined}
                         onClick={() => setActiveCaseId(c.case_id)}
                       >
                         <div className="anv-docket-row-top">
                           <span className="anv-docket-title">{displayTitle}</span>
+                          {isSelected && isOpeningCase ? <RefreshCw size={14} className="anv-case-loading-spin" aria-label="Opening case" /> : null}
                           {prio ? (
                             <span
                               className="anv-prio-chip"
@@ -914,19 +943,19 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     <HStack gap={3} vAlign="center" wrap="wrap">
                       <Heading level={2} accessibilityLevel={2}>
                         <span className="anv-case-heading-serif">
-                          {activeCase
+                          {hasSelectedCase && activeCase
                             ? cleanFileTitle(activeCase.title) || activeCase.case_id
-                            : "Judicial Triage Workbench"}
+                            : selectedCaseTitle}
                         </span>
                       </Heading>
-                      {activeCase ? (
+                      {hasSelectedCase ? (
                         <Badge
                           label={activePriority ? `${activePriority} Priority` : "Not Analysed"}
                           variant={priorityBadgeVariant(activePriority)}
                         />
                       ) : null}
                     </HStack>
-                    {activeCase ? (
+                    {hasSelectedCase && activeCase ? (
                       <HStack gap={2} vAlign="center" wrap="wrap">
                         <Text type="supporting" color="secondary" hasTabularNumbers>
                           Docket ID: {activeCase.case_id}
@@ -939,10 +968,13 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                           {(activeCase.documents?.length || 0) === 1 ? "evidence file" : "evidence files"}
                         </Text>
                       </HStack>
+                    ) : activeCaseId ? <Text type="supporting" color="secondary">Docket ID: {activeCaseId}</Text> : null}
+                    {hasSelectedCase && isLoadingAssessment ? (
+                      <p className="anv-case-assessment-loading" role="status"><RefreshCw size={14} className="anv-case-loading-spin" aria-hidden="true" /> Loading saved assessment…</p>
                     ) : null}
                   </VStack>
 
-                  {activeCase ? (
+                  {hasSelectedCase ? (
                     <Button
                       label="Ask Case AI"
                       variant="secondary"
@@ -984,7 +1016,15 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             </LayoutHeader>
           }
           content={
-            activeTab === "case-tab" ? (
+            isOpeningCase && activeTab !== "courtroom-tab" ? (
+              <CaseLoadingPanel caseId={activeCaseId!} title={selectedCaseTitle} />
+            ) : selectedCaseError && activeCaseId && activeTab !== "courtroom-tab" ? (
+              <section className="anv-case-load-error" role="alert">
+                <Heading level={3}>Could not open this case</Heading>
+                <Text>{selectedCaseError}</Text>
+                <Button label="Retry opening case" variant="primary" onClick={() => void loadCaseBundle(activeCaseId)} />
+              </section>
+            ) : activeTab === "case-tab" ? (
               <CaseWorkspaceTab
                 activeCase={activeCase}
                 isLoadingCase={isLoadingCase || registryState === "loading"}
@@ -1072,7 +1112,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
       />
 
       <CaseChatDrawer
-        isOpen={isChatOpen}
+        isOpen={isChatOpen && hasSelectedCase}
         onOpenChange={setIsChatOpen}
         caseId={activeCaseId}
         caseTitle={activeCase ? cleanFileTitle(activeCase.title) || activeCase.case_id : undefined}
