@@ -56,7 +56,11 @@ export function Hero() {
           <Reveal delay={120}>
             <h1 className="heading-hero text-foreground">
               Every Case Matters.
-              <span className="mt-1 block h-12 w-full max-w-xl sm:h-16 md:h-20 text-foreground dark:text-[#F4E8D1]">
+              <span className="sr-only"> Anavaya sorts it.</span>
+              <span
+                aria-hidden="true"
+                className="mt-1 block h-12 w-full max-w-xl sm:h-16 md:h-20 text-foreground dark:text-[#F4E8D1]"
+              >
                 <TechText
                   text="Anavaya sorts it."
                   fontFamily='"Inter Tight", ui-sans-serif, system-ui, sans-serif'
