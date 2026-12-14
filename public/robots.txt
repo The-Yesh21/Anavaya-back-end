@@ -23,5 +23,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /ws/
+Disallow: /login
+Disallow: /dashboard/
 
 Sitemap: https://anavaya.ai/sitemap.xml
