@@ -87,10 +87,52 @@ delete objects based solely on filename or age.
 
 The free Render service sleeps after 15 idle minutes and may take about a minute
 (longer when restoring files) to start. Its 512 MB memory limit and monthly free
-hours still apply. No keep-alive service or paid compute is enabled. The login
+hours still apply. A free Supabase Cron health check is configured as described
+below; paid compute is not enabled. The login
 shows a wake-up message and **Retry opening workspace** reuses the verified
 Supabase session. Free compute cannot provide an always-on availability promise.
 [Render free service limits](https://render.com/docs/free)
+
+### Free periodic health check
+
+Apply `supabase/backend_health_check.sql` as the Supabase project administrator.
+It enables `pg_cron` and `pg_net` and upserts the named job
+`anavaya-backend-health`, running `GET https://anavaya-api.onrender.com/healthz`
+every five minutes. Each request has a 90-second timeout and no API key, session,
+or case data. The job runs in hosted Supabase even when the PC is off. The script
+includes read-only inspection queries and a command to pause the job.
+
+Enabled on 2026-12-14 as job ID 1. Automatic requests at 20:30 and 20:35 IST
+returned HTTP 200 with no timeout, in addition to the initial manual test. A
+separate warmed readiness request completed in 0.84 seconds. This measures
+readiness, not case analysis or end-to-end login latency.
+
+This is best effort, not an availability guarantee. Render can restart a free
+service, Supabase can become unavailable, and Render's **750 free instance hours
+per workspace per calendar month are shared with its other free services**.
+Keeping this API running continuously uses about 720 hours in a 30-day month or
+744 hours in a 31-day month. Check the Render billing usage page before relying
+on free hours for multiple services. No paid upgrade is authorized.
+
+The SQL job's successful run means the asynchronous HTTP request was queued.
+Check `net._http_response` separately for HTTP 200 and `timed_out = false`.
+Response records expire after six hours by default; cron execution history is
+retained until cleaned up. The health job does not delete any records.
+
+### OTP email latency
+
+The frontend calls Supabase `auth.signInWithOtp` directly. Render is contacted
+after verification to exchange the Supabase session for workspace cookies.
+Keeping Render warm reduces the post-verification wait; it does not speed up
+SMTP delivery. The hosted project currently uses Gmail SMTP, and Supabase shows
+its personal-email-provider deliverability warning. Inspect Auth `/otp` status
+and duration separately from the recipient's inbox arrival time. A successful
+Auth response does not prove when the email reached the inbox.
+
+For consistent transactional email delivery, configure a suitable SMTP provider
+with the user's verified sender and credentials. Preserve the existing OTP and
+institutional confirmation templates. Do not replace SMTP credentials or change
+provider billing without the user's authorization.
 
 ## Local features and route boundary
 

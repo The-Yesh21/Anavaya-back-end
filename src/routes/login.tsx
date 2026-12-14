@@ -5,7 +5,12 @@ import { establishWorkspaceSession, getAuthClient } from "../lib/auth";
 import { DASHBOARD_URL } from "../components/landing/constants";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Workspace access · Anavaya" }] }),
+  head: () => ({
+    meta: [
+      { title: "Workspace access · Anavaya" },
+      { name: "robots", content: "noindex, nofollow" },
+    ],
+  }),
   component: LoginPage,
 });
 
