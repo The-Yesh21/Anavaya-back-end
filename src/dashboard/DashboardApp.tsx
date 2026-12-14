@@ -1,3 +1,4 @@
+import { CaseModuleSelector } from "./components/CaseModuleSelector";
 import { getAuthClient } from "../lib/auth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
@@ -999,16 +1000,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 </HStack>
 
                 {!isTabletUp ? (
-                  <label className="anv-mobile-module">
-                    <span>Case module</span>
-                    <select value={activeTab} onChange={(event) => setActiveTab(event.target.value)}>
-                      <option value="case-tab">Case &amp; Evidence</option>
-                      <option value="details-tab">Analysis</option>
-                      <option value="bail-tab">Bail Intelligence</option>
-                      <option value="tree-tab">Decision Tree</option>
-                      <option value="courtroom-tab">Courtroom</option>
-                    </select>
-                  </label>
+                  <CaseModuleSelector value={activeTab} onChange={setActiveTab} />
                 ) : <TabList value={activeTab} onChange={setActiveTab} role="tablist" size="md">
                   <Tab
                     value="case-tab"

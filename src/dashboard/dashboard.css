@@ -1121,10 +1121,6 @@
   }
 }
 
-/* Phone navigation keeps every module reachable without a horizontal tab strip. */
-.anv-mobile-module { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 12px; color: var(--color-text-secondary); }
-.anv-mobile-module select { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-background-card); color: var(--color-text-primary); font: inherit; font-size: 14px; }
-.anv-mobile-module select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 @media (max-width: 719px) {
   .anv-case-header .anv-case-heading-serif { font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
@@ -1141,3 +1137,21 @@
 .anv-mobile-evidence-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
 .anv-mobile-evidence-actions :is(button, a) { min-width: 44px; min-height: 44px; }
 .anv-mobile-document:focus-visible, .anv-mobile-assessment summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 4px; }
+
+/* The selector owns focus, typeahead, dismissal and anchored layer motion. */
+.anv-module-picker { min-width: 0; width: 100%; }
+.anv-module-picker [role="combobox"] { min-height: 48px; }
+.anv-module-picker:has([aria-expanded="true"]) { filter: drop-shadow(0 3px 9px color-mix(in srgb, var(--color-accent) 15%, transparent)); }
+.anv-module-value { display: flex; gap: 10px; align-items: center; min-width: 0; font-weight: 600; }
+.anv-module-value svg { color: var(--color-accent); flex-shrink: 0; }
+.anv-module-option { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; min-width: 0; }
+.anv-module-option-icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; color: var(--color-text-secondary); background: color-mix(in srgb, var(--color-text-secondary) 7%, transparent); }
+.anv-module-option-copy { display: flex; flex-direction: column; gap: 3px; white-space: normal; min-width: 0; }
+.anv-module-option-copy strong { font-size: 14px; line-height: 1.3; font-weight: 600; }
+.anv-module-option-copy > span { color: var(--color-text-secondary); font-size: 11px; line-height: 1.4; }
+[role="option"][aria-selected="true"] .anv-module-option-icon { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 15%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .anv-module-picker { transition: filter 180ms ease; }
+  .anv-module-option-icon { transition: color 180ms ease, background 180ms ease, transform 180ms ease; }
+  [role="option"]:hover .anv-module-option-icon { transform: translateY(-1px); }
+}
