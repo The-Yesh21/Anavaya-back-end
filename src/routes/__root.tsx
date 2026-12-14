@@ -27,7 +27,7 @@ import { APP_URL } from "../components/landing/constants";
 // visit. The Preloader removes the <style> once its own curtain is painted (same
 // paper colour, so the handover is invisible), and a timeout removes it too, so a
 // failed bundle can never leave a blank page — the guard fails open.
-const PRELOADER_BOOT = `(function(){var K='anvaya-preloader-seen';var first=true;try{first=sessionStorage.getItem(K)!=='1';}catch(e){first=true;}if(!first)return;var css="html{background:var(--background)}#page-root{visibility:hidden}html::before,html::after{content:'';position:fixed;top:0;bottom:0;width:50%;background:var(--background);z-index:2147483000;pointer-events:none}html::before{left:0;border-right:1px solid rgba(25,46,66,0.45)}html::after{right:0}";var s=document.createElement('style');s.id='anavaya-preloader-curtain';s.textContent=css;document.head.appendChild(s);window.__anavayaPreloaderBoot=true;window.clearTimeout(window.__anavayaPreloaderTimer);window.__anavayaPreloaderTimer=window.setTimeout(function(){if(window.__anavayaPreloaderBoot){var e=document.getElementById('anavaya-preloader-curtain');if(e)e.remove();}},6000);})();`;
+const PRELOADER_BOOT = `(function(){var ua=navigator.userAgent||'';if(navigator.webdriver||/bot|crawl|spider|slurp|googlebot|bingbot|duckduckbot|baiduspider|yandex|facebot|twitterbot|gptbot|claudebot|perplexitybot|lighthouse/i.test(ua))return;var K='anvaya-preloader-seen';var first=true;try{first=sessionStorage.getItem(K)!=='1';}catch(e){first=true;}if(!first)return;var css="html{background:var(--background)}#page-root{visibility:hidden}html::before,html::after{content:'';position:fixed;top:0;bottom:0;width:50%;background:var(--background);z-index:2147483000;pointer-events:none}html::before{left:0;border-right:1px solid rgba(25,46,66,0.45)}html::after{right:0}";var s=document.createElement('style');s.id='anavaya-preloader-curtain';s.textContent=css;document.head.appendChild(s);window.__anavayaPreloaderBoot=true;window.clearTimeout(window.__anavayaPreloaderTimer);window.__anavayaPreloaderTimer=window.setTimeout(function(){if(window.__anavayaPreloaderBoot){var e=document.getElementById('anavaya-preloader-curtain');if(e)e.remove();}},6000);})();`;
 
 const ROOT_TITLE = `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`;
 const LANDING_BASE = import.meta.env["VITE_BASE"] ?? "/";
@@ -115,11 +115,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: ROOT_TITLE },
       { name: "description", content: ROOT_DESCRIPTION },
+      { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
       { name: "author", content: "Anavaya" },
       { name: "theme-color", content: "#192E42" },
       { property: "og:title", content: ROOT_TITLE },
       { property: "og:description", content: ROOT_DESCRIPTION },
       { property: "og:site_name", content: SITE_CONFIG.name },
+      { property: "og:locale", content: "en_IN" },
       { property: "og:type", content: "website" },
       { property: "og:image", content: OG_IMAGE },
       { name: "twitter:card", content: "summary_large_image" },
