@@ -9,6 +9,7 @@ export interface ProgressiveSectionProps {
   className?: string;
   children: ReactNode | (() => ReactNode);
   fallbackTitle?: string;
+  fallbackDescription?: string;
 }
 
 export function ProgressiveSection({
@@ -18,6 +19,7 @@ export function ProgressiveSection({
   className,
   children,
   fallbackTitle,
+  fallbackDescription,
 }: ProgressiveSectionProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoaded, setIsLoaded] = useState(() => SectionLoadBalancer.isLoaded(id));
@@ -74,16 +76,20 @@ export function ProgressiveSection({
         typeof children === "function" ? (children as () => ReactNode)() : children
       ) : (
         <div
-          aria-hidden="true"
           className="mx-auto my-12 flex max-w-4xl flex-col items-center justify-center rounded-2xl border border-border/40 bg-card/20 p-12 text-center backdrop-blur-sm"
           style={{ minHeight: typeof minHeight === "number" ? `${minHeight - 40}px` : minHeight }}
         >
-          <div className="relative mb-4 h-1 w-24 overflow-hidden rounded-full bg-border/60">
+          <div aria-hidden="true" className="relative mb-4 h-1 w-24 overflow-hidden rounded-full bg-border/60">
             <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.8s_infinite] bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
           </div>
           {fallbackTitle && (
-            <p className="text-xs font-medium tracking-widest uppercase text-muted-foreground/60">
+            <h2 className="text-sm font-semibold tracking-widest uppercase text-muted-foreground/80">
               {fallbackTitle}
+            </h2>
+          )}
+          {fallbackDescription && (
+            <p className="mt-2 max-w-xl text-sm text-muted-foreground/75">
+              {fallbackDescription}
             </p>
           )}
         </div>
