@@ -1,0 +1,215 @@
+{
+  "room_id": "08FB",
+  "case_title": "State",
+  "created_at": "2026-11-29T13:19:36",
+  "created_by": "Host",
+  "phase": "Concluded",
+  "status": "ended",
+  "participants": [
+    {
+      "participant_id": "p_d5fba905",
+      "name": "Yesh",
+      "role": "Judge",
+      "joined_at": "2026-11-29T13:19:47"
+    },
+    {
+      "participant_id": "p_748ae1da",
+      "name": "Mobile 4K Witness Cam",
+      "role": "Companion",
+      "joined_at": "2026-11-29T13:20:51"
+    }
+  ],
+  "transcript": [
+    {
+      "timestamp": "2026-11-29T13:19:36",
+      "actor": "System",
+      "role": "system",
+      "kind": "system",
+      "text": "Trial 'State' opened by Host.",
+      "audio_file": "",
+      "last_segment_raw": "",
+      "audio_files": [],
+      "speaker_id": "",
+      "last_segment_at": "",
+      "entry_id": "abe6aebf"
+    },
+    {
+      "timestamp": "2026-11-29T13:19:36",
+      "actor": "System",
+      "role": "system",
+      "kind": "system",
+      "text": "Linked to case ANV-2026-0055 — the court record now has the case file context.",
+      "audio_file": "",
+      "last_segment_raw": "",
+      "audio_files": [],
+      "speaker_id": "",
+      "last_segment_at": "",
+      "entry_id": "b8ceb5be"
+    },
+    {
+      "timestamp": "2026-11-29T13:19:47",
+      "actor": "Yesh",
+      "role": "Presiding Judge",
+      "kind": "system",
+      "text": "Yesh (Presiding Judge) joined the court.",
+      "audio_file": "",
+      "last_segment_raw": "",
+      "audio_files": [],
+      "speaker_id": "",
+      "last_segment_at": "",
+      "entry_id": "faf99601"
+    },
+    {
+      "timestamp": "2026-11-29T13:20:51",
+      "actor": "Mobile 4K Witness Cam",
+      "role": "Companion Camera",
+      "kind": "system",
+      "text": "Mobile 4K Witness Cam (Companion Camera) joined the court.",
+      "audio_file": "",
+      "last_segment_raw": "",
+      "audio_files": [],
+      "speaker_id": "",
+      "last_segment_at": "",
+      "entry_id": "58f07a5b"
+    },
+    {
+      "timestamp": "2026-11-29T13:26:03",
+      "actor": "Yesh",
+      "role": "system",
+      "kind": "system",
+      "text": "The Presiding Judge ended the session. The court stands adjourned.",
+      "audio_file": "",
+      "last_segment_raw": "",
+      "audio_files": [],
+      "speaker_id": "",
+      "last_segment_at": "",
+      "entry_id": "930cd242"
+    }
+  ],
+  "case_id": "ANV-2026-0055",
+  "case_context": {
+    "case_id": "ANV-2026-0055",
+    "title": "E01",
+    "created_at": "2026-11-23T00:31:49",
+    "aggregate_priority": "High",
+    "aggregate_rationale": "Case-level priority High — the Decision Tree run ONCE on the merged features of all 6 analysed document(s) (severity Major, vulnerability High, category Criminal/Violent). Per-document breakdown (detail only, not the decision): E01.pdf (FIR): High; E02.pdf (Other): High; E03.pdf (Other): High; E04.pdf (Other): High; E05.pdf (Other): High; E06.pdf (Other): High.",
+    "case_level_priority": "High",
+    "case_level_rationale": "Case-level priority High — the Decision Tree run ONCE on the merged features of all 6 analysed document(s) (severity Major, vulnerability High, category Criminal/Violent).",
+    "case_level_summary": "This case file brings together 6 documents (FIR, 5 × Other) and is assessed as a single matter of Criminal/Violent with major injury indicated, involving vulnerable parties. The evidence on record consists of “E01.pdf” (FIR; Criminal/Violent; Major severity; assessed High priority); “E02.pdf” (Other; Criminal/Violent; Major severity; assessed High priority); “E03.pdf” (Other; Criminal/Violent; Major severity; assessed High priority); “E04.pdf” (Other; Criminal/Violent; Major severity; assessed High priority); “E05.pdf” (Other; Criminal/Violent; Major severity; assessed High priority); “E06.pdf” (Other; Criminal/Violent; Major severity; assessed High priority). Cross-comparison finds 9 corroborating links between the documents (shared dates, places or parties), which strengthens the consistency of the record. For example, “E01.pdf” and “E02.pdf” share dates and parties.",
+    "case_level_features": {
+      "case_category": "Criminal/Violent",
+      "crime_type": "Violent",
+      "severity": "Major",
+      "vulnerability": "High",
+      "influence": "Low"
+    },
+    "parties": [
+      "Dev Malik",
+      "Nila Sen",
+      "Victim",
+      "Assailant",
+      "Unknown Male",
+      "Records custodian A. Nair",
+      "Mock court"
+    ],
+    "evidence": [
+      {
+        "doc_id": "d_4e7cd559",
+        "filename": "E01.pdf",
+        "doc_type": "FIR",
+        "priority": "High",
+        "category": "Criminal/Violent",
+        "severity": "Major",
+        "summary": "Dev Malik allegedly assaulted Nila Sen by pushing her and blocking her exit. Both parties were injured. The assault is considered major due to the serious injury and hospitalization. The case raises questions under Article 21 (right to life and personal liberty) and Article 14 (equality before law). The relief sought is for Nila Sen to be compensated for her injuries and for Dev Malik to be held accountable for his actions."
+      },
+      {
+        "doc_id": "d_cdd40932",
+        "filename": "E02.pdf",
+        "doc_type": "Other",
+        "priority": "High",
+        "category": "Criminal/Violent",
+        "severity": "Major",
+        "summary": "Dev Malik and Nila Sen alleged assault and bodily injury. Dr. P. Bose confirmed a displaced cheekbone fracture and bruising. The case involves constitutional questions under Article 21 (right to life and personal liberty) and Article 14 (equality before law). The relief sought is for compensation and medical treatment."
+      },
+      {
+        "doc_id": "d_f05dcfc7",
+        "filename": "E03.pdf",
+        "doc_type": "Other",
+        "priority": "High",
+        "category": "Criminal/Violent",
+        "severity": "Major",
+        "summary": "The victim, Dev, reported an assault by an unknown assailant in the west corridor of the building. The scene examiner, S. Menon, inspected the area and identified a fixed bench as the only object seen making contact with the victim's face. The case seeks relief under Article 21 for the victim's right to life and personal liberty."
+      },
+      {
+        "doc_id": "d_6b9a055a",
+        "filename": "E04.pdf",
+        "doc_type": "Other",
+        "priority": "High",
+        "category": "Criminal/Violent",
+        "severity": "Major",
+        "summary": "In this emergency call, Nila Sen reported an assault by an unknown male at the west exit. The assault resulted in bodily injury and required an ambulance. The case involves a violent crime with serious injury, engaging Article 21 of the Constitution."
+      },
+      {
+        "doc_id": "d_fd68da99",
+        "filename": "E05.pdf",
+        "doc_type": "Other",
+        "priority": "High",
+        "category": "Criminal/Violent",
+        "severity": "Major",
+        "summary": "Nila Sen and Dev Malik are involved in an assault case. Nila Sen was allegedly pushed and shoved by Dev Malik, resulting in Dev Malik falling and hitting his face. The case raises questions about the right to life and personal liberty under Article 21 of the Indian Constitution. The incident involves physical harm and is classified under the Criminal/Violent category due to the violent nature of the assault."
+      },
+      {
+        "doc_id": "d_4ae439e6",
+        "filename": "E06.pdf",
+        "doc_type": "Other",
+        "priority": "High",
+        "category": "Criminal/Violent",
+        "severity": "Major",
+        "summary": "The mock trial involves an assault case where the victim, a minor, suffered serious bodily injury. The dispute centers around the custody and accuracy of digital evidence. The parties seek to establish the validity of the evidence and the accuracy of the clock adjustments. This case falls under the Criminal/Violent category as it involves physical harm to a vulnerable victim."
+      }
+    ],
+    "evidence_links": "E01.pdf ↔ E02.pdf: shared dates and parties.\nE01.pdf ↔ E03.pdf: shared dates.\nE01.pdf ↔ E04.pdf: shared parties.\nE01.pdf ↔ E05.pdf: shared parties.\nE02.pdf ↔ E03.pdf: shared dates.\nE02.pdf ↔ E04.pdf: shared parties.\nE02.pdf ↔ E05.pdf: shared parties.\nE03.pdf ↔ E06.pdf: shared parties.\nE04.pdf ↔ E05.pdf: shared parties.",
+    "fact_check_totals": {
+      "contradicted": 0,
+      "consistent": 0,
+      "unverified": 0
+    },
+    "chakshu_sessions": 0,
+    "built_at": "2026-11-29T13:19:36"
+  },
+  "face_summaries": [
+    {
+      "subject": "Yesh",
+      "subject_role": "Presiding Judge",
+      "observer": "Yesh",
+      "analyzed_source": "self",
+      "started_at": "2026-11-29T07:52:29.788Z",
+      "ended_at": "2026-11-29T07:56:03.252Z",
+      "duration_sec": 213,
+      "time_speaking_sec": 69.02,
+      "calm_sec": 0,
+      "peak_index": 0,
+      "mean_index": 0,
+      "end_index": 0,
+      "peak_during_speech": false,
+      "counters": {
+        "eye_squint": 12.07,
+        "brow_raise": 1.01,
+        "lip_press": 0.39,
+        "smile": 1.19
+      },
+      "active_durations": {
+        "eye_squint": 12.07,
+        "brow_raise": 1.01,
+        "lip_press": 0.39,
+        "smile": 1.19
+      },
+      "cue_events": 0,
+      "measurements_version": 2,
+      "visible_sec": 124.21,
+      "cue_observed_sec": 13.47,
+      "blink_count": 2
+    }
+  ],
+  "transcript_enabled": true
+}
