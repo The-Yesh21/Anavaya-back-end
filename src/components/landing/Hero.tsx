@@ -10,7 +10,7 @@ export function Hero() {
   return (
     <section
       id="top"
-      className="snap-section relative isolate justify-center overflow-hidden px-5 pt-24 pb-12 sm:px-8 lg:px-12 lg:pt-24 lg:pb-14"
+      className="snap-section relative isolate justify-center overflow-hidden px-5 pt-24 pb-10 sm:px-8 lg:px-10 lg:pt-24 lg:pb-12"
     >
       {/* Seamless continuous atmospheric scrim keeping headline zone calm and high-contrast */}
       <div
@@ -47,50 +47,29 @@ export function Hero() {
         />
       </div>
 
-      <div className="mx-auto grid w-full max-w-[1360px] items-center gap-10 lg:grid-cols-[minmax(0,0.48fr)_minmax(0,0.52fr)] lg:gap-12 xl:gap-16">
+      <div className="mx-auto grid w-full max-w-[1320px] items-center gap-8 lg:grid-cols-[minmax(0,0.48fr)_minmax(0,0.52fr)] lg:gap-12 xl:gap-14">
         <div className="relative z-10">
-          <Reveal delay={40}>
-            <nav
-              aria-label="Breadcrumb"
-              className="mb-3.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground/80"
-            >
-              <a href="/" className="transition-colors hover:text-foreground">
-                Judicial Dashboard
-              </a>
-              <span aria-hidden="true" className="text-muted-foreground/45">/</span>
-              <span className="font-medium text-foreground/95">Anavaya Overview</span>
-              <span aria-hidden="true" className="text-muted-foreground/45">·</span>
-              <a href="#triage-sandbox" className="transition-colors hover:text-foreground">
-                Triage Sandbox
-              </a>
-              <span aria-hidden="true" className="text-muted-foreground/45">·</span>
-              <a href="#how-priority-is-given" className="transition-colors hover:text-foreground">
-                Decision Logic
-              </a>
-            </nav>
-          </Reveal>
-
-          <Reveal delay={90}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-accent/30 bg-card/65 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] uppercase text-primary backdrop-blur-sm">
+          <Reveal delay={60}>
+            <span className="inline-flex items-center gap-2 rounded-full border border-accent/35 bg-card/75 px-3.5 py-1.5 text-xs font-semibold tracking-[0.14em] uppercase text-primary backdrop-blur-sm">
               <Scale className="h-3.5 w-3.5 text-accent" strokeWidth={1.9} aria-hidden="true" />
               <span>AI-Powered Justice</span>
             </span>
           </Reveal>
 
-          <Reveal delay={150}>
+          <Reveal delay={120}>
             <h1 className="heading-hero mt-4 text-foreground">
               Every Case Matters.
               <span className="sr-only"> Anavaya sorts it.</span>
               <span
                 aria-hidden="true"
-                className="mt-2 block h-14 w-full max-w-[34rem] sm:h-16 md:h-[4.5rem] text-primary"
+                className="mt-2 block h-12 w-full max-w-[32rem] sm:h-14 md:h-[4rem] text-primary"
               >
                 <TechText
                   text="Anavaya sorts it."
                   fontFamily='"Inter Tight", ui-sans-serif, system-ui, sans-serif'
                   fontWeight={700}
-                  fontSize={64}
-                  letterSpacing={-0.03}
+                  fontSize={58}
+                  letterSpacing={-0.025}
                   align="left"
                   color="currentColor"
                   accentColor="#A68B5B"
@@ -100,7 +79,7 @@ export function Hero() {
                   specks={4}
                   sweep={false}
                   intro="type"
-                  introDuration={1.15}
+                  introDuration={1.0}
                   clickKick={true}
                   draggable={true}
                   guides={false}
@@ -109,28 +88,28 @@ export function Hero() {
             </h1>
           </Reveal>
 
-          <Reveal delay={260}>
+          <Reveal delay={200}>
             <p className="body-1 mt-4 max-w-lg text-muted-foreground">
-              Anavaya helps court staff triage filings and review the evidence and decision path behind each priority.
+              Anavaya helps court staff triage incoming filings and inspect the evidence and rule-based decision path behind every priority.
             </p>
           </Reveal>
 
-          <Reveal delay={330}>
-            <div className="mt-7 flex flex-wrap items-center gap-5">
+          <Reveal delay={260}>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <a
-                href={APP_URL}
-                className="group inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-xs transition-all duration-200 hover:bg-primary/90 hover:-translate-y-0.5 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-auto"
+                href="#triage-sandbox"
+                className="group inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-xs transition-all duration-200 hover:bg-primary/90 hover:-translate-y-0.5 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-auto"
               >
-                <span>Try Anavaya Now</span>
+                <span>Try the Simulator</span>
                 <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">
                   →
                 </span>
               </a>
               <a
                 href="#how-priority-is-given"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-border bg-card/70 px-5 py-3 text-sm font-medium text-foreground transition-colors duration-200 hover:border-primary/45 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:w-auto"
               >
-                <span>Inspect Decision Logic</span>
+                <span>Explore Decision Logic</span>
                 <span aria-hidden="true">↓</span>
               </a>
             </div>
