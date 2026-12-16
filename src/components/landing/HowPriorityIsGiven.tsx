@@ -1,15 +1,15 @@
 import { useState } from "react";
 import {
-  FileText,
+  ArrowLeft,
+  ArrowRight,
   BrainCircuit,
-  SlidersHorizontal,
+  Binary,
+  ChevronDown,
+  Code2,
+  FileText,
   GitBranch,
   ShieldCheck,
-  Sparkles,
-  ArrowRight,
-  Code2,
-  Binary,
-  Layers,
+  SlidersHorizontal,
   Terminal,
 } from "lucide-react";
 import { Reveal } from "./Reveal";
@@ -72,22 +72,22 @@ const SCENARIOS: CaseScenario[] = [
         "Nine-year-old child abducted from a public playground by an unknown individual. Immediate police search operation and judicial surveillance mandate required.",
     },
     vectorEncoding: [
-      { feature: "severity_enc", rawValue: "Major", encodedNum: 2, description: "Physical peril / risk to human life" },
-      { feature: "vulnerability_enc", rawValue: "High", encodedNum: 2, description: "Minor child under Bachpan Bachao mandate" },
-      { feature: "influence_enc", rawValue: "Low", encodedNum: 0, description: "Private victim without state institutional power" },
-      { feature: "case_category_enc", rawValue: "Criminal / Violent", encodedNum: 6, description: "Cognizable violent / personal offense" },
-      { feature: "crime_type_enc", rawValue: "Violent Offense", encodedNum: 1, description: "Offense against human body & liberty" },
+      { feature: "severity=Major", rawValue: "Major", encodedNum: 1, description: "One-hot indicator (21 structured binary columns total)" },
+      { feature: "vulnerability=High", rawValue: "High", encodedNum: 1, description: "One-hot minor / vulnerable party column" },
+      { feature: "influence=Low", rawValue: "Low", encodedNum: 1, description: "One-hot party asymmetry indicator" },
+      { feature: "category=Criminal", rawValue: "Criminal", encodedNum: 1, description: "One-hot category indicator (8 trained classes)" },
+      { feature: "tfidf_bigrams (220 cols)", rawValue: "abduction / minor", encodedNum: 241, description: "TF-IDF n-grams complete the 241-feature CART vector" },
     ],
     treeDecision: {
-      rootSplit: "Is Injury Severity > 0.5 (Bodily Peril / Life at Stake)?",
+      rootSplit: "Structured Indicator: severity=Major or vulnerability=High present?",
       rootPassed: true,
-      subSplit: "Is Vulnerability > 1.5 (Child / Indigent / Exploited Subject)?",
+      subSplit: "Child / Personal Liberty Branch Condition Satisfied?",
       subPassed: true,
       leafPriority: "High",
       leafColor: "var(--priority-high)",
       rationale:
-        "Split matched: Severity = Major (2 > 0.5) and Vulnerability = High (2 > 1.5). Under the Bachpan Bachao Andolan doctrine, every hour of delay multiplies fatal risk.",
-      scheduledAction: "Emergency Day-1 Docketing — Scheduled Ahead of 18,400+ Routine Civil Matters",
+        "Split matched: Major harm indicator paired with High vulnerability triggers urgent Tier 1 classification under the trained CART rule path.",
+      scheduledAction: "Priority Day-1 Bench Review — Listed Ahead of Routine Non-Urgent Filings",
     },
   },
   {
@@ -109,24 +109,24 @@ const SCENARIOS: CaseScenario[] = [
         "Commercial dispute over Rs. 45.2 Lakh GST input tax credit penalty imposed without adequate personal hearing under Section 16(2).",
     },
     vectorEncoding: [
-      { feature: "severity_enc", rawValue: "No Injury", encodedNum: 0, description: "Purely financial / monetary claim without bodily peril" },
-      { feature: "vulnerability_enc", rawValue: "Low", encodedNum: 0, description: "Corporate trader with professional legal representation" },
-      { feature: "influence_enc", rawValue: "Medium", encodedNum: 1, description: "State tax assessment agency enforcement" },
-      { feature: "case_category_enc", rawValue: "Excise / Tax", encodedNum: 0, description: "Statutory revenue and tax assessment" },
-      { feature: "crime_type_enc", rawValue: "Non-Violent", encodedNum: 0, description: "Commercial statutory compliance" },
+      { feature: "severity=No Injury", rawValue: "No Injury", encodedNum: 1, description: "One-hot injury severity indicator" },
+      { feature: "vulnerability=Low", rawValue: "Low", encodedNum: 1, description: "Commercial corporate entity indicator" },
+      { feature: "influence=Medium", rawValue: "Medium", encodedNum: 1, description: "State tax assessment agency indicator" },
+      { feature: "category=Excise", rawValue: "Excise / Tax", encodedNum: 1, description: "One-hot category indicator" },
+      { feature: "tfidf_bigrams (220 cols)", rawValue: "gst / assessment", encodedNum: 241, description: "Text features appended to 21 structured columns" },
     ],
     treeDecision: {
-      rootSplit: "Is Injury Severity > 0.5 (Bodily Peril / Life at Stake)?",
+      rootSplit: "Acute Bodily Harm or Minor Vulnerability Flagged?",
       rootPassed: false,
-      subSplit: "Is Vulnerability > 0.5 (Disadvantaged / Undertrial Citizen)?",
+      subSplit: "Custody / Article 21 Detention Indicator Present?",
       subPassed: false,
-      finalSplit: "Is Matter Financial / Tax Authority Imbalance (Influence > 0)?",
+      finalSplit: "Revenue / Institutional Asymmetry Branch Matched?",
       finalPassed: true,
       leafPriority: "Medium",
       leafColor: "var(--priority-medium)",
       rationale:
-        "Severity = No Injury (0 <= 0.5) and Vulnerability = Low (0 <= 0.5). However, significant revenue penalty with regulatory state action warrants accelerated revenue bench hearing.",
-      scheduledAction: "Expedited Commercial Bench — Scheduled in 14-day hearing block",
+        "No physical injury or child vulnerability found, but commercial tax authority dispute assigns Medium priority without displacing acute Tier 1 cases.",
+      scheduledAction: "Supervisory Commercial Bench — Scheduled in 7–14 day window",
     },
   },
   {
@@ -148,24 +148,24 @@ const SCENARIOS: CaseScenario[] = [
         "Civil partition suit seeking permanent injunction to prevent boundary fence construction along 1.2-acre agricultural land pathway.",
     },
     vectorEncoding: [
-      { feature: "severity_enc", rawValue: "No Injury", encodedNum: 0, description: "Zero physical harm, threat, or criminal element" },
-      { feature: "vulnerability_enc", rawValue: "Low", encodedNum: 0, description: "Private landowners with agricultural holdings" },
-      { feature: "influence_enc", rawValue: "Low", encodedNum: 0, description: "Equal standing between private civil litigants" },
-      { feature: "case_category_enc", rawValue: "Property / Land", encodedNum: 5, description: "Private civil immovable property partition" },
-      { feature: "crime_type_enc", rawValue: "Non-Violent", encodedNum: 0, description: "Routine non-violent civil adjudication" },
+      { feature: "severity=No Injury", rawValue: "No Injury", encodedNum: 1, description: "One-hot non-injurious indicator" },
+      { feature: "vulnerability=Low", rawValue: "Low", encodedNum: 1, description: "Equal private property owners" },
+      { feature: "influence=Low", rawValue: "Low", encodedNum: 1, description: "Symmetric civil litigants" },
+      { feature: "category=Property", rawValue: "Property / Land", encodedNum: 1, description: "One-hot category indicator" },
+      { feature: "tfidf_bigrams (220 cols)", rawValue: "boundary / injunction", encodedNum: 241, description: "Text features appended to form 241-feature vector" },
     ],
     treeDecision: {
-      rootSplit: "Is Injury Severity > 0.5 (Bodily Peril / Life at Stake)?",
+      rootSplit: "Acute Bodily Harm or Minor Vulnerability Flagged?",
       rootPassed: false,
-      subSplit: "Is Vulnerability > 0.5 (Disadvantaged / Undertrial Citizen)?",
+      subSplit: "Custody / Article 21 Detention Indicator Present?",
       subPassed: false,
-      finalSplit: "Is Matter Financial / Tax Authority Imbalance (Influence > 0)?",
+      finalSplit: "Revenue / Institutional Asymmetry Branch Matched?",
       finalPassed: false,
       leafPriority: "Low",
       leafColor: "var(--priority-low)",
       rationale:
-        "Severity = No Injury (0 <= 0.5), Vulnerability = Low (0 <= 0.5), and Influence = Equal (0 <= 0). No liberty, constitutional violation, or bodily threat exists.",
-      scheduledAction: "Standard Civil Calendar — Scheduled for regular framing of issues",
+        "No bodily harm, vulnerable party status, or institutional power asymmetry detected. Routed to routine civil adjudication.",
+      scheduledAction: "Standard Civil Calendar — Scheduled in 30–60 day window",
     },
   },
 ];
@@ -174,102 +174,122 @@ const STEPS = [
   {
     num: "01",
     icon: FileText,
-    name: "Legal Dossier Ingestion",
-    engine: "PyMuPDF High-Res Parser",
+    name: "Document Intake & Extraction",
+    engine: "PyMuPDF · pypdf · EasyOCR",
+    input: "FIR / Petition PDF or scan",
+    output: "Clean plain-text exhibit",
     summary:
-      "Raw legal PDF documents (police FIRs, charge sheets, commercial petitions, bail motions) are ingested and decomposed into structured text layers, preserving section citations, dates, and party designations.",
-    highlight: "100% On-Premise · Clean Text Extraction · Strips Formatting Artifacts",
+      "Extracts clean text layers from PDF filings and runs OCR fallback for scanned exhibits while preserving sections and dates.",
+    technicalNote: "Multi-document upload preserves individual exhibit provenance before case-level aggregation.",
   },
   {
     num: "02",
     icon: BrainCircuit,
-    name: "Semantic Fact Extraction",
+    name: "Structured Fact Extraction",
     engine: "Local Ollama · Qwen 2.5 (3B)",
+    input: "Exhibit plain text",
+    output: "5 structured JSON fields",
     summary:
-      "A locally-hosted, offline LLM reads the legal narrative as a judicial clerk. It extracts 5 discrete legal attributes: Injury Severity, Party Vulnerability, Influence Imbalance, Category, and Plain Summary.",
-    highlight: "Strict Invariant: The LLM NEVER predicts priority — it outputs structured JSON only.",
+      "Engine 1 extracts category, offence type, severity, vulnerability, and influence plus a neutral case summary.",
+    technicalNote: "Strict separation boundary: the LLM NEVER predicts priority or outputs legal verdicts.",
   },
   {
     num: "03",
     icon: SlidersHorizontal,
-    name: "Keyword Normalization & Tuning",
-    engine: "Deterministic Rule Classifier",
+    name: "241-Feature Vector Encoding",
+    engine: "OneHotEncoder + TF-IDF + Rules",
+    input: "Normalized case parameters + text",
+    output: "241 numeric CART features",
     summary:
-      "Extracted parameters are tuned by deterministic keyword normalization rules (checking POCSO, Article 21, IPC sections, financial thresholds). Categorical terms are encoded into numeric feature vectors.",
-    highlight: "tune_case_features() · Scikit-Learn LabelEncoders · Discrete Vectorization",
+      "Produces 21 binary OneHotEncoder columns across the 5 categorical parameters plus 220 TF-IDF text n-grams (241 total features).",
+    technicalNote: "Target priority classes use LabelEncoder internally; feature inputs rely on OneHotEncoder + TfidfVectorizer.",
   },
   {
     num: "04",
     icon: GitBranch,
-    name: "CART Decision Tree Triage",
-    engine: "White-Box Scikit-Learn CART",
+    name: "CART Priority Tree",
+    engine: "White-Box scikit-learn CART",
+    input: "241-feature vector",
+    output: "High / Medium / Low + path",
     summary:
-      "The numeric vector navigates the trained CART Decision Tree. Binary branch splits evaluate legal thresholds, terminating at an auditable leaf node that assigns High, Medium, or Low priority.",
-    highlight: "100% Deterministic · Mathematically Explainable · Generates Audit Graph",
+      "Engine 2 evaluates deterministic binary split thresholds down to an inspectable leaf node and records every condition checked.",
+    technicalNote: "100% reproducible: identical extracted parameters produce the exact same priority and branch trace.",
   },
 ];
 
 export function HowPriorityIsGiven() {
   const [activeScenarioId, setActiveScenarioId] = useState<CaseScenarioId>("child-missing");
   const [activeStepTab, setActiveStepTab] = useState<number>(0);
+  const [expandedSteps, setExpandedSteps] = useState<boolean>(false);
 
   const scenario: CaseScenario =
     SCENARIOS.find((s) => s.id === activeScenarioId) ?? (SCENARIOS[0] as CaseScenario);
 
   return (
-    <section className="snap-section relative px-6 py-16 md:px-10 md:py-24">
-      <div className="mx-auto w-full max-w-6xl">
+    <section className="relative px-5 py-14 sm:px-8 lg:px-10 md:py-20">
+      <div className="mx-auto w-full max-w-[1320px]">
         {/* Section Header */}
         <Reveal>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="eyebrow">Triage Mechanism</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/[0.08] px-3 py-0.5 text-xs font-semibold text-primary">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              Two-Engine Architecture
-            </span>
-          </div>
-          <h2 className="heading-section mt-4 max-w-3xl">
+          <span className="eyebrow">Two-Engine Architecture</span>
+          <h2 className="heading-section mt-2 max-w-3xl">
             How Anavaya assigns priority
           </h2>
-          <p className="body-2 prose-justify mt-4 max-w-xl text-muted-foreground">
-            A local language model extracts facts from the filing. The Decision Tree uses those facts to assign priority and records each rule it applies.
+          <p className="body-1 mt-3 max-w-2xl text-muted-foreground">
+            Engine 1 reads and structures case facts using local extraction. Engine 2 evaluates those structured facts deterministically inside a white-box CART decision tree.
           </p>
         </Reveal>
 
         {/* 4-Stage Architectural Pipeline */}
-        <div className="mt-14">
-          <Reveal delay={150}>
-            <div className="flex items-center justify-between">
+        <div className="mt-10">
+          <Reveal delay={90}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">Pipeline Walkthrough</p>
-                <h3 className="font-display mt-1 text-2xl font-bold">From filing to priority</h3>
+                <h3 className="font-display text-xl font-bold text-foreground">From filing to priority</h3>
               </div>
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Layers className="h-3.5 w-3.5 text-primary" /> Step-by-step verified
-              </span>
+              <button
+                type="button"
+                aria-expanded={expandedSteps}
+                onClick={() => setExpandedSteps((v) => !v)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-primary hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span>{expandedSteps ? "Hide implementation notes" : "Show implementation notes"}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${expandedSteps ? "rotate-180" : ""}`} aria-hidden="true" />
+              </button>
             </div>
           </Reveal>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step, idx) => {
               const Icon = step.icon;
               return (
-                <Reveal key={step.num} delay={200 + idx * 75}>
-                  <div className="glass-panel group relative flex h-full flex-col justify-between rounded-xl border border-border/80 bg-surface/60 p-5 transition-all duration-300 hover:border-primary/60 hover:bg-surface hover:shadow-lg">
+                <Reveal key={step.num} delay={120 + idx * 60}>
+                  <div className="glass-panel flex h-full flex-col justify-between rounded-xl border border-border p-5">
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-primary/80">STEP {step.num}</span>
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-primary/20 bg-primary/[0.08] text-primary transition-transform duration-300 group-hover:scale-110">
-                          <Icon className="h-4.5 w-4.5" strokeWidth={1.8} />
+                        <span className="font-mono text-xs font-bold text-primary">STEP {step.num}</span>
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/25 bg-primary/[0.08] text-primary">
+                          <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
                         </span>
                       </div>
-                      <h4 className="font-display mt-3 text-lg font-bold text-foreground">{step.name}</h4>
-                      <p className="mt-0.5 font-mono text-[0.75rem] font-semibold text-primary/90">{step.engine}</p>
-                      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{step.summary}</p>
+                      <h4 className="font-display mt-3 text-base font-bold text-foreground">{step.name}</h4>
+                      <p className="mt-0.5 font-mono text-xs text-primary/90">{step.engine}</p>
+                      <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-muted-foreground">{step.summary}</p>
+                      {expandedSteps && (
+                        <p className="mt-2.5 rounded-lg border border-border/70 bg-surface/60 p-2.5 text-xs text-muted-foreground">
+                          {step.technicalNote}
+                        </p>
+                      )}
                     </div>
-                    <div className="mt-4 border-t border-border/50 pt-3">
-                      <span className="text-[0.7rem] font-medium text-foreground/80">{step.highlight}</span>
-                    </div>
+                    <dl className="mt-4 space-y-1 border-t border-border/60 pt-3 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Input:</dt>
+                        <dd className="font-medium text-foreground text-right">{step.input}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted-foreground">Output:</dt>
+                        <dd className="font-medium text-primary text-right">{step.output}</dd>
+                      </div>
+                    </dl>
                   </div>
                 </Reveal>
               );
@@ -277,32 +297,36 @@ export function HowPriorityIsGiven() {
           </div>
         </div>
 
-        {/* Interactive "Trace a Case" Real Inspection Terminal */}
-        <div className="mt-16">
-          <Reveal delay={250}>
-            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        {/* Interactive "Trace a sample case" Real Inspection Terminal */}
+        <div className="mt-14">
+          <Reveal delay={180}>
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-primary">Interactive Inspection</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">Interactive Inspection</p>
                 <h3 className="font-display mt-1 text-2xl sm:text-3xl font-bold">
                   Trace a sample case
                 </h3>
                 <p className="mt-1.5 text-sm text-muted-foreground">
-                  Choose a case and follow it from the filing to the final decision.
+                  Step through how a sample filing moves from raw text into a priority decision.
                 </p>
               </div>
 
               {/* Scenario Switcher Tabs */}
-              <div className="inline-flex rounded-xl border border-border bg-surface-strong/50 p-1">
+              <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-1">
                 {SCENARIOS.map((sc) => {
                   const active = sc.id === activeScenarioId;
                   return (
                     <button
                       key={sc.id}
                       type="button"
-                      onClick={() => setActiveScenarioId(sc.id)}
-                      className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                      aria-pressed={active}
+                      onClick={() => {
+                        setActiveScenarioId(sc.id);
+                        setActiveStepTab(0);
+                      }}
+                      className={`min-h-9 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                         active
-                          ? "bg-primary text-primary-foreground shadow-xs"
+                          ? "bg-primary text-primary-foreground"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -315,43 +339,44 @@ export function HowPriorityIsGiven() {
           </Reveal>
 
           {/* Interactive Inspection Workspace Card */}
-          <div className="glass-panel mt-6 overflow-hidden rounded-2xl border border-border/80 bg-surface/80 shadow-xl">
-            {/* Case Header Meta */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-surface-strong/30 px-6 py-4">
+          <div className="glass-panel mt-5 overflow-hidden rounded-xl border border-border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface/50 px-5 py-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[0.75rem] font-bold text-primary">
+                <span className="inline-flex items-center rounded-md border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                   {scenario.court}
                 </span>
-                <h4 className="font-display mt-1 text-lg font-bold text-foreground">{scenario.title}</h4>
+                <h4 className="font-display mt-1 text-base sm:text-lg font-bold text-foreground">{scenario.title}</h4>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-muted-foreground">Computed Priority:</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Priority decision:</span>
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider shadow-xs"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider"
                   style={{
-                    backgroundColor: `color-mix(in oklab, ${scenario.treeDecision.leafColor} 18%, transparent)`,
+                    backgroundColor: `color-mix(in oklab, ${scenario.treeDecision.leafColor} 16%, transparent)`,
                     color: scenario.treeDecision.leafColor,
-                    borderColor: scenario.treeDecision.leafColor,
-                    borderWidth: "1px",
+                    border: `1px solid ${scenario.treeDecision.leafColor}`,
                   }}
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: scenario.treeDecision.leafColor }}
-                  />
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: scenario.treeDecision.leafColor }} aria-hidden="true" />
                   {scenario.treeDecision.leafPriority} Priority
                 </span>
               </div>
             </div>
 
-            {/* Stepper Stage Tabs */}
-            <div className="border-b border-border/60 bg-surface/50 px-6 pt-3">
-              <div className="flex gap-2 overflow-x-auto pb-3">
+            {/* Progress indicator & Stepper Tabs */}
+            <div className="border-b border-border bg-surface/30 px-5 pt-3 pb-3">
+              <div className="mb-2.5 h-1 w-full overflow-hidden rounded-full bg-border/60" aria-hidden="true">
+                <div
+                  className="h-full bg-primary transition-all duration-200"
+                  style={{ width: `${((activeStepTab + 1) / 4) * 100}%` }}
+                />
+              </div>
+              <div className="flex gap-2 overflow-x-auto">
                 {[
-                  { idx: 0, label: "1. Raw Case Brief", icon: FileText },
-                  { idx: 1, label: "2. Ollama Qwen Extraction", icon: BrainCircuit },
-                  { idx: 2, label: "3. Vector Normalization", icon: Binary },
-                  { idx: 3, label: "4. Decision Tree Verdict", icon: GitBranch },
+                  { idx: 0, label: "1. Raw case brief", icon: FileText },
+                  { idx: 1, label: "2. Structured extraction", icon: BrainCircuit },
+                  { idx: 2, label: "3. Feature normalization", icon: Binary },
+                  { idx: 3, label: "4. Priority decision", icon: GitBranch },
                 ].map((tab) => {
                   const Icon = tab.icon;
                   const active = activeStepTab === tab.idx;
@@ -360,14 +385,14 @@ export function HowPriorityIsGiven() {
                       key={tab.idx}
                       type="button"
                       onClick={() => setActiveStepTab(tab.idx)}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-200 ${
+                      className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                         active
-                          ? "border-primary bg-primary/15 text-primary shadow-xs"
-                          : "border-border/60 bg-surface hover:border-border hover:text-foreground text-muted-foreground"
+                          ? "border-primary bg-primary/[0.12] text-primary"
+                          : "border-border bg-card text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
-                      {tab.label}
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{tab.label}</span>
                     </button>
                   );
                 })}
@@ -375,42 +400,30 @@ export function HowPriorityIsGiven() {
             </div>
 
             {/* Stage Body Details */}
-            <div className="p-6">
-              {/* Tab 0: Raw Case Text */}
+            <div className="p-5 sm:p-6">
               {activeStepTab === 0 && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span className="font-mono flex items-center gap-1.5">
-                      <Terminal className="h-3.5 w-3.5 text-primary" /> INGESTION LAYER · TEXT EXTRACT
+                      <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> INGESTION LAYER · TEXT EXTRACT
                     </span>
-                    <span>Preserved Legal Syntax</span>
+                    <span>PyMuPDF / pypdf extraction</span>
                   </div>
-                  <div className="rounded-xl border border-border/70 bg-background/60 p-4 font-mono text-xs sm:text-[0.8125rem] leading-relaxed text-foreground/90">
+                  <div className="rounded-xl border border-border bg-background p-4 font-mono text-xs sm:text-sm leading-relaxed text-foreground">
                     <p>{scenario.rawText}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground pt-2">
-                    <span>Cleaned via PyMuPDF · Whitespace &amp; punctuation normalized</span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveStepTab(1)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-primary font-semibold hover:underline"
-                    >
-                      Next: See Qwen 2.5 Extraction <ArrowRight className="h-3 w-3" />
-                    </button>
                   </div>
                 </div>
               )}
 
-              {/* Tab 1: Ollama Qwen Structured JSON */}
               {activeStepTab === 1 && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span className="font-mono flex items-center gap-1.5">
-                      <Code2 className="h-3.5 w-3.5 text-primary" /> LOCAL OLLAMA INFERENCE · JSON OUTPUT
+                      <Code2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> LOCAL OLLAMA · STRUCTURED EXTRACTION
                     </span>
-                    <span className="text-primary font-semibold">Strict Rule: Zero Priority Output</span>
+                    <span className="text-primary font-semibold">Strict Rule: Never Outputs Priority</span>
                   </div>
-                  <div className="overflow-x-auto rounded-xl border border-border/70 bg-background/80 p-4 font-mono text-xs text-foreground/90">
+                  <div className="overflow-x-auto rounded-xl border border-border bg-background p-4 font-mono text-xs leading-relaxed text-foreground">
                     <pre className="whitespace-pre-wrap">
 {`{
   "main_parties": "${scenario.qwenExtraction.main_parties}",
@@ -423,166 +436,120 @@ export function HowPriorityIsGiven() {
 }`}
                     </pre>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground pt-2">
-                    <span>Prompt-constrained JSON schema · Executed on GPU in ~1.2 seconds</span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveStepTab(2)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-primary font-semibold hover:underline"
-                    >
-                      Next: See Vector Normalization <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
                 </div>
               )}
 
-              {/* Tab 2: Vector Normalization */}
               {activeStepTab === 2 && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span className="font-mono flex items-center gap-1.5">
-                      <Binary className="h-3.5 w-3.5 text-primary" /> tune_case_features() · DISCRETE ENCODING
+                      <Binary className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> OneHotEncoder (21 cols) + TF-IDF (220 cols)
                     </span>
-                    <span>Ready for CART Matrix Input</span>
+                    <span>Total Vector Width: 241 Features</span>
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-border/70">
+                  <div className="overflow-x-auto rounded-xl border border-border">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-border/70 bg-surface-strong/40 font-mono text-muted-foreground">
+                      <thead className="border-b border-border bg-surface font-mono text-muted-foreground">
                         <tr>
-                          <th className="p-3">Feature Name</th>
-                          <th className="p-3">Extracted Label</th>
-                          <th className="p-3">Discrete Vector (x_i)</th>
-                          <th className="p-3 hidden sm:table-cell">Statutory Normalization Rule</th>
+                          <th className="px-3.5 py-2.5">Feature Slice</th>
+                          <th className="px-3.5 py-2.5">Extracted Value</th>
+                          <th className="px-3.5 py-2.5 text-right">Value / Width</th>
+                          <th className="px-3.5 py-2.5">Role in 241-Feature Matrix</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border/60 bg-background/50 font-mono">
+                      <tbody className="divide-y divide-border/70">
                         {scenario.vectorEncoding.map((v) => (
-                          <tr key={v.feature} className="hover:bg-surface/50">
-                            <td className="p-3 font-semibold text-primary">{v.feature}</td>
-                            <td className="p-3 text-foreground">{v.rawValue}</td>
-                            <td className="p-3">
-                              <span className="inline-flex items-center rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 font-bold text-primary">
-                                {v.encodedNum}
-                              </span>
-                            </td>
-                            <td className="p-3 text-muted-foreground hidden sm:table-cell font-sans">
-                              {v.description}
-                            </td>
+                          <tr key={v.feature} className="hover:bg-surface/40">
+                            <td className="px-3.5 py-2.5 font-mono font-medium text-primary">{v.feature}</td>
+                            <td className="px-3.5 py-2.5 text-foreground">{v.rawValue}</td>
+                            <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-foreground">{v.encodedNum}</td>
+                            <td className="px-3.5 py-2.5 text-muted-foreground">{v.description}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground pt-2">
-                    <span>Mathematical input vector $X = [{scenario.vectorEncoding.map((v) => v.encodedNum).join(", ")}]$</span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveStepTab(3)}
-                      className="inline-flex cursor-pointer items-center gap-1 text-primary font-semibold hover:underline"
-                    >
-                      Next: See Decision Tree Branching <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
                 </div>
               )}
 
-              {/* Tab 3: CART Decision Tree Verdict */}
               {activeStepTab === 3 && (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span className="font-mono flex items-center gap-1.5">
-                      <GitBranch className="h-3.5 w-3.5 text-primary" /> CART DECISION TREE · EXPLAINABLE TRAVERSAL
+                      <GitBranch className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> CART DECISION TREE · DETERMINISTIC TRACE
                     </span>
-                    <span>Model: priority_classifier.pkl</span>
+                    <span>241-Feature Classifier</span>
                   </div>
 
-                  {/* Flowchart Steps */}
                   <div className="grid gap-3 sm:grid-cols-3">
-                    {/* Node 1 */}
-                    <div
-                      className={`rounded-xl border p-4 transition-all duration-300 ${
-                        scenario.treeDecision.rootPassed
-                          ? "border-primary/60 bg-primary/[0.08]"
-                          : "border-border/80 bg-surface/50"
-                      }`}
-                    >
-                      <span className="font-mono text-[0.7rem] uppercase text-muted-foreground">Decision Node 0</span>
-                      <p className="font-display mt-1 text-sm font-bold text-foreground">
-                        {scenario.treeDecision.rootSplit}
-                      </p>
-                      <div className="mt-3 flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold ${
-                            scenario.treeDecision.rootPassed
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {scenario.treeDecision.rootPassed ? "Branch Taken: YES (True)" : "Branch Taken: NO (False)"}
-                        </span>
-                      </div>
+                    <div className={`rounded-xl border p-4 ${scenario.treeDecision.rootPassed ? "border-primary bg-primary/[0.08]" : "border-border bg-surface/50"}`}>
+                      <span className="font-mono text-xs uppercase text-muted-foreground">Node 0</span>
+                      <p className="font-display mt-1 text-sm font-bold text-foreground">{scenario.treeDecision.rootSplit}</p>
+                      <span className={`mt-3 inline-block rounded px-2 py-0.5 text-xs font-semibold ${scenario.treeDecision.rootPassed ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground border border-border"}`}>
+                        {scenario.treeDecision.rootPassed ? "YES" : "NO"}
+                      </span>
                     </div>
 
-                    {/* Node 2 */}
-                    <div
-                      className={`rounded-xl border p-4 transition-all duration-300 ${
-                        scenario.treeDecision.subPassed
-                          ? "border-primary/60 bg-primary/[0.08]"
-                          : "border-border/80 bg-surface/50"
-                      }`}
-                    >
-                      <span className="font-mono text-[0.7rem] uppercase text-muted-foreground">Decision Node 1</span>
-                      <p className="font-display mt-1 text-sm font-bold text-foreground">
-                        {scenario.treeDecision.subSplit}
-                      </p>
-                      <div className="mt-3 flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold ${
-                            scenario.treeDecision.subPassed
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          {scenario.treeDecision.subPassed ? "Branch Taken: YES (True)" : "Branch Taken: NO (False)"}
-                        </span>
-                      </div>
+                    <div className={`rounded-xl border p-4 ${scenario.treeDecision.subPassed ? "border-primary bg-primary/[0.08]" : "border-border bg-surface/50"}`}>
+                      <span className="font-mono text-xs uppercase text-muted-foreground">Node 1</span>
+                      <p className="font-display mt-1 text-sm font-bold text-foreground">{scenario.treeDecision.subSplit}</p>
+                      <span className={`mt-3 inline-block rounded px-2 py-0.5 text-xs font-semibold ${scenario.treeDecision.subPassed ? "bg-primary text-primary-foreground" : "bg-surface text-muted-foreground border border-border"}`}>
+                        {scenario.treeDecision.subPassed ? "YES" : "NO"}
+                      </span>
                     </div>
 
-                    {/* Leaf Node */}
                     <div
-                      className="rounded-xl border p-4 shadow-sm"
+                      className="rounded-xl border p-4"
                       style={{
                         borderColor: scenario.treeDecision.leafColor,
-                        backgroundColor: `color-mix(in oklab, ${scenario.treeDecision.leafColor} 12%, transparent)`,
+                        backgroundColor: `color-mix(in oklab, ${scenario.treeDecision.leafColor} 10%, transparent)`,
                       }}
                     >
-                      <span className="font-mono text-[0.7rem] uppercase font-bold text-foreground/80">
-                        Final Leaf Node
-                      </span>
+                      <span className="font-mono text-xs uppercase text-foreground">Final Leaf</span>
                       <p className="font-display mt-1 text-lg font-bold" style={{ color: scenario.treeDecision.leafColor }}>
                         {scenario.treeDecision.leafPriority} Priority
                       </p>
-                      <div className="mt-2 text-xs text-foreground/90 font-medium">
-                        {scenario.treeDecision.scheduledAction}
-                      </div>
+                      <p className="mt-2 text-xs text-foreground/85">{scenario.treeDecision.scheduledAction}</p>
                     </div>
                   </div>
 
-                  {/* Judicial Rationale Box */}
-                  <div className="rounded-xl border border-border/80 bg-surface-strong/30 p-4">
-                    <div className="flex items-center gap-2 text-xs font-bold text-primary uppercase tracking-wider">
-                      <ShieldCheck className="h-4 w-4" /> Constitutional &amp; Mathematical Rationale
+                  <div className="rounded-xl border border-border bg-surface/50 p-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                      <span>Decision Path Rationale</span>
                     </div>
-                    <p className="mt-2 text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                    <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
                       {scenario.treeDecision.rationale}
                     </p>
                   </div>
                 </div>
               )}
+
+              {/* Consistent Previous / Next Step Controls */}
+              <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
+                <button
+                  type="button"
+                  disabled={activeStepTab === 0}
+                  onClick={() => setActiveStepTab((t) => Math.max(0, t - 1))}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-xs font-medium text-foreground transition-colors hover:border-primary/45 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Previous</span>
+                </button>
+                <span className="text-xs text-muted-foreground">Stage {activeStepTab + 1} of 4</span>
+                <button
+                  type="button"
+                  disabled={activeStepTab === 3}
+                  onClick={() => setActiveStepTab((t) => Math.min(3, t + 1))}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/[0.1] px-3.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span>Next</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-
       </div>
     </section>
   );
