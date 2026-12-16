@@ -276,9 +276,36 @@ export async function deleteCourtroomSession(roomId: string): Promise<void> {
   }
 }
 
-export async function buildInviteUrl(roomId: string): Promise<string> {
+const COURTROOM_ORIGIN_STORAGE_KEY = "anavaya-courtroom-gpu-origin";
+
+export function getStoredCourtroomOrigin(): string {
+  try {
+    return (localStorage.getItem(COURTROOM_ORIGIN_STORAGE_KEY) || "").trim().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredCourtroomOrigin(origin: string): void {
+  try {
+    const cleaned = (origin || "").trim().replace(/\/+$/, "");
+    if (cleaned) localStorage.setItem(COURTROOM_ORIGIN_STORAGE_KEY, cleaned);
+    else localStorage.removeItem(COURTROOM_ORIGIN_STORAGE_KEY);
+  } catch {
+    // Ignore storage quota / private mode issues.
+  }
+}
+
+export function courtroomRoomHref(roomId: string, overrideOrigin?: string): string {
+  const origin = (overrideOrigin ?? getStoredCourtroomOrigin()).trim().replace(/\/+$/, "");
+  const path = `/court/${encodeURIComponent(roomId)}`;
+  return origin ? `${origin}${path}` : path;
+}
+
+export async function buildInviteUrl(roomId: string, overrideOrigin?: string): Promise<string> {
+  const origin = (overrideOrigin ?? getStoredCourtroomOrigin()).trim().replace(/\/+$/, "");
   const roomUrl = `/court/${encodeURIComponent(roomId)}`;
-  return window.location.origin + roomUrl;
+  return (origin || window.location.origin) + roomUrl;
 }
 
 export async function warmupOllama(): Promise<void> {
@@ -289,6 +316,31 @@ export async function warmupOllama(): Promise<void> {
   }
 }
 
+function mapGpuResponse(gpu: {
+  gpu_available?: boolean;
+  gpu_name?: string | null;
+  gpu?: string | null;
+  daemon_running?: boolean;
+  ollama_reachable?: boolean;
+  llm_enabled?: boolean;
+  llm_mode?: string;
+  model?: string;
+  ollama_url?: string;
+  courtroom_url?: string;
+}): SystemStatusInfo {
+  const remoteCourtroom = (gpu.courtroom_url || getStoredCourtroomOrigin() || "").trim().replace(/\/+$/, "");
+  return {
+    gpuAvailable: Boolean(gpu.gpu_available ?? gpu.gpu),
+    gpuName: gpu.gpu_name ?? gpu.gpu ?? undefined,
+    ollamaRunning: Boolean(gpu.daemon_running ?? gpu.ollama_reachable),
+    llmEnabled: Boolean(gpu.llm_enabled ?? gpu.llm_mode === "enabled"),
+    modelName: gpu.model || "qwen2.5:3b",
+    offlineMode: false,
+    ollamaUrl: gpu.ollama_url || "http://localhost:11434",
+    courtroomUrl: remoteCourtroom || undefined,
+  };
+}
+
 export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
   const fallback: SystemStatusInfo = {
     gpuAvailable: false,
@@ -296,33 +348,40 @@ export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
     llmEnabled: false,
     modelName: "qwen2.5:3b",
     offlineMode: true,
+    ollamaUrl: "http://localhost:11434",
+    courtroomUrl: getStoredCourtroomOrigin() || undefined,
   };
   try {
     const gpuRes = await fetch("/api/gpu-status", { cache: "no-store" });
     if (!gpuRes.ok) {
       return fallback;
     }
-    const gpu = (await gpuRes.json()) as {
-      gpu_available?: boolean;
-      gpu_name?: string | null;
-      gpu?: string | null;
-      daemon_running?: boolean;
-      ollama_reachable?: boolean;
-      llm_enabled?: boolean;
-      llm_mode?: string;
-      model?: string;
-    };
-    return {
-      gpuAvailable: Boolean(gpu.gpu_available ?? gpu.gpu),
-      gpuName: gpu.gpu_name ?? gpu.gpu ?? undefined,
-      ollamaRunning: Boolean(gpu.daemon_running ?? gpu.ollama_reachable),
-      llmEnabled: Boolean(gpu.llm_enabled ?? gpu.llm_mode === "enabled"),
-      modelName: gpu.model || "qwen2.5:3b",
-      offlineMode: false,
-    };
+    const gpu = (await gpuRes.json()) as Parameters<typeof mapGpuResponse>[0];
+    return mapGpuResponse(gpu);
   } catch {
     return fallback;
   }
+}
+
+export async function updateGpuConfig(payload: {
+  ollamaUrl?: string;
+  courtroomUrl?: string;
+}): Promise<SystemStatusInfo> {
+  const res = await fetch("/api/gpu-config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ollama_url: payload.ollamaUrl,
+      courtroom_url: payload.courtroomUrl,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+    throw new Error((err as { detail?: string }).detail || `Failed to save GPU link (HTTP ${res.status})`);
+  }
+  const gpu = (await res.json()) as Parameters<typeof mapGpuResponse>[0];
+  setStoredCourtroomOrigin(payload.courtroomUrl ?? gpu.courtroom_url ?? "");
+  return mapGpuResponse(gpu);
 }
 
 /**

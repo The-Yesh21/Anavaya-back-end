@@ -85,6 +85,7 @@ import { BailIntelligenceTab } from "./components/BailIntelligenceTab";
 import { DecisionTreeTab } from "./components/DecisionTreeTab";
 import { CourtroomTab } from "./components/CourtroomTab";
 import { CaseChatDrawer } from "./components/CaseChatDrawer";
+import { GpuLinkForm } from "./components/GpuLinkForm";
 import { DocketBreakdownCard, type BreakdownSegment } from "./components/MagicWidgets";
 import {
   CreateCaseDialog,
@@ -700,7 +701,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                     label="Local AI Engine Status"
                     placement="below"
                     alignment="end"
-                    width={280}
+                    width={360}
                     padding={4}
                     content={
                       <VStack gap={3}>
@@ -726,6 +727,13 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                             <Text type="supporting" weight="medium">CART Rules Only</Text>
                           </HStack>
                         </VStack>
+                        <Divider />
+                        <GpuLinkForm
+                          systemStatus={systemStatus}
+                          onStatusUpdated={setSystemStatus}
+                          focusMode="both"
+                          compact
+                        />
                       </VStack>
                     }
                   >
@@ -1102,6 +1110,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 sessions={courtrooms}
                 isLoading={isLoadingRooms}
                 onRefresh={refreshCourtrooms}
+                systemStatus={systemStatus}
+                onStatusUpdated={setSystemStatus}
               />
             )
           }
@@ -1135,6 +1145,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
         casePriority={activePriority}
         modelName={systemStatus.modelName}
         offlineMode={offlineMode}
+        systemStatus={systemStatus}
+        onStatusUpdated={setSystemStatus}
       />
 
       <CommandPalette

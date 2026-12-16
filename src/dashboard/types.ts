@@ -422,6 +422,8 @@ export interface SystemStatusInfo {
   llmEnabled: boolean;
   modelName: string;
   offlineMode: boolean;
+  ollamaUrl?: string | undefined;
+  courtroomUrl?: string | undefined;
 }
 
 export interface ChatTurn {
