@@ -436,9 +436,13 @@ export function DecisionTreeTab({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hudState, setHudState] = useState<PlaybackHudState>({
     phase: "scene1_reveal",
+    evalStage: "reveal",
     stepIndex: 0,
     totalSteps: Math.max(1, activePathSteps.length),
     ruleLabel: activePathSteps[0]?.condition || "Initializing root rule",
+    thoughtTitle: "Inspecting Root Case Rule",
+    thoughtReason: "Preparing the case decision trace across the CART tree.",
+    featureBadge: "CART Trace",
     isComplete: false,
   });
 

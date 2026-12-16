@@ -7,6 +7,7 @@ import {
   computeMatchedCameraFor2DView,
   sampleChoreographyAtTime,
   type ScenePhase,
+  type ThoughtStage,
   type TreeChoreographyScript,
   type TreeGraphEdgeInput,
   type TreeGraphNodeInput,
@@ -17,9 +18,13 @@ import { getInstitutionalPalette, TreeStage3D } from "./TreeStageBuilder";
 
 export interface PlaybackHudState {
   phase: ScenePhase;
+  evalStage: ThoughtStage;
   stepIndex: number;
   totalSteps: number;
   ruleLabel: string;
+  thoughtTitle: string;
+  thoughtReason: string;
+  featureBadge: string;
   isComplete: boolean;
 }
 
@@ -55,15 +60,34 @@ function phaseBadgeText(phase: ScenePhase): string {
     case "scene1_reveal":
       return "Scene 1 · Establishing 3D Model";
     case "scene2_evaluate":
-      return "Scene 2 · Rule & Branch Check";
+      return "Scene 2 · Feature & Branch Check";
     case "scene2_walk":
       return "Scene 2 · Traversing Route";
     case "scene4_terminal":
-      return "Scene 4 · Terminal Verdict";
+      return "Scene 4 · Priority Outcome";
     case "scene5_flatten":
       return "Scene 5 · Aligning to 2D";
     default:
       return "Complete";
+  }
+}
+
+function thoughtStageLabel(stage: ThoughtStage): string {
+  switch (stage) {
+    case "reveal":
+      return "Model Intro";
+    case "inspect":
+      return "Inspecting Feature";
+    case "reject":
+      return "Rejecting Path";
+    case "accept":
+      return "Picking Path";
+    case "walk":
+      return "Moving to Next Node";
+    case "terminal":
+      return "Priority Leaf";
+    default:
+      return "2D Handover";
   }
 }
 
@@ -85,12 +109,17 @@ export function Tree3DViewport({
   onFallbackTo2D,
 }: Tree3DViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const thoughtRef = useRef<HTMLDivElement>(null);
   const [overlayAlpha, setOverlayAlpha] = useState(1);
   const [hudOverlay, setHudOverlay] = useState<PlaybackHudState>({
     phase: "scene1_reveal",
+    evalStage: "reveal",
     stepIndex: 0,
     totalSteps: Math.max(1, activePathSteps.length),
     ruleLabel: activePathSteps[0]?.condition || "Initializing root decision",
+    thoughtTitle: "Inspecting Root Case Rule",
+    thoughtReason: "Preparing the case decision trace across the CART tree.",
+    featureBadge: "CART Trace",
     isComplete: false,
   });
 
@@ -208,9 +237,10 @@ export function Tree3DViewport({
     const sentinel = new SentinelCharacter(0.56);
     scene.add(sentinel.root);
 
-    // Smooth camera state
+    // Smooth camera state & reusable 3D->2D projection scratch vector
     const curCamPos = new THREE.Vector3();
     const curLookAt = new THREE.Vector3();
+    const projectedHead = new THREE.Vector3();
     let camInitialized = false;
     let lastDispatchedKey = "";
     let lastTimestamp = performance.now();
@@ -295,19 +325,50 @@ export function Tree3DViewport({
         controls.update();
       }
 
+      // Project 3D anchor cleanly above Sentinel's head into viewport pixels without React re-renders
+      const thoughtEl = thoughtRef.current;
+      if (thoughtEl) {
+        const vw = Math.max(200, host.clientWidth);
+        const vh = Math.max(200, host.clientHeight);
+        camera.updateMatrixWorld();
+        projectedHead.set(frame.characterPos.x, frame.characterPos.y, frame.characterPos.z + 0.92);
+        projectedHead.project(camera);
+        const inFront =
+          projectedHead.z >= -1 &&
+          projectedHead.z <= 1 &&
+          frame.characterOpacity > 0.14 &&
+          frame.phase !== "scene5_flatten" &&
+          frame.phase !== "complete";
+        if (inFront) {
+          const halfBubble = Math.min(176, vw * 0.42);
+          const rawX = (projectedHead.x * 0.5 + 0.5) * vw;
+          const rawY = (-projectedHead.y * 0.5 + 0.5) * vh - 12;
+          const clampedX = Math.max(halfBubble + 12, Math.min(vw - halfBubble - 12, rawX));
+          const clampedY = Math.max(132, Math.min(vh - 96, rawY));
+          thoughtEl.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+          thoughtEl.style.opacity = String(Math.min(1, frame.characterOpacity));
+        } else {
+          thoughtEl.style.opacity = "0";
+        }
+      }
+
       // Reduce shadow opacity cleanly during Scene 5 so 3D vanishes imperceptibly into 2D
       keyLight.intensity = (palette.isDark ? 1.15 : 1.1) * (1 - frame.flattenProgress * 0.7);
       hemi.intensity = (palette.isDark ? 0.85 : 0.95) + frame.flattenProgress * 0.35;
 
-      // Dispatch throttled discrete HUD update ONLY when step/phase changes
-      const hudKey = `${frame.phase}:${frame.activeStepIndex}:${frame.activeRuleLabel}`;
+      // Dispatch throttled discrete HUD update ONLY when step, evaluation stage, or phase changes
+      const hudKey = `${frame.phase}:${frame.evalStage}:${frame.activeStepIndex}:${frame.activeRuleLabel}`;
       if (hudKey !== lastDispatchedKey) {
         lastDispatchedKey = hudKey;
         const hud: PlaybackHudState = {
           phase: frame.phase,
+          evalStage: frame.evalStage,
           stepIndex: frame.activeStepIndex,
           totalSteps: script.routeNodeIds.length,
           ruleLabel: frame.activeRuleLabel,
+          thoughtTitle: frame.thoughtTitle,
+          thoughtReason: frame.thoughtReason,
+          featureBadge: frame.featureBadge,
           isComplete: frame.phase === "complete",
         };
         setHudOverlay(hud);
@@ -376,12 +437,29 @@ export function Tree3DViewport({
       data-phase={hudOverlay.phase}
     >
       <div ref={hostRef} className="decision-3d-canvas-host" />
+      <div
+        ref={thoughtRef}
+        className="decision-3d-thought"
+        data-stage={hudOverlay.evalStage}
+        aria-hidden="true"
+      >
+        <div className="decision-3d-thought-head">
+          <span className="decision-3d-thought-stage">
+            {thoughtStageLabel(hudOverlay.evalStage)}
+          </span>
+          <span className="decision-3d-thought-badge">{hudOverlay.featureBadge}</span>
+        </div>
+        <strong className="decision-3d-thought-title">{hudOverlay.thoughtTitle}</strong>
+        <p className="decision-3d-thought-reason">{hudOverlay.thoughtReason}</p>
+        <span className="decision-3d-thought-stem" />
+      </div>
       <div className="decision-3d-hud" aria-live="polite">
         <span className="decision-3d-phase">{phaseBadgeText(hudOverlay.phase)}</span>
         <span className="decision-3d-rule">
           Step {Math.min(hudOverlay.totalSteps, hudOverlay.stepIndex + 1)} / {hudOverlay.totalSteps} ·{" "}
-          <strong>{hudOverlay.ruleLabel}</strong>
+          <strong>{hudOverlay.thoughtTitle}</strong>
         </span>
+        <span className="decision-3d-hud-reason">{hudOverlay.thoughtReason}</span>
       </div>
     </div>
   );
