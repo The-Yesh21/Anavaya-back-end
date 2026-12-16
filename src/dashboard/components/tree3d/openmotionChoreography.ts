@@ -60,10 +60,26 @@ export type ScenePhase =
   | "scene5_flatten"
   | "complete";
 
+export type ThoughtStage =
+  | "reveal"
+  | "inspect"
+  | "reject"
+  | "accept"
+  | "walk"
+  | "terminal"
+  | "flatten";
+
 export interface JunctionBeat {
   stepIndex: number;
   nodeId: number;
   ruleLabel: string;
+  featureName: string;
+  caseFeatureValue: string;
+  conditionText: string;
+  selectedBranchLabel: string;
+  rejectedBranchLabel: string;
+  selectedBranchPriority: string;
+  rejectedBranchPriority: string;
   selectedDirection: "left" | "right";
   selectedEdgeChildId: number;
   rejectedEdgeChildId?: number | undefined;
@@ -89,6 +105,7 @@ export interface TreeChoreographyScript {
   terminalPoint3D: THREE.Vector3;
   terminalLookTarget3D: THREE.Vector3;
   terminalPriority: string;
+  terminalEvidence: string;
   treeCenter3D: THREE.Vector3;
   treeBoundsSize3D: { width: number; height: number };
   // Scene timestamp boundaries (seconds at 1.0x speed)
@@ -102,9 +119,13 @@ export interface TreeChoreographyScript {
 export interface SampledChoreographyFrame {
   time: number;
   phase: ScenePhase;
+  evalStage: ThoughtStage;
   activeStepIndex: number;
   activeNodeId: number;
   activeRuleLabel: string;
+  thoughtTitle: string;
+  thoughtReason: string;
+  featureBadge: string;
   // Character transform & procedural motion state
   characterPos: THREE.Vector3;
   characterBodyYaw: number; // Radians around world +Z (0 = facing +X)
@@ -231,10 +252,10 @@ export function buildTreeChoreography(
 
   // Timing budgets (calm, readable judicial pacing)
   const scene1End = 1.9;
-  const inspectDur = 0.65;
-  const rejectDur = 0.85;
-  const acceptDur = 0.72;
-  const walkBaseDur = 1.1;
+  const inspectDur = 0.85;
+  const rejectDur = 0.95;
+  const acceptDur = 1.05;
+  const walkBaseDur = 1.15;
 
   let cursor = scene1End;
   const beats: JunctionBeat[] = [];
@@ -329,11 +350,45 @@ export function buildTreeChoreography(
     const walkDur = Math.max(0.95, Math.min(2.1, walkBaseDur * (curveLen / 3.2)));
     const walkEnd = acceptEnd + walkDur;
 
+    const selDir: "left" | "right" = step.direction === "right" ? "right" : "left";
+    const rejDir: "left" | "right" = selDir === "right" ? "left" : "right";
+    const rawFeature =
+      step.feature_clean?.trim() ||
+      step.title?.replace(/^Split on\s+/i, "").trim() ||
+      step.feature?.trim() ||
+      node.label;
+    const conditionText = step.condition?.trim() || node.label;
+    const selectedBranchLabel =
+      selectedEdge?.ruleLabel?.trim() ||
+      step.result?.trim() ||
+      step.branch?.trim() ||
+      (selDir === "right" ? "Yes / >" : "No / <=");
+    const rejectedBranchLabel =
+      rejectedEdge?.ruleLabel?.trim() ||
+      (selectedBranchLabel.toLowerCase() === "yes"
+        ? "No"
+        : selectedBranchLabel.toLowerCase() === "no"
+          ? "Yes"
+          : "Alternate");
+    const caseFeatureValue =
+      step.case_value?.trim() ||
+      step.value_display?.trim() ||
+      selectedBranchLabel;
+    const selectedBranchPriority = step.branch_priorities?.[selDir]?.trim() || "";
+    const rejectedBranchPriority = step.branch_priorities?.[rejDir]?.trim() || "";
+
     beats.push({
       stepIndex: i,
       nodeId: node.id,
       ruleLabel: node.label,
-      selectedDirection: step.direction === "right" ? "right" : "left",
+      featureName: rawFeature,
+      caseFeatureValue,
+      conditionText,
+      selectedBranchLabel,
+      rejectedBranchLabel,
+      selectedBranchPriority,
+      rejectedBranchPriority,
+      selectedDirection: selDir,
       selectedEdgeChildId: selectedChild ? selectedChild.id : -1,
       rejectedEdgeChildId: rejectedChild?.id,
       decisionPoint3D,
@@ -367,9 +422,13 @@ export function buildTreeChoreography(
   );
   const terminalPriority =
     lastStep.result || lastStep.branch || terminalNode.model?.predicted_class || fallbackPriority;
+  const terminalEvidence =
+    lastStep.case_value?.trim() ||
+    lastStep.value_display?.trim() ||
+    (terminalNode.model?.samples ? `${terminalNode.model.samples} training samples matched` : "terminal leaf matched");
 
   const scene2End = cursor;
-  const scene4End = scene2End + 2.3;
+  const scene4End = scene2End + 2.5;
   const scene5End = scene4End + 2.1;
 
   return {
@@ -380,6 +439,7 @@ export function buildTreeChoreography(
     terminalPoint3D,
     terminalLookTarget3D,
     terminalPriority,
+    terminalEvidence,
     treeCenter3D,
     treeBoundsSize3D,
     scene1End,
@@ -433,9 +493,15 @@ export function sampleChoreographyAtTime(
     return {
       time,
       phase: "scene1_reveal",
+      evalStage: "reveal",
       activeStepIndex: 0,
       activeNodeId: firstBeat?.nodeId ?? script.terminalNodeId,
       activeRuleLabel: firstBeat?.ruleLabel ?? "Root Decision",
+      thoughtTitle: "Inspecting Root Case Rule",
+      thoughtReason: firstBeat
+        ? `Checking ${firstBeat.featureName} ('${firstBeat.caseFeatureValue}') first to trace why the CART model predicts ${script.terminalPriority} priority.`
+        : `Tracing the case decision path to ${script.terminalPriority} priority.`,
+      featureBadge: firstBeat ? `${firstBeat.featureName}: ${firstBeat.caseFeatureValue}` : "CART Trace",
       characterPos: charPos,
       characterBodyYaw: 0,
       characterSpeedRatio: p < 0.7 ? (1 - p) * 0.65 : 0,
@@ -492,15 +558,24 @@ export function sampleChoreographyAtTime(
     let phase: ScenePhase = "scene2_evaluate";
     let junctionOrbit = 0;
 
+    let evalStage: ThoughtStage = "inspect";
+    let thoughtTitle = activeBeat.conditionText;
+    let thoughtReason = "";
+    let featureBadge = `${activeBeat.featureName}: ${activeBeat.caseFeatureValue}`;
+
     if (time <= activeBeat.inspectEnd) {
       // Substep 2.1: Turn attention to node's decision rule
+      evalStage = "inspect";
       const u = easeInOutCubic((time - activeBeat.evaluateStart) / (activeBeat.inspectEnd - activeBeat.evaluateStart));
       bodyYaw = lerpAngle(0, ruleAngle * 0.35, u);
       headYaw = lerpAngle(0, ruleAngle * 0.65, u);
       headPitch = Math.sin(u * Math.PI) * 0.08;
       junctionOrbit = -0.25 * u;
+      thoughtTitle = `Checking ${activeBeat.featureName}`;
+      thoughtReason = `Case record has ${activeBeat.featureName} = '${activeBeat.caseFeatureValue}'. Testing: ${activeBeat.conditionText}.`;
     } else if (time <= activeBeat.rejectEnd) {
       // Substep 2.2: Turn toward unselected branch & shake head horizontally
+      evalStage = "reject";
       const raw = (time - activeBeat.inspectEnd) / (activeBeat.rejectEnd - activeBeat.inspectEnd);
       const turnU = easeOutCubic(Math.min(1, raw * 2.4));
       bodyYaw = lerpAngle(ruleAngle * 0.35, rejectAngle * 0.65, turnU);
@@ -508,8 +583,14 @@ export function sampleChoreographyAtTime(
       const dampedShake = Math.sin(shakeWindow * Math.PI * 4) * (1 - shakeWindow) * 0.44;
       headYaw = lerpAngle(ruleAngle * 0.65, rejectAngle * 0.35, turnU) + dampedShake;
       junctionOrbit = THREE.MathUtils.lerp(-0.25, 0.25, raw);
+      featureBadge = `Skip '${activeBeat.rejectedBranchLabel}'${
+        activeBeat.rejectedBranchPriority ? ` · ${activeBeat.rejectedBranchPriority}` : ""
+      }`;
+      thoughtTitle = `Rejecting '${activeBeat.rejectedBranchLabel}' Branch`;
+      thoughtReason = `Because this case has ${activeBeat.featureName} = '${activeBeat.caseFeatureValue}', the '${activeBeat.rejectedBranchLabel}' branch does not match.`;
     } else if (time <= activeBeat.acceptEnd) {
       // Substep 2.3: Turn toward selected branch & nod head vertically in acceptance
+      evalStage = "accept";
       const raw = (time - activeBeat.rejectEnd) / (activeBeat.acceptEnd - activeBeat.rejectEnd);
       const turnU = easeOutCubic(Math.min(1, raw * 2.2));
       bodyYaw = lerpAngle(rejectAngle * 0.65, selectAngle, turnU);
@@ -517,9 +598,17 @@ export function sampleChoreographyAtTime(
       const nodWindow = Math.max(0, (raw - 0.2) / 0.8);
       headPitch = -Math.sin(nodWindow * Math.PI * 2) * 0.28 * (1 - nodWindow * 0.35);
       junctionOrbit = THREE.MathUtils.lerp(0.25, 0.05, raw);
+      featureBadge = `Pick '${activeBeat.selectedBranchLabel}'${
+        activeBeat.selectedBranchPriority ? ` → ${activeBeat.selectedBranchPriority}` : ""
+      }`;
+      thoughtTitle = `Picking '${activeBeat.selectedBranchLabel}' Path`;
+      thoughtReason = `Because ${activeBeat.featureName} is '${activeBeat.caseFeatureValue}' in this case, I pick the '${activeBeat.selectedBranchLabel}' path${
+        activeBeat.selectedBranchPriority ? ` (leaning ${activeBeat.selectedBranchPriority})` : ""
+      }.`;
     } else {
       // Substep 2.4: Natural acceleration & deceleration walking along cubic Bezier edge
       phase = "scene2_walk";
+      evalStage = "walk";
       const raw = (time - activeBeat.acceptEnd) / Math.max(0.01, activeBeat.walkEnd - activeBeat.acceptEnd);
       const u = easeInOutCubic(raw);
       // Instantaneous speed bell curve (0 at ends -> 1 mid-edge)
@@ -533,6 +622,8 @@ export function sampleChoreographyAtTime(
         bodyYaw = angleInXY(activeBeat.decisionPoint3D, script.terminalPoint3D);
       }
       headPitch = 0.04 * speedRatio;
+      thoughtTitle = `Taking '${activeBeat.selectedBranchLabel}' Branch`;
+      thoughtReason = `Following '${activeBeat.selectedBranchLabel}' because ${activeBeat.featureName} = '${activeBeat.caseFeatureValue}'.`;
     }
 
     // Focus camera subtly biases toward current rule card & both outgoing forks
@@ -547,9 +638,13 @@ export function sampleChoreographyAtTime(
     return {
       time,
       phase,
+      evalStage,
       activeStepIndex: activeBeat.stepIndex,
       activeNodeId: activeBeat.nodeId,
       activeRuleLabel: activeBeat.ruleLabel,
+      thoughtTitle,
+      thoughtReason,
+      featureBadge,
       characterPos: charPos,
       characterBodyYaw: bodyYaw,
       characterSpeedRatio: speedRatio,
@@ -595,9 +690,13 @@ export function sampleChoreographyAtTime(
     return {
       time,
       phase: "scene4_terminal",
+      evalStage: "terminal",
       activeStepIndex: Math.max(0, script.routeNodeIds.length - 1),
       activeNodeId: script.terminalNodeId,
       activeRuleLabel: `${script.terminalPriority} Priority`,
+      thoughtTitle: `Leaf Reached · ${script.terminalPriority} Priority`,
+      thoughtReason: `Across ${Math.max(1, script.beats.length)} case features evaluated along this path, the record resolves to ${script.terminalPriority} priority (${script.terminalEvidence}).`,
+      featureBadge: `${script.terminalPriority} Leaf`,
       characterPos: script.terminalPoint3D.clone(),
       characterBodyYaw: faceLeafYaw,
       characterSpeedRatio: 0,
@@ -642,9 +741,13 @@ export function sampleChoreographyAtTime(
   return {
     time,
     phase: time >= script.scene5End - 0.001 ? "complete" : "scene5_flatten",
+    evalStage: "flatten",
     activeStepIndex: Math.max(0, script.routeNodeIds.length - 1),
     activeNodeId: script.terminalNodeId,
     activeRuleLabel: `${script.terminalPriority} Priority`,
+    thoughtTitle: `Locking ${script.terminalPriority} Priority Route`,
+    thoughtReason: `Settling the highlighted decision trace into the interactive 2D model tree.`,
+    featureBadge: `${script.terminalPriority} Priority`,
     characterPos: script.terminalPoint3D.clone(),
     characterBodyYaw: angleInXY(script.terminalPoint3D, script.terminalLookTarget3D),
     characterSpeedRatio: 0,
