@@ -85,34 +85,34 @@ export function PriorityRoadmap() {
   const StageIcon = stage.icon;
 
   return (
-    <section aria-labelledby="roadmap-title" className="snap-section px-4 py-16 sm:px-8 md:px-10">
-      <div className="mx-auto w-full max-w-6xl">
+    <section aria-labelledby="roadmap-title" className="px-5 py-14 sm:px-8 lg:px-10 md:py-18">
+      <div className="mx-auto w-full max-w-[1320px]">
         <Reveal>
           <p className="eyebrow">Case roadmap</p>
           <h2
             id="roadmap-title"
-            className="font-display mt-2 text-3xl font-semibold text-foreground sm:text-4xl"
+            className="heading-section mt-2 text-foreground"
           >
             From filing to the next hearing
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Hover, focus, or tap a stage to see the technology behind it.
+            Select or focus a stage to inspect the extraction and prioritization step behind it.
           </p>
         </Reveal>
 
-        <Reveal delay={80} className="glass-panel mt-5 rounded-2xl border border-border p-3 sm:p-5">
+        <Reveal delay={80} className="glass-panel mt-6 rounded-2xl border border-border p-4 sm:p-6">
           <ol
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
             aria-label="Case processing stages"
           >
             {stages.map(({ icon: Icon, label, output }, index) => (
-              <li key={label} className="min-w-0">
+              <li key={label} className="min-w-0 relative">
                 <button
                   type="button"
                   aria-pressed={index === selected}
                   aria-controls="roadmap-stage-detail"
                   data-active={index === active}
-                  className="roadmap-stage flex h-full w-full flex-col items-start gap-1 rounded-xl border border-border bg-card px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-28"
+                  className="roadmap-stage flex h-full w-full flex-col items-start gap-1.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:min-h-[7.25rem]"
                   onPointerEnter={(event) => {
                     if (event.pointerType !== "touch") setHovered(index);
                   }}
@@ -121,12 +121,15 @@ export function PriorityRoadmap() {
                   onBlur={() => setFocused(null)}
                   onClick={() => setSelected(index)}
                 >
-                  <Icon
-                    className="roadmap-stage-icon mb-1 size-4 text-primary"
-                    aria-hidden="true"
-                  />
-                  <span className="text-sm leading-4 font-semibold text-foreground">{label}</span>
-                  <span className="text-xs leading-4 text-muted-foreground">{output}</span>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <Icon
+                      className="roadmap-stage-icon size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs text-muted-foreground">0{index + 1}</span>
+                  </div>
+                  <span className="text-sm leading-snug font-semibold text-foreground">{label}</span>
+                  <span className="text-xs leading-snug text-muted-foreground">{output}</span>
                 </button>
               </li>
             ))}
@@ -134,23 +137,23 @@ export function PriorityRoadmap() {
 
           <div
             id="roadmap-stage-detail"
-            className="roadmap-detail relative mt-3 overflow-hidden rounded-xl border border-border bg-secondary px-3 py-3 sm:px-4"
+            className="roadmap-detail relative mt-4 overflow-hidden rounded-xl border border-border bg-secondary/70 px-4 py-4 sm:px-5"
             role="region"
             aria-label="Stage technology"
           >
-            <div key={stage.label} className="roadmap-detail-content flex items-start gap-3">
+            <div key={stage.label} className="roadmap-detail-content flex items-start gap-3.5">
               <StageIcon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-foreground">{stage.label}</h3>
-                <p className="mt-0.5 text-xs leading-4 text-muted-foreground">
+                <p className="mt-1 text-xs sm:text-sm leading-relaxed text-muted-foreground">
                   {stage.description}
                 </p>
-                <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Technology">
+                <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Technology">
                   {stage.stack.map((technology, index) => (
                     <li
                       key={technology}
                       style={{ animationDelay: `${index * 45}ms` }}
-                      className="roadmap-tech rounded-md border border-border bg-card px-2 py-0.5 font-mono text-xs text-foreground"
+                      className="roadmap-tech rounded-md border border-border bg-card px-2.5 py-0.5 font-mono text-xs text-foreground"
                     >
                       {technology}
                     </li>
@@ -160,26 +163,26 @@ export function PriorityRoadmap() {
             </div>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-foreground">
+          <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-foreground">
             <ArrowDown className="size-4 text-primary" aria-hidden="true" />
-            Turnaround time (TAT) recommendations
+            <span>Turnaround time (TAT) targets by priority tier</span>
           </div>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <div className="mt-2.5 grid gap-3 sm:grid-cols-3">
             {outcomes.map((outcome) => (
               <article
                 key={outcome.label}
-                className="rounded-xl border border-border bg-card px-3 py-2.5"
+                className="rounded-xl border border-border bg-card px-4 py-3.5"
               >
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <span
-                    className="size-2 rounded-full"
+                    className="size-2.5 rounded-full"
                     style={{ backgroundColor: outcome.color }}
                     aria-hidden="true"
                   />
                   {outcome.label} priority
                 </h3>
-                <p className="mt-1 text-xs leading-4 text-muted-foreground">{outcome.note}</p>
-                <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{outcome.note}</p>
+                <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-border/60 pt-2.5 text-xs">
                   <div>
                     <dt className="text-muted-foreground">First hearing</dt>
                     <dd className="font-semibold text-foreground">{outcome.hearing}</dd>
