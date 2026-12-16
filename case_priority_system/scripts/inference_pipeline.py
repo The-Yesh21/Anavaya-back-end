@@ -112,13 +112,29 @@ def _ensure_model_available() -> None:
         pass
 
 
-def _ollama_reachable(timeout: float = 0.4) -> bool:
-    """True when the local Ollama server answers on /api/tags."""
+def set_ollama_url(url: str) -> str:
+    """Update the active Ollama GPU URL at runtime and clear probe caches."""
+    global OLLAMA_URL, _llm_mode_cache, _llm_probe_deadline, _ollama_model_checked
+    cleaned = (url or "").strip().rstrip("/") or "http://localhost:11434"
+    OLLAMA_URL = cleaned
+    os.environ["OLLAMA_URL"] = cleaned
+    _llm_mode_cache = None
+    _llm_probe_deadline = 0.0
+    _ollama_model_checked = False
+    return OLLAMA_URL
+
+
+def _ollama_reachable(timeout: float = 0.8) -> bool:
+    """True when the configured Ollama server answers on /api/tags."""
     if requests is None:
         return False
     try:
         return (
-            requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=timeout).status_code
+            requests.get(
+                f"{OLLAMA_URL.rstrip('/')}/api/tags",
+                headers={"ngrok-skip-browser-warning": "1"},
+                timeout=timeout,
+            ).status_code
             == 200
         )
     except Exception:

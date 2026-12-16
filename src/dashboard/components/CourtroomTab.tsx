@@ -14,6 +14,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Table } from "@astryxdesign/core/Table";
 import type { TableColumn } from "@astryxdesign/core/Table";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { useToast } from "@astryxdesign/core/Toast";
 import {
@@ -22,21 +23,26 @@ import {
   Download,
   ExternalLink,
   Gavel,
+  Link2,
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import type { CourtroomSession, RegistryCase } from "../types";
+import type { CourtroomSession, RegistryCase, SystemStatusInfo } from "../types";
 import {
   buildInviteUrl,
+  courtroomRoomHref,
   createCourtroomSession,
   deleteCourtroomSession,
 } from "../api";
+import { GpuLinkForm } from "./GpuLinkForm";
 
 interface CourtroomTabProps {
   cases: RegistryCase[];
   sessions: CourtroomSession[];
   isLoading: boolean;
   onRefresh: () => Promise<void>;
+  systemStatus?: SystemStatusInfo | undefined;
+  onStatusUpdated?: ((next: SystemStatusInfo) => void) | undefined;
 }
 
 export function CourtroomTab({
@@ -44,6 +50,8 @@ export function CourtroomTab({
   sessions,
   isLoading,
   onRefresh,
+  systemStatus,
+  onStatusUpdated,
 }: CourtroomTabProps) {
   const showToast = useToast();
   const isWide = useMediaQuery("(min-width: 960px)");
@@ -103,7 +111,7 @@ export function CourtroomTab({
   }
 
   async function handleCopyInvite(roomId: string) {
-    const url = await buildInviteUrl(roomId);
+    const url = await buildInviteUrl(roomId, systemStatus?.courtroomUrl);
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -193,7 +201,7 @@ export function CourtroomTab({
             variant="secondary"
             size="sm"
             icon={<Icon icon={ExternalLink} size="xsm" />}
-            href={`/court/${encodeURIComponent(r.room_id)}`}
+            href={courtroomRoomHref(r.room_id, systemStatus?.courtroomUrl)}
             target="_blank"
             rel="noopener noreferrer"
           />
@@ -323,6 +331,29 @@ export function CourtroomTab({
           isLoading={isCreating}
         />
 
+        {systemStatus && onStatusUpdated ? (
+          <Card padding={4}>
+            <Collapsible
+              defaultIsOpen={false}
+              trigger={
+                <HStack gap={2} vAlign="center">
+                  <Icon icon={Link2} size="sm" color="accent" />
+                  <Text weight="semibold">GPU Courtroom Server Link</Text>
+                </HStack>
+              }
+            >
+              <VStack gap={3} style={{ marginTop: "12px" }}>
+                <GpuLinkForm
+                  systemStatus={systemStatus}
+                  onStatusUpdated={onStatusUpdated}
+                  focusMode="courtroom"
+                  compact
+                />
+              </VStack>
+            </Collapsible>
+          </Card>
+        ) : null}
+
         {createdRoom ? (
           <Banner
             status="success"
@@ -334,7 +365,7 @@ export function CourtroomTab({
                   label="Open Trial"
                   size="sm"
                   variant="primary"
-                  href={`/court/${encodeURIComponent(createdRoom.room_id)}`}
+                  href={courtroomRoomHref(createdRoom.room_id, systemStatus?.courtroomUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                 />

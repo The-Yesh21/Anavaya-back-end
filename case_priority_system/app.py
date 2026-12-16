@@ -1939,6 +1939,31 @@ def _cached_gpu_info():
     return _gpu_status_cache
 
 
+def _normalize_http_origin(raw_url: str, *, allow_empty: bool = False) -> Optional[str]:
+    """Validate and normalize an http(s) endpoint URL without credentials."""
+    from urllib.parse import urlparse
+
+    text = (raw_url or "").strip().rstrip("/")
+    if not text:
+        if allow_empty:
+            return None
+        raise HTTPException(status_code=400, detail="GPU link cannot be empty.")
+    parsed = urlparse(text)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="GPU link must be a valid http:// or https:// URL.")
+    if parsed.username or parsed.password:
+        raise HTTPException(status_code=400, detail="URL credentials are not permitted.")
+    if parsed.query or parsed.fragment:
+        raise HTTPException(status_code=400, detail="Provide the base GPU host URL without query strings.")
+    base_path = parsed.path.rstrip("/")
+    return f"{parsed.scheme}://{parsed.netloc}{base_path}"
+
+
+class GpuConfigRequest(BaseModel):
+    ollama_url: Optional[str] = None
+    courtroom_url: Optional[str] = None
+
+
 @app.get("/api/gpu-status")
 def get_gpu_status():
     """GPU / LLM status for the dashboard header badge.
@@ -1964,6 +1989,7 @@ def get_gpu_status():
     reachable = _ollama_reachable()
     enabled = llm_extraction_enabled(auto_start=False, reachable=reachable)
     gpu_name = info["gpu"]
+    courtroom_url = os.getenv("ANAVAYA_COURTROOM_GPU_URL") or ""
     return {
         "gpu_available": bool(gpu_name),
         "gpu_name": gpu_name,
@@ -1975,7 +2001,30 @@ def get_gpu_status():
         "llm_mode": "enabled" if enabled else "disabled",
         "model": OLLAMA_MODEL,
         "ollama_url": OLLAMA_URL,
+        "courtroom_url": courtroom_url,
     }
+
+
+@app.post("/api/gpu-config")
+def update_gpu_config(payload: GpuConfigRequest):
+    """Update runtime GPU Ollama & Courtroom host URLs from the dashboard."""
+    try:
+        from case_priority_system.scripts.inference_pipeline import set_ollama_url
+    except ImportError:
+        from scripts.inference_pipeline import set_ollama_url  # type: ignore
+
+    if payload.ollama_url is not None:
+        cleaned_ollama = _normalize_http_origin(payload.ollama_url, allow_empty=True)
+        set_ollama_url(cleaned_ollama or "http://localhost:11434")
+
+    if payload.courtroom_url is not None:
+        cleaned_court = _normalize_http_origin(payload.courtroom_url, allow_empty=True)
+        if cleaned_court:
+            os.environ["ANAVAYA_COURTROOM_GPU_URL"] = cleaned_court
+        else:
+            os.environ.pop("ANAVAYA_COURTROOM_GPU_URL", None)
+
+    return get_gpu_status()
 
 
 @app.get("/api/cases/{case_id}/documents/{doc_id}/download")
@@ -2181,7 +2230,8 @@ async def chat_with_case_ai(case_identifier: str, payload: CaseChatRequest):
     try:
         def _call_ollama():
             resp = requests.post(
-                f"{ollama_url}/api/chat",
+                f"{ollama_url.rstrip('/')}/api/chat",
+                headers={"ngrok-skip-browser-warning": "1"},
                 json={
                     "model": model_name,
                     "messages": messages,

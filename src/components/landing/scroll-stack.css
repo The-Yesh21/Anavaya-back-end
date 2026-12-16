@@ -1,15 +1,15 @@
-@media (prefers-reduced-motion: no-preference) and (min-height: 34rem) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (min-height: 38rem) {
   .scroll-stack {
-    --stack-step: clamp(0.625rem, 2vw, 1.25rem);
+    --stack-step: clamp(0.625rem, 1.4vw, 1rem);
     isolation: isolate;
     grid-auto-rows: 1fr;
-    row-gap: clamp(2.5rem, 9svh, 5rem);
-    padding-bottom: clamp(5.5rem, 16svh, 9rem);
+    row-gap: 1.5rem;
+    padding-bottom: 1.5rem;
   }
 
   .scroll-stack-slot {
     position: sticky;
-    top: calc(5.5rem + var(--stack-index) * var(--stack-step));
+    top: calc(5.25rem + var(--stack-index) * var(--stack-step));
     z-index: var(--stack-index);
   }
 

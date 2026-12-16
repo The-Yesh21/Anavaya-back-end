@@ -16,6 +16,7 @@ export function LandingDialog({
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     dialog.showModal();
     const previousOverflow = document.body.style.overflow;
@@ -23,6 +24,9 @@ export function LandingDialog({
     return () => {
       dialog.close();
       document.body.style.overflow = previousOverflow;
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+        window.requestAnimationFrame(() => previouslyFocused.focus({ preventScroll: true }));
+      }
     };
   }, []);
 

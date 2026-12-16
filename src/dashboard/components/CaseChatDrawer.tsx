@@ -8,10 +8,11 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Badge } from "@astryxdesign/core/Badge";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Divider } from "@astryxdesign/core/Divider";
-import { Bot, RotateCcw, Send, ShieldCheck } from "lucide-react";
-import type { ChatTurn } from "../types";
+import { Bot, Link2, RotateCcw, Send, ShieldCheck } from "lucide-react";
+import type { ChatTurn, SystemStatusInfo } from "../types";
 import { priorityBadgeVariant, sendCaseChatMessage } from "../api";
 import { ShimmerStatusText } from "./MagicWidgets";
+import { GpuLinkForm } from "./GpuLinkForm";
 
 const QUICK_CHIPS = [
   { label: "Summarize", query: "Can you summarize this case and the core facts?" },
@@ -29,6 +30,8 @@ interface CaseChatDrawerProps {
   casePriority?: string | null | undefined;
   modelName?: string | undefined;
   offlineMode?: boolean | undefined;
+  systemStatus?: SystemStatusInfo | undefined;
+  onStatusUpdated?: ((next: SystemStatusInfo) => void) | undefined;
 }
 
 export function CaseChatDrawer({
@@ -39,10 +42,13 @@ export function CaseChatDrawer({
   casePriority,
   modelName = "qwen2.5:3b",
   offlineMode = false,
+  systemStatus,
+  onStatusUpdated,
 }: CaseChatDrawerProps) {
   const [histories, setHistories] = useState<Record<string, ChatTurn[]>>({});
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [showGpuLink, setShowGpuLink] = useState(false);
   const bottomRef = useRef<HTMLElement | null>(null);
 
   const turns = caseId ? histories[caseId] || [] : [];
@@ -110,19 +116,42 @@ export function CaseChatDrawer({
             </VStack>
           </HStack>
 
-          <IconButton
-            label="Clear chat history"
-            tooltip="Clear history"
-            variant="ghost"
-            size="sm"
-            isDisabled={!turns.length}
-            icon={<Icon icon={RotateCcw} size="sm" />}
-            onClick={() => {
-              if (!caseId) return;
-              setHistories((prev) => ({ ...prev, [caseId]: [] }));
-            }}
-          />
+          <HStack gap={1} vAlign="center">
+            {systemStatus && onStatusUpdated ? (
+              <IconButton
+                label="Configure GPU link"
+                tooltip="Configure Case AI GPU URL"
+                variant={showGpuLink ? "secondary" : "ghost"}
+                size="sm"
+                icon={<Icon icon={Link2} size="sm" />}
+                onClick={() => setShowGpuLink((v) => !v)}
+              />
+            ) : null}
+            <IconButton
+              label="Clear chat history"
+              tooltip="Clear history"
+              variant="ghost"
+              size="sm"
+              isDisabled={!turns.length}
+              icon={<Icon icon={RotateCcw} size="sm" />}
+              onClick={() => {
+                if (!caseId) return;
+                setHistories((prev) => ({ ...prev, [caseId]: [] }));
+              }}
+            />
+          </HStack>
         </HStack>
+
+        {showGpuLink && systemStatus && onStatusUpdated ? (
+          <div style={{ padding: "12px", borderRadius: "10px", border: "1px solid var(--border-subtle, rgba(128,128,128,0.22))" }}>
+            <GpuLinkForm
+              systemStatus={systemStatus}
+              onStatusUpdated={onStatusUpdated}
+              focusMode="ollama"
+              compact
+            />
+          </div>
+        ) : null}
 
         <Divider />
 

@@ -55,8 +55,9 @@ class SectionLoadBalancerEngine {
     } catch {
       alreadySeen = false;
     }
+    const hasHashTarget = typeof window !== 'undefined' && window.location.hash.length > 1;
 
-    if (alreadySeen) {
+    if (alreadySeen || hasHashTarget) {
       this.isPreloaderActive = false;
     } else {
       this.isPreloaderActive = true;
@@ -68,14 +69,14 @@ class SectionLoadBalancerEngine {
       };
       window.addEventListener('anvaya:preloader-done', onPreloaderDone);
 
-      // Fallback safeguard: if preloader fails or hangs, unlock after 5 seconds
+      // Fallback safeguard: if preloader fails or hangs, unlock after 3.2 seconds
       window.setTimeout(() => {
         if (this.isPreloaderActive) {
           this.isPreloaderActive = false;
           this.emitTelemetry();
           this.processQueue();
         }
-      }, 5000);
+      }, 3200);
     }
   }
 
@@ -86,6 +87,10 @@ class SectionLoadBalancerEngine {
     if (this.statuses.has(id)) return;
 
     this.statuses.set(id, 'idle');
+    if (typeof window !== 'undefined' && window.location.hash === `#${id}`) {
+      this.loadSection(id);
+      return;
+    }
     this.enqueue(id, priority);
     this.emitTelemetry();
   }

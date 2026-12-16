@@ -3,12 +3,19 @@ import { SectionLoadBalancer, type LoadBalancerTelemetry } from "@/lib/sectionLo
 import { Cpu, CheckCircle2, Loader2, Minimize2, Sparkles } from "lucide-react";
 
 export function LoadBalancerHud() {
+  const showHud =
+    import.meta.env.DEV &&
+    typeof window !== "undefined" &&
+    (window.location.search.includes("debug=1") || window.sessionStorage?.getItem("anavaya-dev-hud") === "1");
   const [telemetry, setTelemetry] = useState<LoadBalancerTelemetry>(() => SectionLoadBalancer.getTelemetry());
   const [collapsed, setCollapsed] = useState(true);
 
   useEffect(() => {
+    if (!showHud) return;
     return SectionLoadBalancer.subscribeTelemetry(setTelemetry);
-  }, []);
+  }, [showHud]);
+
+  if (!showHud) return null;
 
   const allLoaded = telemetry.loadedCount >= telemetry.totalRegistered && telemetry.totalRegistered > 0;
 

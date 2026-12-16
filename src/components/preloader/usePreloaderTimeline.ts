@@ -1,19 +1,19 @@
 import { useEffect, useRef, type RefObject } from "react";
 import gsap from "gsap";
 
-/* ---------- Timings (seconds) ---------- */
+/* ---------- Timings (seconds) — crisp ~2.8s reveal without artificial wait ---------- */
 export const T = {
-  welcomeIn: 0.3, // "Welcome" "to" word by word
-  welcomeOut: 1.45, // blur away
-  brandIn: 1.95, // "Anvaya" arrives
-  gavelIn: 2.35, // gavel + wood block beside it
-  lift: 2.6,
-  strike1: 3.15,
-  rebound: 3.31,
-  strike2: 3.6,
-  settle: 3.74,
-  fadeOut: 4.2,
-  split: 4.6,
+  welcomeIn: 0.12,
+  welcomeOut: 0.78,
+  brandIn: 1.05,
+  gavelIn: 1.3,
+  lift: 1.48,
+  strike1: 1.82,
+  rebound: 1.94,
+  strike2: 2.12,
+  settle: 2.22,
+  fadeOut: 2.45,
+  split: 2.68,
 } as const;
 
 export const ANGLE = { lift: -14, strike: 34, rebound: 14, settle: 26 } as const;
@@ -287,11 +287,11 @@ export function usePreloaderTimeline(
       impact(T.strike2);
 
       // 4. fade + open
-      tl.to(r.skipBtn.current, { opacity: 0, duration: 0.35, ease: "power2.out" }, T.fadeOut)
-        .to(r.content.current, { opacity: 0, filter: "blur(10px)", scale: 0.97, duration: 0.65, ease: "power2.inOut" }, T.fadeOut)
-        .to(r.left.current, { xPercent: -100, duration: 1.3, ease: "power3.inOut" }, T.split)
-        .to(r.right.current, { xPercent: 100, duration: 1.3, ease: "power3.inOut" }, T.split);
-      if (page) tl.to(page, { scale: 1, duration: 1.3, ease: "power3.inOut" }, T.split);
+      tl.to(r.skipBtn.current, { opacity: 0, duration: 0.25, ease: "power2.out" }, T.fadeOut)
+        .to(r.content.current, { opacity: 0, filter: "blur(8px)", scale: 0.98, duration: 0.42, ease: "power2.inOut" }, T.fadeOut)
+        .to(r.left.current, { xPercent: -100, duration: 0.75, ease: "power3.inOut" }, T.split)
+        .to(r.right.current, { xPercent: 100, duration: 0.75, ease: "power3.inOut" }, T.split);
+      if (page) tl.to(page, { scale: 1, duration: 0.75, ease: "power3.inOut" }, T.split);
     };
 
     const ready = document.fonts?.ready ?? Promise.resolve();

@@ -146,68 +146,74 @@ export function LawyerReviews() {
   }, []);
 
   return (
-    <section id="reviews" className="snap-section-loose relative isolate px-6 py-16 md:px-10 md:py-24">
-      <div className="mx-auto max-w-6xl">
+    <section id="reviews" className="relative isolate px-5 py-14 sm:px-8 lg:px-10 md:py-20">
+      <div className="mx-auto max-w-[1320px]">
         {/* Section Header */}
         <div className="text-center">
           <Reveal>
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-4 py-1.5 text-xs font-semibold tracking-[0.22em] uppercase text-primary shadow-xs">
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/35 bg-primary/10 px-4 py-1.5 text-xs font-semibold tracking-[0.18em] uppercase text-primary">
               <Scale className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              Illustrative Review Scenarios
+              <span>Illustrative Workflow Scenarios</span>
             </span>
           </Reveal>
 
-          <Reveal delay={120}>
-            <h2 className="heading-section mt-6 text-foreground">
+          <Reveal delay={90}>
+            <h2 className="heading-section mt-4 text-foreground">
               Anavaya in chambers
             </h2>
           </Reveal>
 
-          <Reveal delay={200}>
-            <p className="body-1 mx-auto mt-6 max-w-2xl text-muted-foreground">
-              These fictional scenarios illustrate how advocates and court staff might use Anavaya.
+          <Reveal delay={140}>
+            <p className="body-1 mx-auto mt-3 max-w-2xl text-muted-foreground">
+              Fictional scenario profiles illustrating how advocates, legal-aid counsel, and court staff review different docket categories.
             </p>
           </Reveal>
         </div>
 
-        {/* Matter.js Zero-Gravity Chamber Dossier */}
-        <Reveal delay={260}>
-          <div className="mt-6 flex justify-end">
+        {/* Interactive Chamber Dossier Folder */}
+        <Reveal delay={180}>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Hover, click, or use the list view to inspect any fictional chamber profile.
+            </p>
             <button
               type="button"
               onClick={() => setShowReviewList(!showReviewList)}
-              className="min-h-11 rounded-lg px-3 text-sm font-semibold text-primary underline underline-offset-4"
+              className="min-h-10 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-primary transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              {showReviewList ? "Show review docket" : "List review scenarios"}
+              {showReviewList ? "Show interactive folder" : "Show structured list"}
             </button>
           </div>
           {showReviewList ? (
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Illustrative review scenarios">
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Illustrative chamber scenarios">
               {reviews.map((review) => (
                 <li key={review.id}>
                   <button
                     type="button"
                     onClick={() => setSelectedReview(review)}
-                    className="flex h-full w-full flex-col items-start gap-1 rounded-xl border border-border bg-card p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex h-full w-full flex-col justify-between gap-2 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
-                    <span className="font-semibold text-foreground">{review.name}</span>
-                    <span className="text-xs text-muted-foreground">{review.testedFeature}</span>
+                    <div>
+                      <span className="font-semibold text-foreground">{review.name}</span>
+                      <p className="mt-1 text-xs text-primary">{review.testedFeature}</p>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{review.court}</span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="mt-2 flex flex-col items-center justify-center">
-              <div className={`relative flex w-full max-w-2xl justify-center ${isMobile ? "pt-4" : "h-[320px] items-end pb-2"}`}>
+            <div className="mt-3 flex flex-col items-center justify-center">
+              <div className={`relative flex w-full max-w-3xl justify-center overflow-visible ${isMobile ? "pt-4" : "h-[310px] items-end pb-3"}`}>
                 <FolderFloat
                   items={dossierItems}
                   label="Chambers Dossier"
-                  sublabel={isMobile ? "Tap to open reviews" : "6 review scenarios"}
-                  trigger={isMobile ? "click" : "hover"}
+                  sublabel={isMobile ? "Tap to inspect 6 scenarios" : "Click or hover to spread cards"}
+                  trigger="click"
                   stacked={isMobile}
                   closeOnSelect={false}
                   physics={!isMobile}
-                  drift={0.65}
+                  drift={0.45}
                   onSelect={(value) => {
                     const rev = reviews.find((r) => r.id === value);
                     if (rev) setSelectedReview(rev);
@@ -218,20 +224,15 @@ export function LawyerReviews() {
                   itemColor={isDark ? "#1E1E24" : "#FFFFFF"}
                   itemTextColor={isDark ? "#F4E8D1" : "#1E1B18"}
                   labelColor={isDark ? "#F4E8D1" : "#1E1B18"}
-                  width={isMobile ? 224 : 250}
-                  height={isMobile ? 145 : 168}
-                  radius={16}
-                  spread={230}
-                  lift={34}
-                  tilt={10}
-                  bounce={0.35}
+                  width={isMobile ? 224 : 244}
+                  height={isMobile ? 142 : 162}
+                  radius={14}
+                  spread={210}
+                  lift={28}
+                  tilt={8}
+                  bounce={0.25}
                 />
               </div>
-              {!isMobile && (
-                <p className="mt-4 text-center text-xs text-muted-foreground">
-                  Hover over the folder and select a note to read the scenario.
-                </p>
-              )}
             </div>
           )}
         </Reveal>

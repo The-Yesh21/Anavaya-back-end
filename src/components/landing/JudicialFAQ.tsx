@@ -41,33 +41,33 @@ export function JudicialFAQ() {
       aria-labelledby="faq-heading"
       className="px-6 py-16 md:px-10 md:py-24"
     >
-      <div className="mx-auto max-w-4xl">
+      <div className="mx-auto max-w-[1320px]">
         <Reveal delay={60}>
-          <div className="text-center">
-            <p className="font-mono text-xs font-semibold tracking-[0.22em] uppercase text-primary">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="font-mono text-xs font-semibold tracking-[0.2em] uppercase text-primary">
               Judicial &amp; Architecture FAQ
             </p>
             <h2 id="faq-heading" className="heading-section mt-3 text-foreground">
               Deterministic triage, transparent rules
             </h2>
-            <p className="body-1 mx-auto mt-3 max-w-2xl text-muted-foreground">
-              Key safeguards on how Anavaya separates language extraction from statutory decision logic.
+            <p className="body-1 mt-3 text-muted-foreground">
+              How Anavaya separates language extraction from statutory priority and bail evaluation.
             </p>
           </div>
         </Reveal>
 
-        <div className="mt-10 space-y-3">
+        <div className="mx-auto mt-10 max-w-4xl space-y-3">
           {JUDICIAL_FAQS.map((item, idx) => (
-            <Reveal key={item.question} delay={80 + idx * 50}>
-              <details className="group rounded-2xl border border-border/80 bg-card/90 px-6 py-4 transition-colors open:border-primary/40 open:bg-card">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-base font-semibold text-foreground marker:content-none focus-visible:outline-none">
+            <Reveal key={item.question} delay={60 + idx * 45}>
+              <details className="group rounded-xl border border-border bg-card px-5 py-4 transition-colors open:border-primary/45">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded text-left text-base font-semibold text-foreground marker:content-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                   <span>{item.question}</span>
                   <ChevronDown
                     aria-hidden="true"
-                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 group-open:text-primary"
+                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 group-open:text-primary"
                   />
                 </summary>
-                <p className="mt-3 border-t border-border/50 pt-3 text-sm leading-relaxed text-muted-foreground">
+                <p className="mt-3 border-t border-border/60 pt-3 text-sm leading-relaxed text-muted-foreground">
                   {item.answer}
                 </p>
               </details>

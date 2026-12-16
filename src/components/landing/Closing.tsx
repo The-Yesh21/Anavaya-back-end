@@ -4,21 +4,24 @@ import { APP_URL, GITHUB_URL } from "./constants";
 
 export function ClosingCTA() {
   return (
-    <section className="px-6 py-16 md:px-10 md:py-24">
-      <div className="relative mx-auto max-w-5xl overflow-hidden rounded-3xl border border-border bg-card px-6 py-12 text-center shadow-xs backdrop-blur-xl sm:px-14 sm:py-16">
-        <Reveal delay={120}>
+    <section className="px-5 py-14 sm:px-8 lg:px-10 md:py-20">
+      <div className="relative mx-auto max-w-[1320px] overflow-hidden rounded-2xl border border-border bg-card px-6 py-12 text-center sm:px-14 sm:py-16">
+        <Reveal delay={90}>
           <h2 className="heading-section text-foreground">
-            Try the judicial workbench
+            Open the judicial workbench
           </h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm sm:text-base text-muted-foreground">
+            Review real multi-document dockets, CART decision paths, Bail Intelligence assessments, and live courtroom workflows.
+          </p>
         </Reveal>
 
-        <Reveal delay={280}>
-          <div className="mt-10 flex flex-wrap justify-center gap-4">
+        <Reveal delay={180}>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
             <a
               href={APP_URL}
-              className="group inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-8 py-3.5 text-sm font-semibold text-primary-foreground shadow-sm transition-all duration-300 hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <span>Try Anavaya Now</span>
+              <span>Sign in to Workbench</span>
               <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">
                 →
               </span>
@@ -27,7 +30,7 @@ export function ClosingCTA() {
               href={GITHUB_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 bg-surface/80 px-7 py-3.5 text-sm font-semibold text-primary backdrop-blur-sm transition-all duration-300 hover:border-primary/70 hover:bg-primary/10 hover:-translate-y-0.5 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-6 py-3 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-primary/50 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               View on GitHub →
             </a>
@@ -40,8 +43,8 @@ export function ClosingCTA() {
 
 export function SiteFooter() {
   return (
-    <footer className="snap-section-auto border-t border-border/80 bg-surface/40 px-6 py-14 backdrop-blur-md md:px-10">
-      <div className="mx-auto max-w-6xl">
+    <footer className="border-t border-border bg-surface/50 px-5 py-12 sm:px-8 lg:px-10">
+      <div className="mx-auto max-w-[1320px]">
         <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-primary/30 bg-primary/[0.08] text-primary shadow-xs">

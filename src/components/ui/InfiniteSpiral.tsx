@@ -109,7 +109,6 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
     const root = rootRef.current;
     if (!root || normalizedItems.length === 0) return;
 
-    let frameId: number;
     let previousTime = performance.now();
     let bounds = root.getBoundingClientRect();
     let lastDrawnPosition = Number.NaN;
@@ -124,13 +123,28 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
     });
     resizeObserver.observe(root);
 
+    let frameId = 0;
+    const startLoop = () => {
+      if (!frameId && visibleRef.current && !document.hidden) {
+        previousTime = performance.now();
+        frameId = requestAnimationFrame(render);
+      }
+    };
     const intersectionObserver = new IntersectionObserver(
       ([entry]) => {
-        if (entry) visibleRef.current = entry.isIntersecting;
+        if (entry) {
+          visibleRef.current = entry.isIntersecting;
+          if (entry.isIntersecting) startLoop();
+        }
       },
       { threshold: 0.02 }
     );
     intersectionObserver.observe(root);
+
+    const handleVisibility = () => {
+      if (!document.hidden && visibleRef.current) startLoop();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
     const handleScroll = () => {
       const nextScrollY = window.scrollY;
@@ -165,7 +179,8 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
         (reducedMotion.matches ? 1 : followBlend);
 
       if (animationMode === 'manual' && Math.abs(progressRef.current - lastDrawnPosition) < 0.001) {
-        frameId = requestAnimationFrame(render);
+        if (visibleRef.current && !document.hidden) frameId = requestAnimationFrame(render);
+        else frameId = 0;
         return;
       }
       lastDrawnPosition = progressRef.current;
@@ -206,15 +221,20 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
         card.style.pointerEvents = opacity > 0.25 ? 'auto' : 'none';
       });
 
-      frameId = requestAnimationFrame(render);
+      if (visibleRef.current && !document.hidden) {
+        frameId = requestAnimationFrame(render);
+      } else {
+        frameId = 0;
+      }
     };
 
-    frameId = requestAnimationFrame(render);
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(frameId);
+      if (frameId) cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('scroll', handleScroll);
     };
   }, [
@@ -242,7 +262,7 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
     ['--infinite-spiral-card-height' as string]: `${cardHeight}px`,
     ['--infinite-spiral-card-radius' as string]: `${cardRadius}px`,
     cursor: animationMode === 'drag' || animationMode === 'all' ? 'grab' : 'default',
-    touchAction: animationMode === 'drag' || animationMode === 'all' ? 'pan-x' : 'auto',
+    touchAction: 'pan-y',
     userSelect: animationMode === 'drag' || animationMode === 'all' ? 'none' : 'auto',
     ...style,
   };
@@ -343,12 +363,12 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
                 <div className="relative z-10 flex h-full flex-col justify-between">
                   <div className="flex items-center justify-between gap-1.5">
                     {item.tag && (
-                      <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[0.625rem] font-bold tracking-wider uppercase text-primary">
+                      <span className="rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                         {item.tag}
                       </span>
                     )}
                     {item.article && (
-                      <span className="font-mono text-[0.625rem] text-primary/70">
+                      <span className="font-mono text-xs text-primary/80">
                         {item.article}
                       </span>
                     )}
@@ -356,25 +376,25 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
 
                   <div className="my-auto py-1">
                     {item.stat && (
-                      <p className="font-display text-lg sm:text-xl font-black text-rose-500 tracking-tight">
+                      <p className="font-display text-base sm:text-lg font-bold text-priority-high tracking-tight">
                         {item.stat}
                       </p>
                     )}
                     {item.title && (
-                      <p className={`mt-0.5 font-display font-bold text-foreground ${animationMode === "manual" ? "line-clamp-2 text-sm" : "line-clamp-1 text-xs sm:text-sm"}`}>
+                      <p className="mt-0.5 font-display text-sm font-semibold text-foreground line-clamp-1">
                         {item.title}
                       </p>
                     )}
                     {item.description && (
-                      <p className={`mt-1 line-clamp-2 leading-snug text-muted-foreground ${animationMode === "manual" ? "text-xs" : "text-[0.6875rem]"}`}>
+                      <p className="mt-1 line-clamp-2 text-xs leading-snug text-muted-foreground">
                         {item.description}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-[0.6rem] text-muted-foreground/80 border-t border-border/40 pt-1">
-                    <span>Historic Record</span>
-                    <span className="text-primary font-medium group-hover:underline">Inspect file →</span>
+                  <div className="flex items-center justify-between border-t border-border/50 pt-1.5 text-xs text-muted-foreground">
+                    <span>Case Record</span>
+                    <span className="font-medium text-primary group-hover:underline">Inspect record →</span>
                   </div>
                 </div>
               )}
