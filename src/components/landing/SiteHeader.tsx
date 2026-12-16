@@ -55,31 +55,30 @@ export function SiteHeader() {
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
         scrolled || open
-          ? "border-b border-border/80 bg-background/80 backdrop-blur-md shadow-[0_4px_30px_-10px_color-mix(in_oklab,var(--primary)_12%,transparent)]"
-          : "border-b border-transparent bg-transparent"
+          ? "border-b border-border bg-background/85 backdrop-blur-md"
+          : "border-b border-border/50 bg-background/35 backdrop-blur-sm"
       }`}
     >
-      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 md:px-10">
+      <div className="mx-auto flex h-[4.75rem] max-w-[1360px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
         <Wordmark />
 
-        <nav aria-label="Sections" className="hidden items-center gap-1 xl:flex">
+        <nav aria-label="Sections" className="hidden items-center gap-1 lg:flex">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
-              className="rounded-full px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-all duration-200 hover:bg-primary/[0.08] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="whitespace-nowrap rounded-lg px-3 py-1.5 text-[13.5px] font-medium text-muted-foreground transition-colors duration-200 hover:bg-primary/[0.08] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               {l.label}
             </a>
           ))}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2.5">
           <ThemeToggle />
-          {/* Bordered, not filled: the hero owns the single primary CTA above the fold. */}
           <a
             href={APP_URL}
-            className="group hidden cursor-pointer items-center justify-center gap-1.5 rounded-full border border-primary/40 bg-primary/[0.06] px-5 py-2 text-sm font-semibold text-primary shadow-xs transition-all duration-300 hover:border-primary hover:bg-primary hover:text-primary-foreground hover:shadow-[0_0_20px_-3px_color-mix(in_oklab,var(--primary)_45%,transparent)] hover:scale-[1.02] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
+            className="group hidden cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-primary/35 bg-primary/[0.07] px-4 py-2 text-[13px] font-semibold text-primary transition-colors duration-200 hover:border-primary/70 hover:bg-primary hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:inline-flex"
           >
             <span>Open dashboard</span>
             <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5">
@@ -92,12 +91,12 @@ export function SiteHeader() {
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Close menu" : "Open menu"}
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-primary/25 bg-surface/80 text-primary shadow-xs transition-all duration-300 hover:border-primary/60 hover:bg-primary/10 active:scale-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none xl:hidden"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[10px] border border-border bg-card/80 text-foreground transition-colors duration-200 hover:border-primary/50 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:hidden"
           >
             {open ? (
-              <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+              <X className="h-4.5 w-4.5" strokeWidth={1.8} aria-hidden="true" />
             ) : (
-              <Menu className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+              <Menu className="h-4.5 w-4.5" strokeWidth={1.8} aria-hidden="true" />
             )}
           </button>
         </div>
@@ -107,7 +106,7 @@ export function SiteHeader() {
         <nav
           id="mobile-nav"
           aria-label="Sections"
-          className="max-h-[calc(100dvh_-_4.5rem)] overflow-y-auto overscroll-contain border-t border-border/80 bg-background/95 px-4 py-3 sm:px-6 shadow-2xl backdrop-blur-2xl xl:hidden"
+          className="max-h-[calc(100dvh_-_4.75rem)] overflow-y-auto overscroll-contain border-t border-border bg-background/95 px-5 py-3 shadow-lg backdrop-blur-xl sm:px-8 lg:hidden"
         >
           <ul className="flex flex-col gap-1">
             {links.map((l) => (

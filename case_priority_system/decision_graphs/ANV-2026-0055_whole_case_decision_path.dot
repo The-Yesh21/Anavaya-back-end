@@ -1,0 +1,14 @@
+digraph DecisionPath {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#F7FBFF", color="#4B5563", fontname="Arial"];
+  edge [color="#6B7280", fontname="Arial"];
+  n0 [label="Node 0\nBroad case type is 'Violent'\nCase value: Yes (Violent)\nDecision: Yes"];
+  n34 [label="Node 34\nSeverity is 'No Injury'\nCase value: No (not No Injury)\nDecision: No"];
+  n0 -> n34 [label="step 1"];
+  n35 [label="Node 35\nSeverity is 'Minor'\nCase value: No (not Minor)\nDecision: No"];
+  n34 -> n35 [label="step 2"];
+  n36 [label="Node 36\nKeyword 'court' score <= 0.0121\nCase value: 0.0546\nDecision: No"];
+  n35 -> n36 [label="step 3"];
+  n38 [label="Leaf node 38\nPredicted priority: High\nSamples: 21"];
+  n36 -> n38 [label="step 4"];
+}

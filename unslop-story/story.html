@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Anavaya — Unslopping Motion Graphics</title>
+  <meta name="unslop-steps" content="Spacing, Color, Type & Copy, Details">
+  <meta name="unslop-frame" content="0 0 960">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Playfair+Display:ital,wght@0,700;1,600&display=swap">
+  <style>
+    /* ========================================================
+       STEP 0: THE VIBECODED SLOP (Default State)
+       ======================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    body {
+      width: 1440px;
+      min-height: 960px;
+      background-color: #0d0b18; /* Slop purple-black */
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      padding: 40px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Slop Glow Background */
+    .slop-glow {
+      position: absolute;
+      top: -100px;
+      left: 20%;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.35) 0%, rgba(59, 130, 246, 0.2) 50%, transparent 70%);
+      filter: blur(80px);
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.6s ease;
+    }
+
+    .main-shell {
+      width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 33px; /* Slop non-grid gap */
+    }
+
+    /* Slop Header */
+    .header-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 13px 21px; /* Slop odd padding */
+      background: rgba(30, 27, 46, 0.6);
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      border-radius: 9999px; /* Slop 9999px pill */
+      box-shadow: 0 0 25px rgba(168, 85, 247, 0.25);
+    }
+
+    .brand-title {
+      font-size: 20px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #a855f7, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+
+    /* Slop Hero Card */
+    .hero-card {
+      background: rgba(22, 19, 38, 0.85);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      border-radius: 28px;
+      padding: 37px; /* Slop odd padding */
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 40px rgba(168, 85, 247, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 23px; /* Slop gap */
+      position: relative;
+    }
+
+    .headline {
+      font-size: 44px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: #ffffff;
+    }
+
+    .gradient-word {
+      background: linear-gradient(90deg, #ec4899, #8b5cf6, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .sub-copy {
+      font-size: 16px;
+      color: #94a3b8;
+      line-height: 1.6;
+    }
+
+    /* Slop Grid of Cards */
+    .cards-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 19px; /* Slop gap */
+    }
+
+    .sub-card {
+      background: rgba(26, 23, 44, 0.7);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      border-radius: 20px;
+      padding: 27px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    .card-label {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: #a855f7;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-value {
+      font-size: 32px;
+      font-weight: 800;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(90deg, #ec4899, #8b5cf6);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      width: fit-content;
+      box-shadow: 0 0 15px rgba(236, 72, 153, 0.4);
+    }
+
+    /* Swaps text morph helpers */
+    .swap {
+      display: inline-grid;
+      grid-template-areas: "cell";
+    }
+    .swap > .from, .swap > .to {
+      grid-area: cell;
+      transition: opacity 0.4s ease, filter 0.4s ease, transform 0.4s ease;
+    }
+    .swap > .to {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(8px);
+    }
+
+    /* Credit footer */
+    .unslop-credit {
+      position: absolute;
+      bottom: 16px;
+      right: 24px;
+      font-size: 12px;
+      color: rgba(250, 247, 242, 0.35);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ========================================================
+       STEP 1: SPACING PASS (.s1)
+       4px Grid, 16/24/32 spacing, aligned columns
+       ======================================================== */
+    .s1 .main-shell {
+      gap: 32px;
+    }
+    .s1 .header-box {
+      padding: 16px 24px;
+    }
+    .s1 .hero-card {
+      padding: 32px;
+      gap: 24px;
+    }
+    .s1 .cards-row {
+      gap: 24px;
+    }
+    .s1 .sub-card {
+      padding: 24px;
+      gap: 16px;
+    }
+
+    /* ========================================================
+       STEP 2: COLOR PASS (.s2)
+       Deep Crimson Burgundy & Warm Ivory Cream, no glows
+       ======================================================== */
+    .s2 body {
+      background-color: #100305; /* Deep Obsidian Wine */
+      color: #FAF7F2; /* Warm Ivory */
+    }
+    .s2 .slop-glow {
+      opacity: 0;
+    }
+    .s2 .header-box {
+      background: rgba(32, 6, 11, 0.85);
+      border-color: rgba(201, 162, 75, 0.25); /* Muted Gold hairline */
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+    }
+    .s2 .brand-title {
+      background: none;
+      -webkit-text-fill-color: #FAF7F2;
+      color: #FAF7F2;
+    }
+    .s2 .hero-card {
+      background: rgba(45, 8, 14, 0.75); /* Crimson Burgundy */
+      border-color: rgba(201, 162, 75, 0.2);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(250, 247, 242, 0.08);
+    }
+    .s2 .gradient-word {
+      background: none;
+      -webkit-text-fill-color: #C5A059; /* Antique Gold */
+      color: #C5A059;
+    }
+    .s2 .sub-card {
+      background: rgba(27, 4, 7, 0.8);
+      border-color: rgba(201, 162, 75, 0.15);
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7);
+    }
+    .s2 .card-label {
+      color: #C5A059;
+    }
+    .s2 .badge-pill {
+      background: rgba(114, 28, 36, 0.6);
+      color: #FAF7F2;
+      border: 1px solid rgba(201, 162, 75, 0.3);
+      box-shadow: none;
+    }
+
+    /* ========================================================
+       STEP 3: TYPE & COPY PASS (.s3)
+       Playfair Display, no emojis, honest legal facts
+       ======================================================== */
+    .s3 .brand-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px;
+      letter-spacing: 0.1em;
+    }
+    .s3 .headline {
+      font-family: 'Playfair Display', serif;
+      font-size: 50px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .s3 .sub-copy {
+      font-size: 17px;
+      color: #EADBC8;
+      line-height: 1.5;
+    }
+    .s3 .card-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+    }
+    .s3 .swap[data-at="3"] > .from {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(-8px);
+    }
+    .s3 .swap[data-at="3"] > .to {
+      opacity: 1;
+      filter: blur(0px);
+      transform: translateY(0);
+    }
+
+    /* ========================================================
+       STEP 4: DETAILS PASS (.s4)
+       Nested radii (inner = outer - padding), quiet hairlines
+       ======================================================== */
+    .s4 .header-box {
+      border-radius: 12px; /* Replaces 9999px pill with 12px control radius */
+    }
+    .s4 .hero-card {
+      border-radius: 16px;
+    }
+    .s4 .sub-card {
+      border-radius: 12px; /* Nested: 16 outer - 4 */
+    }
+    .s4 .badge-pill {
+      border-radius: 6px; /* Replaces 9999px pill */
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient Glow Layer (fades out in .s2) -->
+  <div class="slop-glow" data-slop="Neon purple/cyan glow"></div>
+
+  <main class="main-shell" data-gap="main">
+    <!-- Header Bar -->
+    <header class="header-box" data-radius="header" data-slop="9999px floating pill">
+      <div class="brand-title">
+        <span class="swap" data-at="3">
+          <span class="from">✦ Anavaya AI ✨</span>
+          <span class="to">ANAVAYA</span>
+        </span>
+      </div>
+      <div class="badge-pill" data-radius="badge">
+        <span class="swap" data-at="3">
+          <span class="from">🔥 Supercharged Triage</span>
+          <span class="to">JUDICIAL OPERATING SYSTEM</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- Hero Card -->
+    <section class="hero-card" data-radius="hero" data-slop="Iridescent gradient text">
+      <div class="card-label">
+        <span class="swap" data-at="3">
+          <span class="from">⚖️ NATIONAL COURT CRISIS</span>
+          <span class="to">NATIONAL JUDICIAL DATA GRID</span>
+        </span>
+      </div>
+      <h1 class="headline">
+        <span class="swap" data-at="3">
+          <span class="from">Ending the <span class="gradient-word">54M case backlog</span> with AI magic.</span>
+          <span class="to">Fifty-four million cases awaiting <span class="gradient-word">constitutional liberty</span>.</span>
+        </span>
+      </h1>
+      <p class="sub-copy">
+        <span class="swap" data-at="3">
+          <span class="from">Automate your entire court docket 10x faster with revolutionary LLM agents!! 🚀</span>
+          <span class="to">Deterministic priority classification and real-time trial cross-examination under Article 21 due process.</span>
+        </span>
+      </p>
+    </section>
+
+    <!-- Two Metric Cards -->
+    <div class="cards-row" data-gap="cards">
+      <div class="sub-card" data-radius="card1">
+        <div class="card-label">
+          <span class="swap" data-at="3">
+            <span class="from">⏳ OLDEST CASE DELAY</span>
+            <span class="to">AVERAGE TIME TO DISPOSAL</span>
+          </span>
+        </div>
+        <div class="card-value">
+          <span class="swap" data-at="3">
+            <span class="from">2,840+ Days 😱</span>
+            <span class="to">8.4 Years</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="sub-card" data-radius="card2">
+        <div class="card-label">
+          <span class="swap" data-at="3">
+            <span class="from">⚡ TRIAGE SPEED</span>
+            <span class="to">DECISION TREE LATENCY</span>
+          </span>
+        </div>
+        <div class="card-value">
+          <span class="swap" data-at="3">
+            <span class="from">Instant 100x ⚡</span>
+            <span class="to">474 ms</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="unslop-credit">unslop by @heydamir</div>
+
+</body>
+</html>

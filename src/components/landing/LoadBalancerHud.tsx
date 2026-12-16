@@ -15,31 +15,28 @@ export function LoadBalancerHud() {
   return (
     <aside
       aria-label="Load Balancer Telemetry"
-      className="relative z-10 mx-4 my-4 text-[11px] select-none font-mono lg:fixed lg:bottom-4 lg:left-4 lg:z-40 lg:m-0"
+      className="relative z-10 mx-5 my-4 text-[11px] select-none font-mono lg:fixed lg:bottom-5 lg:left-5 lg:z-40 lg:m-0"
     >
       {collapsed ? (
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="group flex min-h-11 items-center gap-2 rounded-full border border-border/60 bg-background/80 px-3 py-1.5 shadow-lg backdrop-blur-md transition-all hover:border-primary/50 hover:bg-card/90"
+          className="group flex min-h-9 items-center gap-2 rounded-[10px] border border-border bg-card/85 px-3 py-1.5 backdrop-blur-md transition-colors hover:border-primary/45 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <span className="relative flex h-2 w-2">
             {!allLoaded ? (
-              <>
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
-              </>
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
             ) : (
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500/85" />
             )}
           </span>
-          <span className="font-semibold text-foreground/80 group-hover:text-foreground">
+          <span className="font-medium text-muted-foreground group-hover:text-foreground">
             Load Balancer: {telemetry.loadedCount}/{telemetry.totalRegistered}
           </span>
-          <Cpu className="h-3 w-3 text-muted-foreground group-hover:text-primary" />
+          <Cpu className="h-3.5 w-3.5 text-muted-foreground/80 group-hover:text-primary" aria-hidden="true" />
         </button>
       ) : (
-        <div className="w-72 max-w-full rounded-xl border border-border/80 bg-background/95 p-3.5 shadow-2xl backdrop-blur-xl">
+        <div className="w-72 max-w-full rounded-[12px] border border-border bg-card/95 p-3.5 shadow-lg backdrop-blur-xl">
           <div className="flex items-center justify-between border-b border-border/50 pb-2">
             <div className="flex items-center gap-1.5 font-sans font-semibold text-xs text-foreground">
               <Sparkles className="h-3.5 w-3.5 text-primary" />

@@ -1,0 +1,17 @@
+﻿E01 | Incident intake and conflicting statements
+Intake officer R. Iyer recorded separate accounts on 14 November 2026 at 20:18 and 20:33. Nila Sen reported Dev Malik blocked her exit and shoved her. “I never crossed the blue line into the west corridor.” She reported pushing once when he advanced again. Dev Malik stated: “I was by the bench. She pushed me without warning. I never touched her.” The officer recorded both accounts as allegations. Both parties were injured in the reported assault. Dev was taken for hospital treatment. The exercise uses the signed intake copies.
+===
+E02 | Hospital injury report
+Clinician Dr. P. Bose examined Dev Malik and Nila Sen on 14 November 2026. Dev: CT confirmed a displaced cheekbone fracture after blunt impact. Surgery was performed the next morning. Major injury. Nila: bruising and tenderness of the left wrist. No fracture on X-ray. The findings are compatible with the reported fall and shove respectively. The clinical findings do not establish the order of force. Both examination entries are included in the stipulated clinical extract.
+===
+E03 | Scene inspection report
+Scene examiner S. Menon inspected the west corridor on 14 November 2026 at 21:10. The blue stripe marks the entrance from the lobby. The side exit is down the corridor, beside a fixed bench. The bench is the only object seen making contact with Dev's face in the later footage. Inspection sketch, lobby to exit: lobby / BLUE STRIPE / corridor / fixed bench beside side exit. Measurements and identifiers are stipulated. The inspection establishes layout for the reported assault and does not identify the first person to use force.
+===
+E04 | Emergency call transcript extract
+Dispatcher archive CALL-WC-014. 19:12:08, caller Nila Sen: “I'm by the west exit. He's blocking it.” 19:12:10, caller: “Please move. Let me pass.” 19:12:17, dispatcher notes a loud impact. 19:12:21, caller: “He's fallen. Send an ambulance.” The call remains connected through dispatch. The incident was reported as an assault with an injury. The certified archive excerpt is stipulated. No speaker identification other than the operator and identified caller is asserted.
+===
+E05 | CCTV review and frame log
+Recorder export WC-CAM2-014. Times adjusted per E06. 19:12:06, Nila Sen crosses the blue entrance line with both feet. 19:12:11, Dev Malik steps across the side exit. 19:12:13, Dev shoves Nila. 19:12:15, Dev advances again. 19:12:16, Nila pushes Dev once. 19:12:17, Dev falls backward and strikes his face against the fixed bench. 19:12:18, Nila steps back and makes no further contact. The export is silent and the frame sequence is continuous. This simulated frame log stands in for the stipulated footage during the performance.
+===
+E06 | Digital evidence custody and clock report
+Records custodian A. Nair exported WC-CAM2-014 from the centre recorder and CALL-WC-014 from the dispatcher archive on 15 November 2026. The working copies traveled together under packet seal WC-06 to the mock court. The recorder's displayed time was two seconds fast against the dispatcher clock in the recorded clock check. Subtract two seconds from displayed camera timestamps. E05 uses adjusted times. The adjusted camera fall aligns with the 19:12:17 impact in E04. The exhibits document the timing of the reported assault and injury. The parties stipulate to continuity, clock adjustment and custody for this simulation.
