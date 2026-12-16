@@ -6,10 +6,10 @@ export function mountParticles(canvas, { waitForDashboard = false } = {}) {
     const root = document.documentElement;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const palette = {
-        dark: ["#e4bd74", "#f4e8d1", "#d56b78"],
-        light: ["#886222", "#aa7840", "#a33f53"]
+        dark: ["#EADCC0", "#A68B5B", "#F5F3EE"],
+        light: ["#886222", "#A68B5B", "#6B5228"]
     };
-    const points = Array.from({ length: 84 }, () => ({
+    const points = Array.from({ length: 50 }, () => ({
         x: Math.random(),
         y: Math.random(),
         depth: Math.random(),
@@ -32,16 +32,16 @@ export function mountParticles(canvas, { waitForDashboard = false } = {}) {
         ctx.clearRect(0, 0, width, height);
         const colors = dark ? palette.dark : palette.light;
         const animated = !reducedMotion.matches;
-        const count = width < 600 ? 34 : points.length;
+        const count = width < 600 ? 20 : points.length;
         for (let i = 0; i < count; i++) {
             const p = points[i];
-            const depth = 0.35 + p.depth * 0.65;
-            const drift = animated ? time * (3 + depth * 5) : 0;
-            const x = p.x * width + (animated ? Math.sin(time * 0.3 + p.phase) * 6 - offsetX * depth : 0);
+            const depth = 0.3 + p.depth * 0.7;
+            const drift = animated ? time * (2.2 + depth * 4.2) : 0;
+            const x = p.x * width + (animated ? Math.sin(time * 0.28 + p.phase) * 5 - offsetX * depth : 0);
             const y = ((p.y * height - drift - (animated ? offsetY * depth : 0)) % height + height) % height;
-            const radius = 0.55 + p.depth * 1.27;
-            const twinkle = animated ? 0.72 + 0.28 * Math.cos(time * 1.6 + p.phase) : 0.8;
-            const alpha = (dark ? 0.52 : 0.38) * depth * twinkle;
+            const radius = 0.5 + p.depth * 1.15;
+            const twinkle = animated ? 0.68 + 0.32 * Math.cos(time * 1.35 + p.phase) : 0.78;
+            const alpha = (dark ? 0.36 : 0.28) * depth * twinkle;
             ctx.fillStyle = colors[p.color];
             if (p.depth > 0.82) {
                 ctx.globalAlpha = alpha * 0.22;
