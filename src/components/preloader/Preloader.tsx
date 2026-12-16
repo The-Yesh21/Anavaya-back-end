@@ -27,13 +27,13 @@ const COLORS = {
   muted: "var(--muted-foreground)",
   gold: "var(--primary)",
   goldLight: "var(--accent)",
-  seam: "rgba(25,46,66,0.45)",
+  seam: "var(--border)",
   woodDark: "#263C50",
   wood: "#476075",
   woodLight: "#839BAB",
   grain: "rgba(25,46,66,0.35)",
 } as const;
-const FONT = "'Playfair Display', 'Cormorant Garamond', Georgia, serif";
+const FONT = '"Inter Tight", Georgia, serif';
 const SESSION_KEY = "anvaya-preloader-seen";
 const MAX_TILT = 4;
 const BASE_TILT = { x: 8, y: -6 };
@@ -130,9 +130,15 @@ export function Preloader() {
 
     let seen = false;
     try { seen = sessionStorage.getItem(SESSION_KEY) === "1"; } catch { /* ignore */ }
+    const hasHashTarget = typeof window !== "undefined" && window.location.hash.length > 1;
+    const isAuthRoute = typeof window !== "undefined" && (window.location.pathname === "/login" || window.location.pathname.startsWith("/dashboard"));
     setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (!seen) setShow(true);
-    else window.dispatchEvent(new CustomEvent("anvaya:preloader-done"));
+    if (!seen && !hasHashTarget && !isAuthRoute) {
+      setShow(true);
+    } else {
+      try { if (hasHashTarget) sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* ignore */ }
+      window.dispatchEvent(new CustomEvent("anvaya:preloader-done"));
+    }
   }, []);
 
   useEffect(() => {
