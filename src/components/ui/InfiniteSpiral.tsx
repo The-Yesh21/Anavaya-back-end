@@ -301,8 +301,8 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
     >
       <div className="infinite-spiral__stage" role="list" aria-label="Infinite spiral gallery">
         {normalizedItems.map((item, index) => {
+          const itemKey = item.id ?? `${item.title ?? item.src}-${index}`;
           const commonProps = {
-            key: item.id ?? `${item.title ?? item.src}-${index}`,
             ref: (node: HTMLAnchorElement | HTMLDivElement | null) => {
               cardRefs.current[index] = node;
             },
@@ -383,6 +383,7 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
 
           return item.href ? (
             <a
+              key={itemKey}
               {...commonProps}
               href={item.href}
               target={item.target}
@@ -391,7 +392,7 @@ export const InfiniteSpiral: React.FC<InfiniteSpiralProps> = ({
               {cardInner}
             </a>
           ) : (
-            <div {...commonProps}>{cardInner}</div>
+            <div key={itemKey} {...commonProps}>{cardInner}</div>
           );
         })}
       </div>
