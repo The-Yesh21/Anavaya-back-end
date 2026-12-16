@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Hero } from "@/components/landing/Hero";
 import { CaseFlow } from "@/components/landing/CaseFlow";
@@ -12,6 +12,7 @@ import { SiteHeader } from "@/components/landing/SiteHeader";
 import { ProgressiveSection } from "@/components/landing/ProgressiveSection";
 import { LoadBalancerHud } from "@/components/landing/LoadBalancerHud";
 import { AmbientParticles } from "@/components/ui/AmbientParticles";
+import { SectionLoadBalancer } from "@/lib/sectionLoadBalancer";
 import { SITE_CONFIG, canonicalUrl } from "@/lib/site-config";
 
 // Code-split heavy canvas/physics/visualization sections so three/matter-js
@@ -130,6 +131,33 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  useEffect(() => {
+    const scrollToHash = () => {
+      const id = window.location.hash.replace(/^#/, "");
+      if (!id) return;
+      SectionLoadBalancer.prioritize(id);
+      const tryAlign = (attempts = 0) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const loaded = el.getAttribute("data-loaded");
+        if (loaded === "false" && attempts < 20) {
+          window.setTimeout(() => tryAlign(attempts + 1), 80);
+          return;
+        }
+        el.scrollIntoView({ behavior: "auto", block: "start" });
+      };
+      window.requestAnimationFrame(() => tryAlign(0));
+    };
+
+    scrollToHash();
+    window.addEventListener("hashchange", scrollToHash);
+    window.addEventListener("anvaya:preloader-done", scrollToHash);
+    return () => {
+      window.removeEventListener("hashchange", scrollToHash);
+      window.removeEventListener("anvaya:preloader-done", scrollToHash);
+    };
+  }, []);
+
   return (
     <>
       <script
