@@ -142,26 +142,7 @@ function Index() {
       <AmbientParticles />
       <SiteHeader />
       <main id="main" className="relative z-10">
-        <nav
-          aria-label="Breadcrumb"
-          className="mx-auto flex max-w-6xl items-center gap-2 px-6 pt-20 text-xs text-muted-foreground md:px-10"
-        >
-          <a href="/" className="transition-colors hover:text-foreground">
-            Judicial Dashboard
-          </a>
-          <span aria-hidden="true">/</span>
-          <span className="font-medium text-foreground">Anavaya Overview</span>
-          <span aria-hidden="true" className="mx-1">·</span>
-          <a href="#triage-sandbox" className="transition-colors hover:text-foreground">
-            Triage Sandbox
-          </a>
-          <span aria-hidden="true" className="mx-1">·</span>
-          <a href="#how-priority-is-given" className="transition-colors hover:text-foreground">
-            Decision Logic
-          </a>
-        </nav>
-
-        {/* Above-the-fold Hero loads immediately */}
+        {/* Above-the-fold Hero loads immediately with integrated subtle breadcrumb */}
         <Hero />
 
         {/* Semantic core sections rendered directly for SSR & crawler indexing */}
