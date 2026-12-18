@@ -70,6 +70,13 @@ function Root() {
     }
   }, []);
   const isVerifying = access === "Verifying workspace access...";
+  useEffect(() => {
+    if (access) {
+      window.dispatchEvent(new CustomEvent("anavaya:dashboard-state", {
+        detail: { phase: isVerifying ? "verifying" : "error" },
+      }));
+    }
+  }, [access, isVerifying]);
 
   async function handleGoToLogin() {
     try {

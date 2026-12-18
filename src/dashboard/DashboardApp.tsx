@@ -122,6 +122,12 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const [caseLoadError, setCaseLoadError] = useState<{ caseId: string; message: string } | null>(null);
   const [isLoadingAssessment, setIsLoadingAssessment] = useState(false);
 
+  useEffect(() => {
+    const phase = registryState === "loading" || isLoadingCase
+      ? "loading" : registryState === "error" ? "error" : "ready";
+    window.dispatchEvent(new CustomEvent("anavaya:dashboard-state", { detail: { phase } }));
+  }, [registryState, isLoadingCase]);
+
   const [activeTab, setActiveTab] = useState<string>("case-tab");
 
   const [treeData, setTreeData] = useState<TreeNode | null>(null);
@@ -167,6 +173,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const refreshRegistryAndExcel = useCallback(async () => {
     const request = ++registryRequest.current;
+    setRegistryState(current => current === "ready" ? current : "loading");
     void fetchExcelCases().then(rows => {
       if (request === registryRequest.current) setExcelRows(rows);
     });
