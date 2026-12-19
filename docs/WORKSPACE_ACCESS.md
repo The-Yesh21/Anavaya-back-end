@@ -15,6 +15,19 @@ values (lower('approved.person@example.org')) on conflict do nothing;
 delete from anavaya_private.approved_email where email = 'approved.person@example.org';
 ~~~
 
+## Google OAuth (`@drait.edu.in` SSO)
+
+`/login` offers **Continue with Google (`@drait.edu.in`)** as the primary sign-in and sign-up flow, sending `hd=drait.edu.in` and `prompt=select_account` to Google. Because Google's `hd` parameter is only a chooser hint, the server-side allowlist in [workspace_access.sql](../supabase/workspace_access.sql) remains the authoritative gate:
+
+- **New sign-ups:** Enable **Before User Created** (`public.anavaya_before_signup`) under Supabase → Authentication → Hooks so any non-`@drait.edu.in` account (outside `anavaya_private.approved_email`) is blocked before creation.
+- **Session exchange:** `POST /api/auth/session` verifies the JWT through `public.anavaya_workspace_expiry()`. Any unauthorized account receives `403` and `/login` immediately calls `signOut()` so rejected sessions cannot persist.
+
+To activate Google OAuth in the hosted project:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services → OAuth consent screen**, configure your app (Internal if only your Workspace org should see it, or External in Production if pre-approved staff `@gmail.com` accounts also use Google).
+2. Under **Credentials → Create Credentials → OAuth client ID → Web application**, add your Supabase callback URL (`https://PROJECT.supabase.co/auth/v1/callback`) under **Authorized redirect URIs**.
+3. In Supabase → **Authentication → Providers → Google**, toggle **Enabled**, paste the Google **Client ID** and **Client Secret**, and ensure every `/login` URL (e.g. `https://anavaya.runs-on.dev/login`, `https://127.0.0.1:8080/login`, and `/landing/login` if subpath-mounted) is listed under **Authentication → URL Configuration → Redirect URLs**.
+
 ## Staff OTP sign-in
 
 Applying the SQL preapproves **yeshwanth9750@gmail.com**, **ssr16032006@gmail.com**, **rohitphadnis679@gmail.com**, and **saugatk000@gmail.com**. These staff accounts use OTP sign-in and have access to the shared workspace. In Supabase Authentication → Email Templates, set **Magic link or OTP** to [magic_link.html](../supabase/templates/magic_link.html) with the subject “Your Anavaya sign-in code”. Set **Confirm sign up** to [confirmation.html](../supabase/templates/confirmation.html) with the subject “Verify your Anavaya email”. Save both templates in the hosted project. The confirmation template sends a code for the staff accounts’ first login and a verification link for institutional and approved external registrations.
