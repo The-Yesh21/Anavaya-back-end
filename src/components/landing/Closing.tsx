@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Scale } from "lucide-react";
 import { Reveal } from "./Reveal";
 import { APP_URL, GITHUB_URL } from "./constants";
@@ -55,7 +56,19 @@ export function SiteFooter() {
             <span className="text-xs text-muted-foreground">© 2026 AI-Powered Case Priority System</span>
           </div>
 
-          <nav className="flex items-center gap-6 text-sm">
+          <nav className="flex flex-wrap items-center justify-center gap-6 text-sm">
+            <Link
+              to="/privacy"
+              className="font-medium text-foreground/80 transition-colors hover:text-primary"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              to="/terms"
+              className="font-medium text-foreground/80 transition-colors hover:text-primary"
+            >
+              Terms of Service
+            </Link>
             <a
               href={GITHUB_URL}
               target="_blank"
