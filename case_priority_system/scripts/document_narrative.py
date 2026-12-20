@@ -129,22 +129,31 @@ def extractive_case_summary(text, parties):
     """Source sentences from the background AND ending; no invented outcome when absent."""
     clean = re.sub(r"(?m)^\s*\[Page \d+\]\s*$", "", text)
     clean = re.sub(r"(?m)^\s*\d+\s*$", "", clean)
+    clean = re.sub(r"(?im)^\s*(?:page\s+\d+\s+of\s+\d+|confidential|draft|exhibit\s+[a-z0-9-]+)\s*$", "", clean)
     first = re.search(r"(?m)^\s*1[.)]\s*", clean)
     if first and first.start() < 4000:
         clean = clean[first.end():]
     clean = re.sub(r"(?m)^\s*\d+[.)]\s*", "\n\n", clean)
+    header_noise = re.compile(
+        r"^(?:Digitally signed|Signature Not|REPORTABLE|NON[- ]REPORTABLE|IN THE\b|BEFORE\b|"
+        r"CORAM\b|New Delhi|DATED?\s*:|CASE\s*(?:NO|NUMBER|ID)|FIR\s*(?:NO|NUMBER)|"
+        r"WRIT PETITION|CRIMINAL APPEAL|CIVIL APPEAL|SPECIAL LEAVE|SLP\b|VERSUS\b|VS\.)",
+        re.I,
+    )
     paragraphs = re.split(r"\n\s*\n", clean)
     sentences = []
     for paragraph in paragraphs:
         paragraph = re.sub(r"\s+", " ", paragraph).strip(' “”—')
+        if not paragraph or header_noise.match(paragraph):
+            continue
         for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", paragraph):
             sentence = sentence.strip(' “”—')
-            if 20 <= len(sentence) <= 1000 and not re.match(r"(?:Digitally signed|Signature Not|REPORTABLE|IN THE|New Delhi)", sentence, re.I):
+            if 24 <= len(sentence) <= 1000 and not header_noise.match(sentence):
                 sentences.append(sentence)
     if not sentences:
         return "Insufficient readable narrative to summarise this document. Review the source document."
-    background = next((s for s in sentences[:max(1,len(sentences)//3)] if re.search(
-        r"\b(?:challeng\w*|seek\w*|alleg\w*|disput\w*|filed|petition|complaint|arrest\w*)\b", s, re.I)), sentences[0])
+    background = next((s for s in sentences[:max(1, len(sentences) // 2)] if re.search(
+        r"\b(?:challeng\w*|seek\w*|alleg\w*|disput\w*|filed|petition|complaint|arrest\w*|assault\w*|fraud|property|claim\w*|accused|injur\w*|transfer\w*|non[- ]payment)\b", s, re.I)), sentences[0])
     # The tail is essential: earlier paragraphs often quote previous/cited dispositions.
     tail = sentences[max(0, min(len(sentences) * 4 // 5, len(sentences) - 5)):]
     outcome = [s for s in tail if re.search(
