@@ -80,6 +80,7 @@ import { AnavayaMark } from "./components/AnavayaMark";
 import { DocketPreloader } from "./components/DocketPreloader";
 import { CaseWorkspaceTab } from "./components/CaseWorkspaceTab";
 import { CaseLoadingPanel } from "./components/CaseLoadingPanel";
+import { DeletionProgress, type PendingDeletion } from "./components/DeletionProgress";
 import { AnalysisTab } from "./components/AnalysisTab";
 import { BailIntelligenceTab } from "./components/BailIntelligenceTab";
 import { DecisionTreeTab } from "./components/DecisionTreeTab";
@@ -157,6 +158,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [busyStage, setBusyStage] = useState<string | undefined>(undefined);
   const [busyPercent, setBusyPercent] = useState<number>(0);
+  const [pendingDeletion, setPendingDeletion] = useState<PendingDeletion | null>(null);
+  const deletionLock = useRef(false);
 
   const [isNewCaseOpen, setIsNewCaseOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -542,34 +545,60 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   }
 
   async function handleDeleteDocument(docId: string) {
-    if (!activeCaseId) return;
+    if (!activeCaseId || isBusy || deletionLock.current) return;
+    const caseId = activeCaseId;
+    deletionLock.current = true;
+    setPendingDeletion({ kind: "document", caseId, label: activeCase?.documents.find(doc => doc.doc_id === docId)?.filename || docId, stage: "deleting" });
+    let deleted = false;
     try {
-      await deleteCaseDocument(activeCaseId, docId);
-      await Promise.all([refreshRegistryAndExcel(), loadCaseBundle(activeCaseId)]);
+      await deleteCaseDocument(caseId, docId);
+      deleted = true;
+      setPendingDeletion(current => current && { ...current, stage: "refreshing" });
+      await Promise.all([refreshRegistryAndExcel(), loadCaseBundle(caseId)]);
       showToast({ body: "Document removed from case.", uniqueID: `rm-doc-${docId}` });
     } catch (err) {
       showToast({
-        body: err instanceof Error ? err.message : "Could not delete document.",
+        body: deleted ? "Document removed, but the case could not refresh. Refresh the docket to load the latest evidence." : err instanceof Error ? err.message : "Could not delete document.",
         type: "error",
         uniqueID: "delete-doc-error",
       });
+    } finally {
+      deletionLock.current = false;
+      setPendingDeletion(null);
     }
   }
 
   async function handleDeleteActiveCase() {
-    if (!activeCaseId) return;
+    if (!activeCaseId || isBusy || deletionLock.current) return;
     const deletedId = activeCaseId;
+    deletionLock.current = true;
+    setPendingDeletion({ kind: "case", caseId: deletedId, label: cleanFileTitle(activeCase?.title || "") || deletedId, stage: "deleting" });
+    let deleted = false;
     try {
       await deleteCase(deletedId);
-      const cases = await refreshRegistryAndExcel();
-      setActiveCaseId(cases[0]?.case_id || null);
+      deleted = true;
+      setPendingDeletion(current => current && { ...current, stage: "refreshing" });
+      // Do not leave a deleted case selected if the following refresh fails.
+      bundleRequest.current += 1;
+      bailRequest.current += 1;
+      setActiveCase(null);
+      setCaseAnalysis(null);
+      setCaseInsights(null);
+      setInspectedDoc(null);
+      setIsChatOpen(false);
+      setRegistryCases(cases => cases.filter(item => item.case_id !== deletedId));
+      setActiveCaseId(current => current === deletedId ? null : current);
+      await refreshRegistryAndExcel();
       showToast({ body: `Case ${deletedId} deleted.`, uniqueID: `del-${deletedId}` });
     } catch (err) {
       showToast({
-        body: err instanceof Error ? err.message : "Could not delete case.",
+        body: deleted ? "Case deleted, but the docket could not refresh. Refresh the docket to load the remaining cases." : err instanceof Error ? err.message : "Could not delete case.",
         type: "error",
         uniqueID: "delete-case-error",
       });
+    } finally {
+      deletionLock.current = false;
+      setPendingDeletion(null);
     }
   }
 
@@ -637,6 +666,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   return (
     <>
+      {pendingDeletion ? <DeletionProgress operation={pendingDeletion} /> : null}
       {showPreloader ? (
         <DocketPreloader
           themeMode={themeMode}
@@ -648,7 +678,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
           onRetry={refreshDocket}
         />
       ) : null}
-      <div inert={showPreloader || undefined} style={{ height: "100%" }}>
+      <div inert={showPreloader || Boolean(pendingDeletion) || undefined} aria-busy={Boolean(pendingDeletion)} style={{ height: "100%" }}>
       <AppShell
         height="fill"
         variant="elevated"

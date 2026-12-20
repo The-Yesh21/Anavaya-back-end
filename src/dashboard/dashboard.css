@@ -455,6 +455,14 @@
 }
 @keyframes anv-case-spin { to { transform: rotate(360deg); } }
 @keyframes anv-case-pulse { to { opacity: .45; } }
+
+.anv-deletion-overlay { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 20px; background: #13121099; }
+.anv-deletion-card { box-sizing: border-box; width: min(100%, 440px); max-height: 85dvh; overflow: auto; padding: 28px; border: 1px solid #bda779; border-radius: 18px; background: #f7f6f2; color: #202124; text-align: center; box-shadow: 0 20px 60px #0003; }
+.anv-deletion-card h2 { margin: 12px 0; font: 600 24px/1.25 var(--anv-font-serif, Georgia, serif); }
+.anv-deletion-card p { margin: 8px 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.anv-deletion-card .anv-deletion-target { font-weight: 600; }
+.anv-deletion-card > svg { display: block; margin: 14px auto; color: var(--color-accent); }
+html[data-theme="dark"] .anv-deletion-card { background: #211f1b; color: #f3f1ec; }
 @media (max-width: 480px) {
   .anv-case-loading-icon { display: none; }
   .anv-case-loading-row { grid-template-columns: 1fr 60px; gap: 12px; }
