@@ -138,8 +138,18 @@ def merge_case_features(case) -> tuple[dict, dict]:
 
     # Parties: deduplicated union across every document (order-preserving).
     parties: list[str] = []
+    party_roles: list[dict] = []
+    role_by_name: dict[str, str] = {}
     seen_lower: set[str] = set()
     for d in docs:
+        explicit_roles = d.analysis.get("_party_roles")
+        if isinstance(explicit_roles, list):
+            for entry in explicit_roles:
+                if isinstance(entry, dict):
+                    nm = str(entry.get("name") or "").strip()
+                    rl = str(entry.get("role") or "").strip()
+                    if nm and rl and nm.lower() not in role_by_name:
+                        role_by_name[nm.lower()] = rl
         raw = d.analysis.get("main_parties") or []
         raw = split_party_names(raw)
         for p in raw:
@@ -148,6 +158,12 @@ def merge_case_features(case) -> tuple[dict, dict]:
                 seen_lower.add(p.lower())
                 parties.append(p)
     parties = parties[:15] or ["Unknown"]
+    for p in parties:
+        if p.lower() != "unknown":
+            entry = {"name": p}
+            if p.lower() in role_by_name:
+                entry["role"] = role_by_name[p.lower()]
+            party_roles.append(entry)
 
     # Corroboration map + whole-case narrative (deterministic).
     corroboration = build_corroboration_map(case)
@@ -159,6 +175,7 @@ def merge_case_features(case) -> tuple[dict, dict]:
     merged = {
         "case_gist": merged_gist,
         "main_parties": ", ".join(parties),
+        "_party_roles": party_roles,
         "case_category": case_category,
         "crime_type": crime_type,
         "severity": severity,
@@ -415,9 +432,11 @@ def build_case_gist(case, case_category: str, crime_type: str, parties) -> str:
     if primary_doc is None:
         primary_doc = docs[0]
 
-    # Clean primary document summary
+    # Clean primary document summary and strip redundant leading "Parties: ..." prefix
+    # (parties are rendered cleanly as structured cards in Parties on Record).
     raw_primary_sum = (primary_doc.analysis or {}).get("plain_summary") or ""
     clean_primary = _clean_summary_text(raw_primary_sum)
+    clean_primary = re.sub(r"^\s*Parties:\s*[^.]+\.\s*", "", clean_primary, flags=re.IGNORECASE).strip()
     primary_sentences = _split_sentences(clean_primary)
 
     # Pick up to 2-3 most descriptive sentences from the primary initiating document
@@ -488,21 +507,11 @@ def build_case_gist(case, case_category: str, crime_type: str, parties) -> str:
         if not already:
             gist_parts.append(f"The amount in dispute mentioned on record is {top_amount}.")
 
-    # 4. Closing classification and parties
-    valid_parties = [
-        str(p).strip() for p in parties
-        if str(p).strip() and not any(
-            fake in str(p).lower()
-            for fake in ["unknown parties", "fictional", "party a", "party b", "adult", "child", "suspect"]
-        )
-    ]
-    party_bits = ", ".join(valid_parties[:5]) or ", ".join(str(p).strip() for p in parties[:3] if str(p).strip())
+    # 4. Closing classification (do not repeat party names already listed in Parties on Record)
     closing = f"On the merged evidence the matter is classified as {case_category}"
     if crime_type:
         closing += f" ({crime_type.lower()} case type)"
     closing += "."
-    if party_bits:
-        closing += f" Names appearing across the documents: {party_bits}."
     gist_parts.append(closing)
 
     gist = " ".join(gist_parts)
@@ -884,6 +893,7 @@ def analyze_case_whole(case, model_data=None) -> dict:
             f"{tuned.get('vulnerability')}, category {tuned.get('case_category')})."
         ),
         "features": tuned,
+        "party_roles": merged.get("_party_roles", []),
         "merge_info": merge_info,
         "corroboration": corroboration,
         "corroboration_text": corroboration_to_text(corroboration),
