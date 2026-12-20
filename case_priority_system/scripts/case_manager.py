@@ -352,22 +352,35 @@ class CaseManager:
                 pass  # directory not empty (shouldn't happen, but be safe)
         return case
 
-    def analyze_document(self, case: Case, doc: CaseDocument, model_data=None) -> CaseDocument:
+    def analyze_document(
+        self,
+        case: Case,
+        doc: CaseDocument,
+        model_data=None,
+        precomputed_features: Optional[dict] = None,
+        extraction_mode: str = "auto",
+        extraction_meta: Optional[dict] = None,
+    ) -> CaseDocument:
         """Run one document through the full Anavaya pipeline.
 
         Mirrors app.upload_case steps: text -> features -> priority ->
         decision path -> constitutional analysis -> PDF report. The result is
         stored on the document record (features + text_excerpt) and persisted.
+        When `precomputed_features` are supplied from the user's connected local
+        GPU server, they are normalized and tuned against the server's document
+        text, and priority is ALWAYS assigned by the server Decision Tree.
         """
         from case_priority_system.scripts.inference_pipeline import (
             extract_text_from_pdf,
             fast_extract_features,
             call_ollama_api,
             llm_extraction_enabled,
+            normalize_llm_data,
             tune_case_features,
             predict_priority,
             build_decision_path_graph,
             load_model,
+            OLLAMA_MODEL,
         )
         from case_priority_system.scripts.constitutional_analysis import (
             get_comprehensive_constitutional_analysis,
@@ -411,11 +424,26 @@ class CaseManager:
         # step, so reuse it for extraction rather than paying a model swap on
         # a 4 GB GPU. It is a full Qwen2.5 text model with a vision encoder.
         features = None
-        if llm_extraction_enabled():
+        used_mode = "rule_based_cloud" if os.getenv("ANAVAYA_DEPLOYMENT") == "cloud" else "rule_based_fallback"
+        used_model = ""
+        if isinstance(precomputed_features, dict) and precomputed_features:
+            features = normalize_llm_data(precomputed_features)
+            meta = extraction_meta if isinstance(extraction_meta, dict) else {}
+            used_mode = str(meta.get("extraction_mode") or "local_llm")
+            used_model = str(meta.get("model") or OLLAMA_MODEL)
+        elif extraction_mode not in ("rule_based", "cloud_fast") and llm_extraction_enabled():
             features = call_ollama_api(text, model=extraction_model)
+            if features:
+                used_mode = "local_llm"
+                used_model = str(extraction_model or OLLAMA_MODEL)
         if not features:
             features = fast_extract_features(text, doc.filename)
+            if extraction_mode in ("rule_based", "cloud_fast"):
+                used_mode = "rule_based_cloud" if os.getenv("ANAVAYA_DEPLOYMENT") == "cloud" else "rule_based"
         features = tune_case_features(features, text)
+        features["_extraction_mode"] = used_mode
+        if used_model:
+            features["_extraction_model"] = used_model
         if model_data is None:
             model_data = load_model()
 
