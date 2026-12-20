@@ -68,22 +68,42 @@ export function CreateCaseDialog({
       padding={5}
       purpose="form"
     >
-      <form onSubmit={handleSubmit}>
-        <VStack gap={4}>
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          maxHeight: "min(84svh, 760px)",
+          minHeight: 0,
+        }}
+      >
+        <div style={{ flexShrink: 0, paddingBottom: 14 }}>
           <DialogHeader
             title="Create New Case"
             subtitle="Provide a case title, an initial FIR report, or leave blank to auto-assign a docket ID."
             onOpenChange={onOpenChange}
           />
+        </div>
 
-          <TextInput
-            label="Case title"
-            isOptional
-            placeholder="e.g. State vs. Accused — Petition"
-            value={title}
-            onChange={setTitle}
-            isDisabled={isSubmitting}
-          />
+        <div
+          style={{
+            flex: "1 1 auto",
+            minHeight: 0,
+            overflowY: "auto",
+            overscrollBehavior: "contain",
+            paddingRight: 6,
+            paddingBottom: 6,
+          }}
+        >
+          <VStack gap={4}>
+            <TextInput
+              label="Case title"
+              isOptional
+              placeholder="e.g. State vs. Accused — Petition"
+              value={title}
+              onChange={setTitle}
+              isDisabled={isSubmitting}
+            />
 
           <FileInput
             label="Initial FIR / primary filing"
@@ -199,19 +219,29 @@ export function CreateCaseDialog({
             ) : null}
           </VStack>
 
-          {isSubmitting ? (
-            <ProgressBar
-              label={
-                firFile
-                  ? extractionMode === "local_llm"
-                    ? "Extracting curated summary via Local GPU and running Decision Tree…"
-                    : "Ingesting FIR and computing deterministic priority…"
-                  : "Creating case record…"
-              }
-              isIndeterminate
-            />
-          ) : null}
+            {isSubmitting ? (
+              <ProgressBar
+                label={
+                  firFile
+                    ? extractionMode === "local_llm"
+                      ? "Extracting curated summary via Local GPU and running Decision Tree…"
+                      : "Ingesting FIR and computing deterministic priority…"
+                    : "Creating case record…"
+                }
+                isIndeterminate
+              />
+            ) : null}
+          </VStack>
+        </div>
 
+        <div
+          style={{
+            flexShrink: 0,
+            paddingTop: 14,
+            marginTop: 8,
+            borderTop: "1px solid var(--color-border)",
+          }}
+        >
           <HStack hAlign="end" gap={2}>
             <Button
               label="Cancel"
@@ -233,7 +263,7 @@ export function CreateCaseDialog({
               icon={<Icon icon={FolderPlus} size="sm" />}
             />
           </HStack>
-        </VStack>
+        </div>
       </form>
     </Dialog>
   );
