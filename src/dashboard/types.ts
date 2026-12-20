@@ -156,6 +156,7 @@ export interface WholeCaseAnalysis {
   priority?: PriorityLevel | string;
   summary_mode?: "local_llm" | "mixed" | "rule_based_cloud" | "rule_based_fallback" | string;
   case_gist?: string;
+  party_roles?: Array<{ name: string; role?: string }>;
   priority_justification?: string;
   rationale?: string;
   features?: {
