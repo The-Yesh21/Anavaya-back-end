@@ -16,6 +16,13 @@ import numpy as np
 import pickle
 import re
 import json
+try:
+    from case_priority_system.scripts.document_narrative import (
+        extract_court_caption, extractive_case_summary, select_document_context, NARRATIVE_VERSION,
+        ground_summary_disposition,
+    )
+except ImportError:
+    from document_narrative import extract_court_caption, extractive_case_summary, select_document_context, NARRATIVE_VERSION, ground_summary_disposition
 
 try:
     import requests
@@ -401,19 +408,20 @@ def load_model():
         return pickle.load(f)
 
 def extract_text_from_pdf(pdf_path):
-    """Extracts the first few pages of a PDF to avoid token limits while getting key facts."""
+    """Read every searchable page; model context is bounded separately, including the ending."""
     text = ""
     try:
         if fitz:
             doc = fitz.open(pdf_path)
-            # Usually, facts and parties are in the first few pages.
-            for i in range(min(6, len(doc))):
-                text += doc[i].get_text()
+            for i in range(len(doc)):
+                page_text = doc[i].get_text()
+                if page_text.strip(): text += f"\n[Page {i + 1}]\n" + page_text
             doc.close()
         elif PdfReader:
             reader = PdfReader(pdf_path)
-            for page in reader.pages[:6]:
-                text += page.extract_text() or ""
+            for i, page in enumerate(reader.pages):
+                page_text = page.extract_text() or ""
+                if page_text.strip(): text += f"\n[Page {i + 1}]\n" + page_text
         else:
             raise ImportError("Install PyMuPDF or pypdf to read PDF files.")
     except Exception as e:
@@ -515,6 +523,11 @@ def classify_legal_category(text, features=None):
 def tune_case_features(features, text):
     """Tunes the LLM's extracted labels into consistent legal categories for the report and model."""
     tuned = normalize_llm_data(features)
+    tuned["_narrative_version"] = NARRATIVE_VERSION
+    caption = extract_court_caption(text)
+    if caption:
+        tuned["main_parties"] = caption
+    tuned["plain_summary"] = ground_summary_disposition(tuned["plain_summary"], text)
     existing_cat = features.get("case_category")
     legal_category = classify_legal_category(text, tuned)
 
@@ -757,6 +770,9 @@ def extract_parties_from_text(text, fallback=""):
     """
     if not text:
         return fallback or "Unknown"
+    caption = extract_court_caption(text)
+    if caption:
+        return caption
     # Clean bracketed placeholders first so [Complainant Name] etc. don't match
     text = _clean_placeholders(text)
 
@@ -948,118 +964,8 @@ def _clean_placeholders(text):
 
 
 def _extract_dispute_summary(text, main_parties, legal_category, severity):
-    """Build a plain-language summary by extracting key facts from the document text.
-
-    Instead of a generic template, this function reads the actual document content
-    to identify what the dispute is about, what relief is sought, and key legal
-    issues — producing a 2-4 sentence summary a non-lawyer can understand.
-    """
-    # Clean placeholder brackets from the text first
-    text = _clean_placeholders(text)
-    sentences = re.split(r'(?<=[.!?])\s+', text[:5000])
-    # Filter out very short or junk sentences (page numbers, headers, etc.)
-    good_sentences = [
-        s.strip() for s in sentences
-        if len(s.strip()) > 30
-        and not re.match(r'^(page|page no|dated|date|sl\.?\s*no|case no|writ|misc)', s.strip(), re.I)
-        and not re.match(r'\d+\s*$', s.strip())
-        # Skip template field labels (e.g., 'Date & Time: not mentioned')
-        and not re.search(r':\s*not mentioned', s.strip(), re.I)
-        # Skip section headers like 'Incident Details', 'Complainant Details'
-        and not re.match(r'^[A-Z][a-z]+\s+Details\s*$', s.strip())
-        and not re.match(r'^[A-Z][a-z]+\s+(?:Information|Report|Statement)\s*$', s.strip())
-    ]
-
-    # Identify the core dispute: look for sentences with key legal verbs
-    dispute_verbs = [
-        'challeng', 'contend', 'argue', 'seek', 'pray', 'claim', 'allege',
-        'dispute', 'contest', 'disagree', 'oppose', 'filed', 'petitioned',
-        'instituted', 'challenged', 'contended', 'sought', 'prayed',
-    ]
-    dispute_sentences = [
-        s for s in good_sentences
-        if any(v in s.lower() for v in dispute_verbs)
-    ]
-
-    # Identify relief sought
-    relief_verbs = ['seek', 'pray', 'request', 'seeking', 'praying', 'requested']
-    relief_sentences = [
-        s for s in good_sentences
-        if any(v in s.lower() for v in relief_verbs)
-    ]
-
-    # Build the summary
-    parts = []
-
-    # Opening: who is involved and what the document is about
-    parties_str = main_parties if main_parties and main_parties != 'Unknown' else 'The parties'
-    if dispute_sentences:
-        # Prefer sentences that name the parties or describe the core dispute
-        # (avoid sentences that start with 'In the...' or reference annexures)
-        good_dispute = [
-            s for s in dispute_sentences
-            if not re.match(r'^(?:in\s+the|as\s+per|pursuant\s+to|per\s+annexure|per\s+schedule)', s.strip(), re.I)
-            and len(s.strip()) > 40
-        ]
-        if good_dispute:
-            core = good_dispute[0]
-        else:
-            core = dispute_sentences[0]
-        # If it's very long, take just the first two clauses
-        if len(core) > 250:
-            parts.append(core[:250].rsplit(',', 1)[0] + '.')
-        else:
-            parts.append(core)
-    elif good_sentences:
-        # Filter out sentences starting with filler phrases
-        substantial = [
-            s for s in good_sentences
-            if not re.match(r'^(?:in\s+the|as\s+per|pursuant\s+to|per\s+annexure|field|value|\d)', s.strip(), re.I)
-        ]
-        s = substantial[0] if substantial else good_sentences[0]
-        parts.append(s[:250] if len(s) > 250 else s)
-    else:
-        parts.append(f"{parties_str} are involved in a legal matter.")
-
-    # Add relief sought if found
-    if relief_sentences and len(parts) < 3:
-        relief = relief_sentences[0]
-        if relief not in parts[0]:
-            if len(relief) > 200:
-                relief = relief[:200].rsplit(',', 1)[0] + '.'
-            parts.append(relief)
-
-    # Add severity/crime context if relevant
-    if severity in ('Fatal', 'Major'):
-        parts.append(f"This is a {severity.lower()}-severity matter.")
-
-    # Category reasoning: cite specific facts
-    category_reasons = {
-        'Excise/Tax': 'This falls under Excise/Tax as it involves excise duty, tax assessment, or related revenue matters.',
-        'Customs/Import-Export': 'This falls under Customs/Import-Export as it involves customs seizure, import/export issues, or foreign trade matters.',
-        'Company/Winding Up': 'This falls under Company/Winding Up as it involves corporate disputes, winding-up proceedings, or shareholder matters.',
-        'Insolvency/Debt': 'This falls under Insolvency/Debt as it involves debt recovery, insolvency proceedings, or creditor-debtor disputes.',
-        'Constitutional/Writ': 'This falls under Constitutional/Writ as it involves constitutional remedies, fundamental rights, or writ jurisdiction.',
-        'Property/Land': 'This falls under Property/Land as it involves property disputes, land matters, tenancy, or ownership issues.',
-        'Criminal/Violent': 'This falls under Criminal/Violent as it involves criminal offenses, violence, or matters affecting life and liberty.',
-        'General Civil': 'This falls under General Civil as it involves civil disputes, contracts, consumer matters, or family law.',
-    }
-    cat_reason = category_reasons.get(legal_category, '')
-    if cat_reason:
-        parts.append(cat_reason)
-
-    # Constitutional articles
-    try:
-        from case_priority_system.scripts.constitutional_analysis import (
-            CATEGORY_CONSTITUTIONAL_MAP,
-        )
-    except ImportError:
-        from constitutional_analysis import CATEGORY_CONSTITUTIONAL_MAP  # type: ignore
-    articles = CATEGORY_CONSTITUTIONAL_MAP.get(legal_category, {}).get('primary_articles', [])
-    if articles:
-        parts.append(f"Primary constitutional articles engaged: {', '.join(articles[:3])}.")
-
-    return ' '.join(parts)
+    """Summarise source background and concluding facts without generic legal filler."""
+    return extractive_case_summary(_clean_placeholders(text), main_parties)
 
 
 def fast_extract_features(text, pdf_file):
@@ -1195,16 +1101,17 @@ def call_ollama_api(text, model=None):
         "model": active_model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": USER_PROMPT_TEMPLATE.format(text=text[:7500])},
+            {"role": "user", "content": USER_PROMPT_TEMPLATE.format(text=select_document_context(text))},
         ],
         "stream": False,
         "think": False,
         "keep_alive": "60m",
-        "options": {"temperature": 0, "num_predict": 384, "num_ctx": 4096, "seed": 42},
+        "format": "json",
+        "options": {"temperature": 0, "num_predict": 1000, "num_ctx": 8192, "seed": 42},
     }
 
     try:
-        response = requests.post(f"{OLLAMA_URL.rstrip('/')}/api/chat", json=payload, timeout=45)
+        response = requests.post(f"{OLLAMA_URL.rstrip('/')}/api/chat", json=payload, timeout=90)
         response.raise_for_status()
         data = response.json()
         content = (data.get("message") or {}).get("content", "").strip()

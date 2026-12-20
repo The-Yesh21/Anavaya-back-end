@@ -1177,7 +1177,7 @@ async def analyze_case(case_id: str):
 
 
 def _analyze_case_sync(case_id: str):
-    """Analyse every unanalysed document, then compute the WHOLE-CASE analysis.
+    """Analyse new/outdated documents on explicit request, then recompute the case.
 
     Two layers:
     1. per-document pipeline (unchanged) — each document keeps its own
@@ -1187,7 +1187,8 @@ def _analyze_case_sync(case_id: str):
        (see scripts/whole_case_analysis.py).
     """
     case = _get_case_or_404(case_id)
-    documents = [d for d in list(case.documents) if not d.priority]
+    from case_priority_system.scripts.document_narrative import needs_document_analysis
+    documents = [d for d in list(case.documents) if needs_document_analysis(d)]
     errors = []
     if documents:
         from case_priority_system.scripts.whole_case_analysis import analyze_documents
