@@ -22,8 +22,8 @@ async def settled(operation):
 
 
 def local_only(path):
-    return (path.startswith(("/api/court/", "/api/ollama/", "/ws/", "/court/", "/companion"))
-            or path == "/api/network-info"
+    return (path.startswith(("/api/local/", "/local-session", "/api/court/", "/api/ollama/", "/ws/", "/court/", "/companion"))
+            or path in ("/api/network-info", "/api/gpu-config")
             or path.endswith(("/chat", "/sessions", "/fact-check")))
 
 

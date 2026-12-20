@@ -119,8 +119,8 @@ export function CaseChatDrawer({
           <HStack gap={1} vAlign="center">
             {systemStatus && onStatusUpdated ? (
               <IconButton
-                label="Configure GPU link"
-                tooltip="Configure Case AI GPU URL"
+                label="Connect local Anavaya server"
+                tooltip="Connect your PC through ngrok"
                 variant={showGpuLink ? "secondary" : "ghost"}
                 size="sm"
                 icon={<Icon icon={Link2} size="sm" />}
@@ -216,7 +216,7 @@ export function CaseChatDrawer({
             isLabelHidden
             placeholder={
               offlineMode
-                ? "Connect local Ollama + FastAPI backend for interactive Case AI chat."
+                ? "Connect your local Anavaya server through ngrok for Case AI chat."
                 : "Ask about exhibits, timeline, or parties… (Enter to send)"
             }
             value={draft}

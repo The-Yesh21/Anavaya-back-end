@@ -123,11 +123,25 @@ $env:SUPABASE_URL = $authSettings.VITE_SUPABASE_URL.Trim('"', "'")
 $env:SUPABASE_PUBLISHABLE_KEY = $authSettings.VITE_SUPABASE_PUBLISHABLE_KEY.Trim('"', "'")
 $env:ANAVAYA_ORIGIN = $publicUrl
 $env:ANAVAYA_BACKEND_URL = $publicUrl
+$env:ANAVAYA_DEPLOYMENT = "local"
 $env:ANAVAYA_ADDITIONAL_ORIGINS = "https://anavaya.runs-on.dev,https://app-lyart-one-58.vercel.app"
 # Restart this app's backend to pick up the public origin.
-Get-CimInstance Win32_Process | Where-Object {
+$previousBackends = @(Get-CimInstance Win32_Process | Where-Object {
     $_.Name -match "^python" -and $_.CommandLine -like "*uvicorn case_priority_system.app:app*"
-} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+})
+$previousBackends | ForEach-Object {
+    Stop-Process -Id $_.ProcessId -Force
+    Wait-Process -Id $_.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
+}
+if ($previousBackends.Count -gt 0) {
+    $releaseDeadline = [DateTime]::UtcNow.AddSeconds(15)
+    while (Test-Port 8000) {
+        if ([DateTime]::UtcNow -gt $releaseDeadline) {
+            throw "Backend port 8000 did not close after stopping the previous Anavaya process."
+        }
+        Start-Sleep -Milliseconds 250
+    }
+}
 # --- 1. Backend (FastAPI, https :8000, repo self-signed certs) ---
 if (Test-Port 8000) {
     Write-Host "[1/4] Backend already running on :8000" -ForegroundColor Green
