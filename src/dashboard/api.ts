@@ -8,6 +8,8 @@ import type {
   CourtroomSession,
   DelayPrecedent,
   ExcelCaseRow,
+  ExtractionMode,
+  LocalDocumentExtraction,
   PathInfo,
   RegistryCase,
   SystemStatusInfo,
@@ -145,10 +147,47 @@ export async function fetchDocumentDecisionPath(
   }
 }
 
-export async function createCase(title?: string, firFile?: File | null): Promise<CaseDetail> {
+export async function extractDocumentOnLocalServer(
+  file: File
+): Promise<LocalDocumentExtraction> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await localRequest("/api/local/extract-document", {
+    method: "POST",
+    body: fd,
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Local GPU extraction failed" }));
+    throw new Error(err.detail || `Local GPU extraction failed (HTTP ${res.status}).`);
+  }
+  return (await res.json()) as LocalDocumentExtraction;
+}
+
+export async function createCase(
+  title?: string,
+  firFile?: File | null,
+  options?: {
+    extractionMode?: ExtractionMode;
+    precomputedFeatures?: Record<string, unknown>;
+    precomputedMeta?: Record<string, unknown>;
+  }
+): Promise<CaseDetail> {
   const fd = new FormData();
   if (title?.trim()) fd.append("case_title", title.trim());
   if (firFile) fd.append("fir_file", firFile);
+  if (options?.extractionMode) {
+    fd.append(
+      "extraction_mode",
+      options.extractionMode === "cloud_fast" ? "rule_based" : "local_llm"
+    );
+  }
+  if (options?.precomputedFeatures) {
+    fd.append("precomputed_features", JSON.stringify(options.precomputedFeatures));
+  }
+  if (options?.precomputedMeta) {
+    fd.append("precomputed_meta", JSON.stringify(options.precomputedMeta));
+  }
 
   const res = await fetch("/api/cases", { method: "POST", body: fd });
   if (!res.ok) {
@@ -199,10 +238,27 @@ export async function deleteCaseDocument(caseId: string, docId: string): Promise
   }
 }
 
-export async function analyzeCase(caseId: string): Promise<unknown> {
-  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/analyze`, {
-    method: "POST",
-  });
+export async function analyzeCase(
+  caseId: string,
+  options?: {
+    extractionMode?: ExtractionMode;
+    localExtractions?: Record<string, { features: Record<string, unknown>; meta?: Record<string, unknown> }>;
+  }
+): Promise<unknown> {
+  const init: RequestInit = { method: "POST" };
+  if (options?.extractionMode || options?.localExtractions) {
+    init.headers = { "Content-Type": "application/json" };
+    init.body = JSON.stringify({
+      extraction_mode:
+        options.extractionMode === "cloud_fast"
+          ? "rule_based"
+          : options.extractionMode === "local_llm"
+            ? "local_llm"
+            : "auto",
+      local_extractions: options.localExtractions || {},
+    });
+  }
+  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/analyze`, init);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Analysis failed" }));
     throw new Error(err.detail || "Analysis failed");
@@ -306,7 +362,12 @@ export async function connectLocalServer(raw: string): Promise<SystemStatusInfo>
   const data = await response.json();
   if (data.service !== "anavaya-local" || data.version !== 1) throw new Error("This address is not a compatible local Anavaya server.");
   storeLocalServer(raw);
-  return { ...mapGpuResponse(data.gpu), courtroomUrl: getLocalServer() };
+  const features = Array.isArray(data.features) ? (data.features as string[]) : [];
+  return {
+    ...mapGpuResponse(data.gpu),
+    courtroomUrl: getLocalServer(),
+    supportsDocumentExtract: features.includes("document-extract"),
+  };
 }
 
 export function courtroomRoomHref(roomId: string, overrideOrigin?: string): string {
@@ -370,7 +431,14 @@ export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
       if (!response.ok) return { ...fallback, offlineMode: false };
       const capabilities = await response.json();
       if (capabilities.service !== "anavaya-local") return { ...fallback, offlineMode: false };
-      return mapGpuResponse(capabilities.gpu);
+      const features = Array.isArray(capabilities.features)
+        ? (capabilities.features as string[])
+        : [];
+      return {
+        ...mapGpuResponse(capabilities.gpu),
+        courtroomUrl: getLocalServer(),
+        supportsDocumentExtract: features.includes("document-extract"),
+      };
     }
     const gpuRes = await fetch("/api/gpu-status", { cache: "no-store" });
     if (!gpuRes.ok) {

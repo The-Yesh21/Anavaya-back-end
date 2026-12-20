@@ -626,7 +626,14 @@ def build_priority_justification(tuned: dict, priority: str,
     return " ".join(sentences)
 
 
-def analyze_documents(documents: list, case, model_data=None, case_manager=None) -> list[tuple[any, Optional[Exception]]]:
+def analyze_documents(
+    documents: list,
+    case,
+    model_data=None,
+    case_manager=None,
+    extraction_mode: str = "auto",
+    local_extractions: Optional[dict] = None,
+) -> list[tuple[any, Optional[Exception]]]:
     """In multi-document analysis: Use concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(documents)))
     to extract text and analyze attached evidence documents in parallel rather than purely sequentially,
     cutting whole-case analysis time significantly.
@@ -643,11 +650,24 @@ def analyze_documents(documents: list, case, model_data=None, case_manager=None)
 
     max_workers = min(4, len(documents))
     results = []
+    precomputed_map = local_extractions if isinstance(local_extractions, dict) else {}
 
     def _worker(doc):
         try:
             if case_manager is not None:
-                case_manager.analyze_document(case, doc, model_data=model_data)
+                entry = precomputed_map.get(getattr(doc, "doc_id", "")) or precomputed_map.get(
+                    getattr(doc, "filename", "")
+                )
+                pre_features = entry.get("features") if isinstance(entry, dict) else None
+                pre_meta = entry.get("meta") if isinstance(entry, dict) else None
+                case_manager.analyze_document(
+                    case,
+                    doc,
+                    model_data=model_data,
+                    precomputed_features=pre_features,
+                    extraction_mode=extraction_mode,
+                    extraction_meta=pre_meta,
+                )
             return (doc, None)
         except Exception as e:
             print(f"whole-case: parallel analysis failed for '{getattr(doc, 'filename', 'document')}': {e}")
@@ -839,9 +859,24 @@ def analyze_case_whole(case, model_data=None) -> dict:
     except Exception as e:
         print(f"whole-case: statutory/ipc sections / turnaround time calculation failed (non-fatal): {e}")
 
+    doc_modes = [
+        str((d.analysis or {}).get("_extraction_mode") or "")
+        for d in getattr(case, "documents", [])
+        if getattr(d, "analysis", None)
+    ]
+    if any(m == "local_llm" for m in doc_modes):
+        summary_mode = "local_llm" if all(m == "local_llm" for m in doc_modes if m) else "mixed"
+    elif any(m == "rule_based_cloud" for m in doc_modes):
+        summary_mode = "rule_based_cloud"
+    elif any(m for m in doc_modes):
+        summary_mode = "rule_based_fallback"
+    else:
+        summary_mode = "unknown"
+
     return {
         "priority": priority,
         "priority_justification": justification,
+        "summary_mode": summary_mode,
         "rationale": (
             f"Case-level priority {priority} — the Decision Tree run ONCE on the "
             f"merged features of all {len(per_doc)} analysed document(s) "

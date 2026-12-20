@@ -20,28 +20,42 @@ import type {
   ConstitutionalDoctrine,
   ConstitutionalRight,
   DelayPrecedent,
+  ExtractionMode,
+  SystemStatusInfo,
 } from "../types";
 import { cleanFileTitle, parseStructuredList, priorityBadgeVariant } from "../api";
+import { getLocalServer } from "../localConnection";
+import { GpuLinkForm } from "./GpuLinkForm";
 
 interface CreateCaseDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   isSubmitting: boolean;
-  onCreate: (title: string, firFile: File | null) => Promise<void>;
+  systemStatus: SystemStatusInfo;
+  onStatusUpdated: (next: SystemStatusInfo) => void;
+  onCreate: (title: string, firFile: File | null, extractionMode: ExtractionMode) => Promise<void>;
 }
 
 export function CreateCaseDialog({
   isOpen,
   onOpenChange,
   isSubmitting,
+  systemStatus,
+  onStatusUpdated,
   onCreate,
 }: CreateCaseDialogProps) {
   const [title, setTitle] = useState("");
   const [firFile, setFirFile] = useState<File | null>(null);
+  const localConnected = Boolean(getLocalServer()) || systemStatus.ollamaRunning;
+  const [extractionMode, setExtractionMode] = useState<ExtractionMode>(() =>
+    localConnected ? "local_llm" : "cloud_fast"
+  );
+  const needsLocalLink =
+    extractionMode === "local_llm" && !getLocalServer() && !systemStatus.ollamaRunning;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await onCreate(title, firFile);
+    await onCreate(title, firFile, extractionMode);
     setTitle("");
     setFirFile(null);
   }
@@ -50,7 +64,7 @@ export function CreateCaseDialog({
     <Dialog
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      width={500}
+      width={560}
       padding={5}
       purpose="form"
     >
@@ -82,9 +96,118 @@ export function CreateCaseDialog({
             onChange={(file) => setFirFile(Array.isArray(file) ? file[0] || null : file)}
           />
 
+          <VStack gap={2}>
+            <Text type="label" weight="semibold">
+              Extraction &amp; Summary Engine
+            </Text>
+            <div role="radiogroup" aria-label="Extraction and summary engine" style={{ display: "grid", gap: 8 }}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={extractionMode === "local_llm"}
+                disabled={isSubmitting}
+                onClick={() => setExtractionMode("local_llm")}
+                style={{
+                  textAlign: "left",
+                  padding: "11px 13px",
+                  borderRadius: 10,
+                  border:
+                    extractionMode === "local_llm"
+                      ? "1.5px solid var(--color-accent)"
+                      : "1px solid var(--color-border)",
+                  background:
+                    extractionMode === "local_llm"
+                      ? "var(--color-accent-muted)"
+                      : "var(--color-background-card)",
+                  color: "var(--color-text-primary)",
+                  cursor: isSubmitting ? "not-allowed" : "pointer",
+                }}
+              >
+                <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+                  <Text as="span" weight="semibold">
+                    Local GPU / Ngrok Link
+                  </Text>
+                  <Badge
+                    label={
+                      systemStatus.ollamaRunning
+                        ? `Ready · ${systemStatus.modelName}`
+                        : getLocalServer()
+                          ? "Server linked · Ollama offline"
+                          : "Link required"
+                    }
+                    variant={systemStatus.ollamaRunning ? "success" : "warning"}
+                  />
+                </HStack>
+                <p style={{ margin: "4px 0 0", fontSize: 12.5, lineHeight: 1.45, color: "var(--color-text-secondary)" }}>
+                  Uses your PC&apos;s Ollama LLM for accurate keyword extraction and curated factual summaries. The Decision Tree still assigns priority deterministically.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={extractionMode === "cloud_fast"}
+                disabled={isSubmitting}
+                onClick={() => setExtractionMode("cloud_fast")}
+                style={{
+                  textAlign: "left",
+                  padding: "11px 13px",
+                  borderRadius: 10,
+                  border:
+                    extractionMode === "cloud_fast"
+                      ? "1.5px solid var(--color-accent)"
+                      : "1px solid var(--color-border)",
+                  background:
+                    extractionMode === "cloud_fast"
+                      ? "var(--color-accent-muted)"
+                      : "var(--color-background-card)",
+                  color: "var(--color-text-primary)",
+                  cursor: isSubmitting ? "not-allowed" : "pointer",
+                }}
+              >
+                <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
+                  <Text as="span" weight="semibold">
+                    Cloud Fast Mode (No Local Link)
+                  </Text>
+                  <Badge label="~2s Rule-based" variant="neutral" />
+                </HStack>
+                <p style={{ margin: "4px 0 0", fontSize: 12.5, lineHeight: 1.45, color: "var(--color-text-secondary)" }}>
+                  Computes Decision Tree priority immediately on the server without needing an ngrok link. Summaries are basic extractive text and are not LLM-curated.
+                </p>
+              </button>
+            </div>
+
+            {needsLocalLink && firFile ? (
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: 12,
+                  borderRadius: 10,
+                  border: "1px solid var(--color-border)",
+                  background: "var(--color-background-secondary)",
+                }}
+              >
+                <GpuLinkForm
+                  systemStatus={systemStatus}
+                  onStatusUpdated={(next) => {
+                    onStatusUpdated(next);
+                    if (next.ollamaRunning) setExtractionMode("local_llm");
+                  }}
+                  compact
+                />
+              </div>
+            ) : null}
+          </VStack>
+
           {isSubmitting ? (
             <ProgressBar
-              label={firFile ? "Ingesting FIR and computing deterministic priority…" : "Creating case record…"}
+              label={
+                firFile
+                  ? extractionMode === "local_llm"
+                    ? "Extracting curated summary via Local GPU and running Decision Tree…"
+                    : "Ingesting FIR and computing deterministic priority…"
+                  : "Creating case record…"
+              }
               isIndeterminate
             />
           ) : null}
@@ -98,7 +221,13 @@ export function CreateCaseDialog({
             />
             <Button
               type="submit"
-              label={isSubmitting ? "Creating…" : "Create & Open Case"}
+              label={
+                isSubmitting
+                  ? "Creating…"
+                  : firFile && extractionMode === "cloud_fast"
+                    ? "Create (Fast Mode)"
+                    : "Create & Open Case"
+              }
               variant="primary"
               isLoading={isSubmitting}
               icon={<Icon icon={FolderPlus} size="sm" />}

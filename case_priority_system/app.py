@@ -1116,12 +1116,20 @@ def delete_case_by_id(case_id: str):
 
 
 @app.post("/api/cases")
-def create_case(case_title: str = Form(""), created_by: str = Form(""),
-                      fir_file: UploadFile = File(None)):
+def create_case(
+    case_title: str = Form(""),
+    created_by: str = Form(""),
+    fir_file: UploadFile = File(None),
+    extraction_mode: str = Form("auto"),
+    precomputed_features: str = Form(""),
+    precomputed_meta: str = Form(""),
+):
     """Create a new case. Optionally attach the FIR document immediately.
 
     The case id (ANV-YYYY-NNNN) is always assigned by the system, whether or
-    not a title / FIR was supplied.
+    not a title / FIR was supplied. When `precomputed_features` are passed from
+    a connected local GPU server, priority is still computed exclusively by the
+    server's deterministic Decision Tree.
     """
     if case_manager is None:
         raise HTTPException(status_code=503, detail="Case manager not available.")
@@ -1129,6 +1137,22 @@ def create_case(case_title: str = Form(""), created_by: str = Form(""),
     _FIR_EXTS = ('.pdf', '.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tiff')
     if fir_name and not any(fir_name.lower().endswith(ext) for ext in _FIR_EXTS):
         raise HTTPException(status_code=400, detail="FIR must be a PDF or image file (PDF, JPG, PNG, WEBP).")
+    parsed_features = None
+    parsed_meta = None
+    if precomputed_features.strip():
+        try:
+            loaded = json.loads(precomputed_features)
+            if isinstance(loaded, dict):
+                parsed_features = loaded
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid precomputed_features JSON.")
+    if precomputed_meta.strip():
+        try:
+            loaded_meta = json.loads(precomputed_meta)
+            if isinstance(loaded_meta, dict):
+                parsed_meta = loaded_meta
+        except ValueError:
+            parsed_meta = None
     source = "FIR_UPLOADED" if fir_name else "AUTO_ID"
     if not case_title.strip() and fir_name:
         provisional_title = os.path.splitext(fir_name)[0].replace("_", " ").strip()
@@ -1140,7 +1164,14 @@ def create_case(case_title: str = Form(""), created_by: str = Form(""),
     if fir_file:
         try:
             doc = case_manager.add_document(case.case_id, fir_file.file, doc_type="FIR", filename=fir_name)
-            case_manager.analyze_document(case, doc, model_data)
+            case_manager.analyze_document(
+                case,
+                doc,
+                model_data,
+                precomputed_features=parsed_features,
+                extraction_mode=extraction_mode,
+                extraction_meta=parsed_meta,
+            )
             case_manager.refresh_aggregate(case, model_data=model_data)
             _append_case_documents_to_excel(case, case.case_id)
         except Exception as e:
@@ -1170,13 +1201,33 @@ async def add_case_document(case_id: str, file: UploadFile = File(...),
 
 
 @app.post("/api/cases/{case_id}/analyze")
-async def analyze_case(case_id: str):
+async def analyze_case(case_id: str, request: Request):
+    extraction_mode = "auto"
+    local_extractions: dict = {}
+    if request.headers.get("content-type", "").startswith("application/json"):
+        try:
+            body = await request.json()
+            if isinstance(body, dict):
+                raw_mode = body.get("extraction_mode")
+                if isinstance(raw_mode, str) and raw_mode.strip():
+                    extraction_mode = raw_mode.strip()
+                raw_map = body.get("local_extractions")
+                if isinstance(raw_map, dict):
+                    local_extractions = raw_map
+        except Exception:
+            pass
     if preload_ollama_model is not None and os.environ.get("ANAVAYA_DEPLOYMENT") != "cloud":
         asyncio.create_task(asyncio.to_thread(preload_ollama_model))
-    return await asyncio.to_thread(_analyze_case_sync, case_id)
+    return await asyncio.to_thread(
+        _analyze_case_sync, case_id, extraction_mode, local_extractions
+    )
 
 
-def _analyze_case_sync(case_id: str):
+def _analyze_case_sync(
+    case_id: str,
+    extraction_mode: str = "auto",
+    local_extractions: Optional[dict] = None,
+):
     """Analyse new/outdated documents on explicit request, then recompute the case.
 
     Two layers:
@@ -1192,7 +1243,14 @@ def _analyze_case_sync(case_id: str):
     errors = []
     if documents:
         from case_priority_system.scripts.whole_case_analysis import analyze_documents
-        results = analyze_documents(documents, case, model_data=model_data, case_manager=case_manager)
+        results = analyze_documents(
+            documents,
+            case,
+            model_data=model_data,
+            case_manager=case_manager,
+            extraction_mode=extraction_mode,
+            local_extractions=local_extractions,
+        )
         for doc, err in results:
             if err:
                 errors.append(f"{doc.filename}: {str(err)}")

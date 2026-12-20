@@ -1,5 +1,6 @@
 import { CaseModuleSelector } from "./components/CaseModuleSelector";
 import { getAuthClient } from "../lib/auth";
+import { getLocalServer } from "./localConnection";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
@@ -48,6 +49,7 @@ import type {
   CourtroomSession,
   DelayPrecedent,
   ExcelCaseRow,
+  ExtractionMode,
   RegistryCase,
   SystemStatusInfo,
   TreeNode,
@@ -59,6 +61,7 @@ import {
   createCase,
   deleteCase,
   deleteCaseDocument,
+  extractDocumentOnLocalServer,
   fetchBailIntelligence,
   fetchCaseAnalysis,
   fetchCaseDetail,
@@ -432,18 +435,64 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     ? caseInsights.path.path_steps
     : caseDecision?.path_steps || [];
 
-  async function handleCreateCase(title: string, firFile: File | null) {
+  async function handleCreateCase(
+    title: string,
+    firFile: File | null,
+    extractionMode: ExtractionMode
+  ) {
     setIsBusy(true);
-    setBusyStage(firFile ? "Extracting FIR entities and running Decision Tree…" : "Creating case record…");
-    setBusyPercent(40);
+    const useRemoteLocalGpu =
+      Boolean(firFile) && extractionMode === "local_llm" && Boolean(getLocalServer());
+    setBusyStage(
+      firFile
+        ? useRemoteLocalGpu
+          ? "Extracting curated summary via your local GPU server…"
+          : "Extracting FIR entities and running Decision Tree…"
+        : "Creating case record…"
+    );
+    setBusyPercent(useRemoteLocalGpu ? 25 : 40);
     try {
-      const created = await createCase(title, firFile);
+      let precomputedFeatures: Record<string, unknown> | undefined;
+      let precomputedMeta: Record<string, unknown> | undefined;
+      let localWarning: string | undefined;
+
+      if (firFile && useRemoteLocalGpu) {
+        try {
+          const extracted = await extractDocumentOnLocalServer(firFile);
+          precomputedFeatures = extracted.features;
+          precomputedMeta = {
+            extraction_mode: extracted.extraction_mode,
+            model: extracted.model,
+            used_llm: extracted.used_llm,
+          };
+          if (!extracted.used_llm && extracted.warning) {
+            localWarning = extracted.warning;
+          }
+          setBusyStage("Saving case and computing Decision Tree priority…");
+          setBusyPercent(72);
+        } catch (localErr) {
+          localWarning =
+            localErr instanceof Error
+              ? `${localErr.message} Falling back to cloud rule-based extraction.`
+              : "Local GPU extraction failed; falling back to cloud rule-based extraction.";
+        }
+      }
+
+      const created = await createCase(title, firFile, {
+        extractionMode: localWarning ? "cloud_fast" : extractionMode,
+        ...(precomputedFeatures ? { precomputedFeatures } : {}),
+        ...(precomputedMeta ? { precomputedMeta } : {}),
+      });
       setIsNewCaseOpen(false);
       await refreshRegistryAndExcel();
       setActiveCaseId(created.case_id);
       setActiveTab(firFile ? "analysis-tab" : "case-tab");
       showToast({
-        body: `Case ${created.case_id} opened.`,
+        body: localWarning
+          ? `Case ${created.case_id} opened (extractive fallback: ${localWarning})`
+          : `Case ${created.case_id} opened.`,
+        type: "info",
+        ...(localWarning ? { isAutoHide: false } : {}),
         uniqueID: `created-${created.case_id}`,
       });
     } catch (err) {
@@ -494,20 +543,55 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     setIsBusy(true);
     setBusyPercent(15);
     try {
+      const localExtractions: Record<
+        string,
+        { features: Record<string, unknown>; meta?: Record<string, unknown> }
+      > = {};
+      const useLocalExtract = Boolean(getLocalServer()) && Boolean(systemStatus.ollamaRunning);
+      let usedFallbackCount = 0;
+
       for (let i = 0; i < files.length; i += 1) {
         const currentFile = files[i];
         if (!currentFile) continue;
+        if (useLocalExtract) {
+          setBusyStage(`Extracting (${i + 1}/${files.length}) on local GPU: ${currentFile.name}`);
+          setBusyPercent(Math.round(((i + 0.3) / files.length) * 55));
+          try {
+            const extracted = await extractDocumentOnLocalServer(currentFile);
+            localExtractions[currentFile.name] = {
+              features: extracted.features,
+              meta: {
+                extraction_mode: extracted.extraction_mode,
+                model: extracted.model,
+                used_llm: extracted.used_llm,
+              },
+            };
+            if (!extracted.used_llm) usedFallbackCount += 1;
+          } catch {
+            usedFallbackCount += 1;
+          }
+        }
         setBusyStage(`Uploading (${i + 1}/${files.length}): ${currentFile.name}`);
-        setBusyPercent(Math.round(((i + 0.5) / files.length) * 60));
+        setBusyPercent(Math.round(((i + 0.7) / files.length) * 65));
         await uploadCaseDocument(activeCaseId, currentFile, docType);
       }
       setBusyStage("Merging signals & running Decision Tree…");
       setBusyPercent(80);
-      await analyzeCase(activeCaseId);
+      await analyzeCase(
+        activeCaseId,
+        Object.keys(localExtractions).length
+          ? { extractionMode: "local_llm", localExtractions }
+          : undefined
+      );
       setBusyPercent(100);
       await Promise.all([refreshRegistryAndExcel(), loadCaseBundle(activeCaseId)]);
       showToast({
-        body: `Added ${files.length} document${files.length > 1 ? "s" : ""} and updated case triage.`,
+        body:
+          usedFallbackCount > 0
+            ? `Added ${files.length} document${files.length > 1 ? "s" : ""}. ${usedFallbackCount} used extractive fallback.`
+            : `Added ${files.length} document${files.length > 1 ? "s" : ""} and updated case triage.`,
+        type: "info",
+        ...(usedFallbackCount > 0 ? { isAutoHide: false } : {}),
         uniqueID: `uploaded-${activeCaseId}`,
       });
     } catch (err) {
@@ -1166,6 +1250,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
         isOpen={isNewCaseOpen}
         onOpenChange={setIsNewCaseOpen}
         isSubmitting={isBusy}
+        systemStatus={systemStatus}
+        onStatusUpdated={setSystemStatus}
         onCreate={handleCreateCase}
       />
 

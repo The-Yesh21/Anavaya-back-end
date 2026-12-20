@@ -176,8 +176,8 @@ def extract_with_ollama(
         dict with keys: main_parties, case_category, crime_type, severity,
         vulnerability, influence, plain_summary. Returns None if extraction fails.
     """
-    url = (ollama_url or OLLAMA_URL).rstrip("/")
-    model = model_name or OLLAMA_MODEL
+    url = (ollama_url or os.getenv("OLLAMA_URL") or OLLAMA_URL).rstrip("/")
+    model = model_name or os.getenv("OLLAMA_MODEL") or OLLAMA_MODEL
 
     if requests is None:
         logger.error("requests package is not installed.")
@@ -214,7 +214,12 @@ def extract_with_ollama(
 
     try:
         sess = _get_http_session() or requests
-        response = sess.post(f"{url}/api/chat", json=payload, timeout=timeout)
+        response = sess.post(
+            f"{url}/api/chat",
+            headers={"ngrok-skip-browser-warning": "1"},
+            json=payload,
+            timeout=timeout,
+        )
         response.raise_for_status()
         data = response.json()
         content = (data.get("message") or {}).get("content", "").strip()

@@ -1,10 +1,12 @@
 """Authenticated browser bridge to PC-only features; never import cloud cases."""
+import asyncio
 import json
 import os
 import re
 import secrets
+import tempfile
 
-from fastapi import HTTPException, Request
+from fastapi import File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -33,12 +35,95 @@ def require_local(request):
     workspace_auth.require_origin(request)
 
 
+def _extract_document_sync(temp_path: str, filename: str, is_image: bool) -> dict:
+    from case_priority_system.scripts.inference_pipeline import (
+        OLLAMA_MODEL,
+        call_ollama_api,
+        extract_text_from_pdf,
+        fast_extract_features,
+        llm_extraction_enabled,
+        tune_case_features,
+    )
+
+    extraction_model = None
+    if is_image:
+        from case_priority_system.scripts.image_ocr import (
+            extract_text_from_image,
+            extraction_model as _extraction_model,
+            no_text_message,
+        )
+        text = extract_text_from_image(temp_path)
+        extraction_model = _extraction_model(True)
+        if not text.strip():
+            raise HTTPException(400, no_text_message(filename))
+    else:
+        text = extract_text_from_pdf(temp_path)
+        if not text.strip():
+            raise HTTPException(400, "The PDF contains no extractable text. Upload a searchable PDF or use image OCR on your local PC.")
+
+    used_llm = False
+    warning = None
+    features = None
+    if llm_extraction_enabled(auto_start=True):
+        features = call_ollama_api(text, model=extraction_model)
+        if features:
+            used_llm = True
+        else:
+            warning = "Ollama was reachable but did not return valid structured JSON. Used extractive fallback."
+    else:
+        warning = "Local Ollama LLM is not running or reachable on this PC. Start Ollama (`ollama serve`) for curated summaries."
+
+    if not features:
+        features = fast_extract_features(text, filename)
+
+    tuned = tune_case_features(features, text)
+    active_model = str(extraction_model or OLLAMA_MODEL) if used_llm else ""
+    mode = "local_llm" if used_llm else "rule_based_fallback"
+    tuned["_extraction_mode"] = mode
+    if active_model:
+        tuned["_extraction_model"] = active_model
+
+    return {
+        "ok": True,
+        "used_llm": used_llm,
+        "extraction_mode": mode,
+        "model": active_model,
+        "features": tuned,
+        "text_excerpt": text[:4000],
+        "warning": warning,
+    }
+
+
 def register_routes(app, query_chat, gpu_status, room_manager):
     @app.api_route("/api/local/capabilities", methods=["GET", "POST"])
     def capabilities(request: Request):
         require_local(request)
         return {"service": "anavaya-local", "version": 1,
-                "features": ["case-chat", "courtroom"], "gpu": gpu_status()}
+                "features": ["case-chat", "courtroom", "document-extract"], "gpu": gpu_status()}
+
+    @app.post("/api/local/extract-document")
+    async def extract_document(request: Request, file: UploadFile = File(...)):
+        """Stateless local-GPU extraction for cloud cases; never modifies local registry."""
+        require_local(request)
+        filename = os.path.basename(file.filename or "document.pdf")
+        ext = os.path.splitext(filename)[1].lower()
+        allowed = (".pdf", ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff")
+        if ext not in allowed:
+            raise HTTPException(400, "Only PDF and image files are supported.")
+        is_image = ext != ".pdf"
+        content = await file.read(25 * 1024 * 1024 + 1)
+        if len(content) > 25 * 1024 * 1024:
+            raise HTTPException(413, "File exceeds the 25 MB limit.")
+        fd, temp_path = tempfile.mkstemp(suffix=ext, prefix="anv_local_extract_")
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(content)
+            return await asyncio.to_thread(_extract_document_sync, temp_path, filename, is_image)
+        finally:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
 
     @app.post("/api/local/case-chat")
     async def case_chat(request: Request, payload: LocalChatRequest):
