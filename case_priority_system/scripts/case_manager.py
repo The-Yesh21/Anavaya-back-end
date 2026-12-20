@@ -472,7 +472,7 @@ class CaseManager:
             self._persist(case)
 
     def analyze_case(self, case_id: str, model_data=None) -> Case:
-        """Analyse every unanalysed document, then compute the whole-case analysis.
+        """Analyse new/outdated documents on explicit request, then recompute the case.
 
         Two layers:
         1. per-document pipeline (unchanged) — each document still gets its own
@@ -484,7 +484,8 @@ class CaseManager:
         case = self.get_case(case_id)
         if case is None:
             raise ValueError(f"Case {case_id} not found.")
-        documents = [d for d in list(case.documents) if not d.priority]
+        from case_priority_system.scripts.document_narrative import needs_document_analysis
+        documents = [d for d in list(case.documents) if needs_document_analysis(d)]
         if documents:
             try:
                 from case_priority_system.scripts.whole_case_analysis import analyze_documents

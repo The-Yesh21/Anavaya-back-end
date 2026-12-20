@@ -93,7 +93,7 @@ export function DocketPreloader({
     status === "loading"
       ? "Indexing case dockets & CART model…"
       : status === "error"
-        ? "Docket offline — reconnect to load cases"
+        ? "Case docket unavailable — retry loading"
         : `${caseCount} docket${caseCount === 1 ? "" : "s"} indexed · ${highCount} High priority`;
 
   const folioCaption =

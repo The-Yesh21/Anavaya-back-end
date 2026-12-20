@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import viteReact from "@vitejs/plugin-react";
 import tsConfigPaths from "vite-tsconfig-paths";
@@ -32,6 +33,16 @@ export default defineConfig({
     dedupe: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"],
   },
   plugins: [
+    {
+      name: "dashboard-connection-guard",
+      transformIndexHtml() {
+        return [{
+          tag: "script",
+          children: readFileSync(path.resolve(repoRoot, "src/lib/dashboard-connection-guard.js"), "utf8"),
+          injectTo: "head-prepend" as const,
+        }];
+      },
+    },
     tailwindcss(),
     tsConfigPaths({ projects: [path.resolve(repoRoot, "tsconfig.json")] }),
     viteReact(),

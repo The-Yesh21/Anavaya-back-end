@@ -6,6 +6,14 @@
 
 ## 1. What Anavaya is
 
+Document extraction reads all searchable PDF pages. Bounded LLM input retains
+opening/caption, distributed middle excerpts and the ending, explicitly marking
+omissions. Summaries cover background, procedural history, issue and the present
+decision/directions where stated. They must distinguish allegations and cited or
+earlier orders from current findings; no decision may be invented for a complaint.
+Caption parties exclude judges, counsel and cited-case parties and preserve aliases.
+The summary is factual extraction, not constitutional analysis or a priority decision.
+
 **Anavaya** is an AI-powered **case priority / triage system for judicial authorities**. It reads
 legal case documents (FIRs, complaints, court pleadings, judgments) and classifies each case into
 **High / Medium / Low priority** so that overburdened courts can hear the most urgent matters first.

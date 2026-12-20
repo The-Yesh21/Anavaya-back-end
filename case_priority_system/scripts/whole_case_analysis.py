@@ -40,6 +40,7 @@ import os
 import re
 from collections import Counter
 from typing import Optional
+from case_priority_system.scripts.document_narrative import split_party_names
 
 REPORTS_DIR = "case_priority_system/reports"
 
@@ -140,8 +141,7 @@ def merge_case_features(case) -> tuple[dict, dict]:
     seen_lower: set[str] = set()
     for d in docs:
         raw = d.analysis.get("main_parties") or []
-        if isinstance(raw, str):
-            raw = [p.strip() for p in re.split(r"[;,]| and ", raw) if p.strip()]
+        raw = split_party_names(raw)
         for p in raw:
             p = str(p).strip()
             if p and p.lower() not in seen_lower:
@@ -422,7 +422,7 @@ def build_case_gist(case, case_category: str, crime_type: str, parties) -> str:
 
     # Pick up to 2-3 most descriptive sentences from the primary initiating document
     lead_parts: list[str] = []
-    for s in primary_sentences[:3]:
+    for s in primary_sentences[:7 if len(docs) == 1 else 5]:
         s_clean = s.strip()
         if s_clean and len(s_clean) >= 20:
             lead_parts.append(s_clean[0].upper() + s_clean[1:])
