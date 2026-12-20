@@ -1,4 +1,5 @@
 import os
+import sys
 try:
     import fitz  # PyMuPDF
 except ImportError:
@@ -125,6 +126,10 @@ def set_ollama_url(url: str) -> str:
     cleaned = (url or "").strip().rstrip("/") or "http://localhost:11434"
     OLLAMA_URL = cleaned
     os.environ["OLLAMA_URL"] = cleaned
+    for mod_name in ("case_priority_system.scripts.langchain_summarizer", "langchain_summarizer"):
+        mod = sys.modules.get(mod_name)
+        if mod is not None and hasattr(mod, "OLLAMA_URL"):
+            mod.OLLAMA_URL = cleaned
     _llm_mode_cache = None
     _llm_probe_deadline = 0.0
     _ollama_model_checked = False
@@ -240,7 +245,8 @@ def llm_extraction_enabled(auto_start: bool = True, reachable: "bool | None" = N
         # Try to auto-start the daemon only when auto_start is enabled
         if not is_reachable and auto_start:
             is_reachable = _ensure_ollama_daemon()
-        enabled = _gpu_available() and is_reachable
+        is_remote = not any(host in OLLAMA_URL.lower() for host in ("localhost", "127.0.0.1", "::1"))
+        enabled = is_reachable and (is_remote or _gpu_available())
         if enabled:
             _llm_mode_cache = True
     if not _llm_mode_reported:
@@ -1079,7 +1085,11 @@ def call_ollama_api(text, model=None):
 
     if extract_with_ollama is not None:
         try:
-            result = extract_with_ollama(text, model_name=active_model)
+            result = extract_with_ollama(
+                text,
+                model_name=active_model,
+                ollama_url=OLLAMA_URL,
+            )
             if result is not None:
                 print(f"Ollama extraction succeeded ({active_model}).")
                 return normalize_llm_data(result)
@@ -1111,7 +1121,12 @@ def call_ollama_api(text, model=None):
     }
 
     try:
-        response = requests.post(f"{OLLAMA_URL.rstrip('/')}/api/chat", json=payload, timeout=90)
+        response = requests.post(
+            f"{OLLAMA_URL.rstrip('/')}/api/chat",
+            headers={"ngrok-skip-browser-warning": "1"},
+            json=payload,
+            timeout=90,
+        )
         response.raise_for_status()
         data = response.json()
         content = (data.get("message") or {}).get("content", "").strip()
