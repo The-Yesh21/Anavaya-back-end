@@ -1,3 +1,4 @@
+import { getLocalServer, localRequest, storeLocalServer } from "./localConnection";
 import type {
   BailCorrectionUpdate,
   BailIntelligenceReport,
@@ -224,14 +225,17 @@ export async function sendCaseChatMessage(
   message: string,
   history: ChatTurn[]
 ): Promise<string> {
-  const res = await fetch(`/api/cases/${encodeURIComponent(caseId)}/chat`, {
+  const remote = getLocalServer();
+  const snapshot = remote ? await fetchCloudDossier(caseId) : null;
+  const res = await localRequest(remote ? "/api/local/case-chat" : `/api/cases/${encodeURIComponent(caseId)}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message, history }),
+    body: JSON.stringify({ message, history: history.slice(-6).map(turn => ({ ...turn, content: turn.content.slice(0, 4000) })),
+      ...(snapshot ? { case_id: caseId, case_title: snapshot.title, recorded_priority: snapshot.priority, dossier: snapshot.dossier } : {}) }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Case chat request failed" }));
-    throw new Error(err.detail || `Server responded with ${res.status}`);
+    throw new Error(res.status === 403 && !remote ? "Connect your PC using Local Anavaya server in the connection panel, then try again." : err.detail || `Server responded with ${res.status}`);
   }
   const data = (await res.json()) as { reply?: string };
   return data.reply || "No response received from case assistant.";
@@ -239,7 +243,7 @@ export async function sendCaseChatMessage(
 
 export async function fetchCourtrooms(): Promise<CourtroomSession[]> {
   try {
-    const res = await fetch("/api/court/rooms", { cache: "no-store" });
+    const res = await localRequest("/api/court/rooms", { cache: "no-store" });
     if (!res.ok) return [];
     const data = (await res.json()) as { rooms?: CourtroomSession[] } | CourtroomSession[];
     if (Array.isArray(data)) return data;
@@ -254,10 +258,13 @@ export async function createCourtroomSession(payload: {
   created_by: string;
   case_id: string;
 }): Promise<CourtroomSession> {
-  const res = await fetch("/api/court/rooms", {
+  const remote = getLocalServer();
+  const snapshot = remote && payload.case_id ? await fetchCloudDossier(payload.case_id) : null;
+  const res = await localRequest(remote ? "/api/local/court/rooms" : "/api/court/rooms", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, case_title: payload.case_title || snapshot?.title || "Untitled Trial",
+      ...(snapshot ? { dossier: snapshot.dossier } : {}) }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Failed to create room" }));
@@ -267,7 +274,7 @@ export async function createCourtroomSession(payload: {
 }
 
 export async function deleteCourtroomSession(roomId: string): Promise<void> {
-  const res = await fetch(`/api/court/rooms/${encodeURIComponent(roomId)}`, {
+  const res = await localRequest(`/api/court/rooms/${encodeURIComponent(roomId)}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -276,24 +283,30 @@ export async function deleteCourtroomSession(roomId: string): Promise<void> {
   }
 }
 
-const COURTROOM_ORIGIN_STORAGE_KEY = "anavaya-courtroom-gpu-origin";
+// A host is stored only after an authenticated capability check, not after a failed save.
+export const getStoredCourtroomOrigin = getLocalServer;
+export const setStoredCourtroomOrigin = storeLocalServer;
 
-export function getStoredCourtroomOrigin(): string {
-  try {
-    return (localStorage.getItem(COURTROOM_ORIGIN_STORAGE_KEY) || "").trim().replace(/\/+$/, "");
-  } catch {
-    return "";
-  }
+async function fetchCloudDossier(caseId: string): Promise<{ title: string; priority: string; dossier: string }> {
+  const response = await fetch(`/api/cases/${encodeURIComponent(caseId)}/dossier`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not read the selected cloud case dossier. Refresh the docket and try again.");
+  const dossier = await response.text();
+  if (dossier.length > 60000) throw new Error("This dossier exceeds the local connection limit (60,000 characters).");
+  const title = (dossier.match(/^#\s+(.+)$/m)?.[1] || caseId).slice(0, 500);
+  const priority = dossier.match(/Case priority \(whole-case verdict\):\*\*\s*(High|Medium|Low)/i)?.[1] || "Pending";
+  return { title, priority, dossier };
 }
 
-export function setStoredCourtroomOrigin(origin: string): void {
-  try {
-    const cleaned = (origin || "").trim().replace(/\/+$/, "");
-    if (cleaned) localStorage.setItem(COURTROOM_ORIGIN_STORAGE_KEY, cleaned);
-    else localStorage.removeItem(COURTROOM_ORIGIN_STORAGE_KEY);
-  } catch {
-    // Ignore storage quota / private mode issues.
+export async function connectLocalServer(raw: string): Promise<SystemStatusInfo> {
+  const response = await localRequest("/api/local/capabilities", { method: "POST", signal: AbortSignal.timeout(15000) }, raw);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || `Local server check failed (HTTP ${response.status}). Use the ngrok address for Anavaya, not the Ollama port.`);
   }
+  const data = await response.json();
+  if (data.service !== "anavaya-local" || data.version !== 1) throw new Error("This address is not a compatible local Anavaya server.");
+  storeLocalServer(raw);
+  return { ...mapGpuResponse(data.gpu), courtroomUrl: getLocalServer() };
 }
 
 export function courtroomRoomHref(roomId: string, overrideOrigin?: string): string {
@@ -310,7 +323,7 @@ export async function buildInviteUrl(roomId: string, overrideOrigin?: string): P
 
 export async function warmupOllama(): Promise<void> {
   try {
-    await fetch("/api/ollama/warmup", { method: "POST" });
+    await localRequest("/api/ollama/warmup", { method: "POST" });
   } catch {
     // Non-fatal in offline preview mode.
   }
@@ -328,7 +341,7 @@ function mapGpuResponse(gpu: {
   ollama_url?: string;
   courtroom_url?: string;
 }): SystemStatusInfo {
-  const remoteCourtroom = (gpu.courtroom_url || getStoredCourtroomOrigin() || "").trim().replace(/\/+$/, "");
+  const remoteCourtroom = (getStoredCourtroomOrigin() || "").trim().replace(/\/+$/, "");
   return {
     gpuAvailable: Boolean(gpu.gpu_available ?? gpu.gpu),
     gpuName: gpu.gpu_name ?? gpu.gpu ?? undefined,
@@ -352,6 +365,13 @@ export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
     courtroomUrl: getStoredCourtroomOrigin() || undefined,
   };
   try {
+    if (getLocalServer()) {
+      const response = await localRequest("/api/local/capabilities", { method: "POST", signal: AbortSignal.timeout(12000) });
+      if (!response.ok) return { ...fallback, offlineMode: false };
+      const capabilities = await response.json();
+      if (capabilities.service !== "anavaya-local") return { ...fallback, offlineMode: false };
+      return mapGpuResponse(capabilities.gpu);
+    }
     const gpuRes = await fetch("/api/gpu-status", { cache: "no-store" });
     if (!gpuRes.ok) {
       return fallback;
@@ -359,35 +379,11 @@ export async function fetchSystemStatus(): Promise<SystemStatusInfo> {
     const gpu = (await gpuRes.json()) as Parameters<typeof mapGpuResponse>[0];
     return mapGpuResponse(gpu);
   } catch {
-    return fallback;
+    return getLocalServer() ? { ...fallback, offlineMode: false } : fallback;
   }
 }
 
-export async function updateGpuConfig(payload: {
-  ollamaUrl?: string;
-  courtroomUrl?: string;
-}): Promise<SystemStatusInfo> {
-  const res = await fetch("/api/gpu-config", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ollama_url: payload.ollamaUrl,
-      courtroom_url: payload.courtroomUrl,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
-    throw new Error((err as { detail?: string }).detail || `Failed to save GPU link (HTTP ${res.status})`);
-  }
-  const gpu = (await res.json()) as Parameters<typeof mapGpuResponse>[0];
-  setStoredCourtroomOrigin(payload.courtroomUrl ?? gpu.courtroom_url ?? "");
-  return mapGpuResponse(gpu);
-}
 
-/**
- * Safely parses arrays that FastAPI/Excel sometimes serialize as Python-style
- * stringified lists (`"[{'article': 'Article 21'}]"`) instead of pure JSON.
- */
 export function parseStructuredList<T>(value: T[] | string | undefined | null): T[] {
   if (!value) return [];
   if (Array.isArray(value)) return value;

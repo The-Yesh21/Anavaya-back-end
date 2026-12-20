@@ -1,3 +1,4 @@
+import { openLocalCourtroom } from "../localConnection";
 import { useMemo, useState } from "react";
 import { Layout, LayoutContent, LayoutPanel } from "@astryxdesign/core/Layout";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
@@ -30,7 +31,6 @@ import {
 import type { CourtroomSession, RegistryCase, SystemStatusInfo } from "../types";
 import {
   buildInviteUrl,
-  courtroomRoomHref,
   createCourtroomSession,
   deleteCourtroomSession,
 } from "../api";
@@ -201,9 +201,7 @@ export function CourtroomTab({
             variant="secondary"
             size="sm"
             icon={<Icon icon={ExternalLink} size="xsm" />}
-            href={courtroomRoomHref(r.room_id, systemStatus?.courtroomUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
+            onClick={() => openLocalCourtroom(r.room_id)}
           />
           <IconButton
             label="Copy invite link"
@@ -338,7 +336,7 @@ export function CourtroomTab({
               trigger={
                 <HStack gap={2} vAlign="center">
                   <Icon icon={Link2} size="sm" color="accent" />
-                  <Text weight="semibold">GPU Courtroom Server Link</Text>
+                  <Text weight="semibold">Local Anavaya Connection</Text>
                 </HStack>
               }
             >
@@ -365,9 +363,7 @@ export function CourtroomTab({
                   label="Open Trial"
                   size="sm"
                   variant="primary"
-                  href={courtroomRoomHref(createdRoom.room_id, systemStatus?.courtroomUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  onClick={() => openLocalCourtroom(createdRoom.room_id)}
                 />
                 <Button
                   label="Copy Invite"

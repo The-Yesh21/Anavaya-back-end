@@ -328,7 +328,7 @@ class CourtroomManager:
     # ---- room lifecycle ------------------------------------------------
 
     def create_room(self, case_title: str, created_by: str, case_id: str = "",
-                    case_manager=None) -> Room:
+                    case_manager=None, context_snapshot=None) -> Room:
         """Open a trial room, optionally linked to a registered case (ANV-…).
 
         When case_id is given and resolvable, the room stores the id and a
@@ -353,6 +353,8 @@ class CourtroomManager:
                     room.case_title = case.title
             else:
                 room.case_id = ""
+        if context_snapshot:
+            room.case_context = context_snapshot
         # Seed the transcript with a system line.
         room.add_entry("System", "system", "system",
                        f"Trial '{room.case_title}' opened by {room.created_by}.")
@@ -369,6 +371,9 @@ class CourtroomManager:
         """Rebuild the linked case's context snapshot (evidence changed).
         Returns the fresh context, or None when the room has no (valid) link."""
         room = self.get_room(room_id)
+        if room is not None and room.case_context.get("source") == "browser-supplied cloud dossier snapshot":
+            # A PC registry lookup must never replace the explicit cloud snapshot.
+            return room.case_context
         if room is None or not room.case_id or case_manager is None:
             return None
         case = case_manager.get_case(room.case_id)

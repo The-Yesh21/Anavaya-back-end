@@ -144,7 +144,9 @@ class CloudBoundaryTests(unittest.IsolatedAsyncioTestCase):
         cloud = CloudWorkspace(Mock(), inner)
         cloud.ready = True
         for path in ("/api/court/rooms", "/api/cases/ANV-2026-0001/chat", "/api/ollama/status",
-                     "/api/cases/ANV-2026-0001/fact-check", "/courtroom.html", "/docs"):
+                     "/api/cases/ANV-2026-0001/fact-check", "/courtroom.html", "/docs",
+                     "/api/local/capabilities", "/api/local/case-chat", "/api/local/court/rooms",
+                     "/api/gpu-config", "/local-session"):
             events = []
 
             async def send(event):

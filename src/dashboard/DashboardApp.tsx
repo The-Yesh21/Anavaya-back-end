@@ -359,6 +359,12 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     }
   }, [activeTab, activeCaseId, activeCase, isLoadingCase, isLoadingAssessment, bailReport, isLoadingBail, bailError, offlineMode, loadTree, refreshCourtrooms, loadBailIntelligence]);
 
+  useEffect(() => {
+    const reconnect = () => { void refreshCourtrooms(); };
+    window.addEventListener("anavaya:local-server-changed", reconnect);
+    return () => window.removeEventListener("anavaya:local-server-changed", reconnect);
+  }, [refreshCourtrooms]);
+
   const rowsByCase = useMemo(() => {
     const map = new Map<string, ExcelCaseRow[]>();
     for (const r of excelRows) {
