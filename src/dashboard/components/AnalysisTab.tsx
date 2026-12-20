@@ -577,11 +577,19 @@ export function AnalysisTab({
             <Card padding={5}>
               <VStack gap={4}>
                 <HStack hAlign="between" vAlign="center" wrap="wrap" gap={2}>
-                  <HStack gap={2} vAlign="center">
+                  <HStack gap={2} vAlign="center" wrap="wrap">
                     <Icon icon={FileText} size="sm" color="accent" />
                     <Heading level={4} accessibilityLevel={3}>
                       Case Gist &amp; Parties
                     </Heading>
+                    {caseAnalysis?.summary_mode === "local_llm" ? (
+                      <Badge label="LLM-curated" variant="success" />
+                    ) : caseAnalysis?.summary_mode === "mixed" ? (
+                      <Badge label="Mixed sources" variant="warning" />
+                    ) : caseAnalysis?.summary_mode === "rule_based_cloud" ||
+                      caseAnalysis?.summary_mode === "rule_based_fallback" ? (
+                      <Badge label="Extractive fallback" variant="neutral" />
+                    ) : null}
                   </HStack>
                   {parsedParties.length > 0 ? (
                     <Text type="supporting" color="secondary" hasTabularNumbers>

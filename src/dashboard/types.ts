@@ -139,9 +139,22 @@ export interface CorroborationPair {
   shared_parties?: string[];
 }
 
+export type ExtractionMode = "local_llm" | "cloud_fast";
+
+export interface LocalDocumentExtraction {
+  ok: boolean;
+  used_llm: boolean;
+  extraction_mode: "local_llm" | "rule_based_fallback";
+  model: string;
+  features: Record<string, unknown>;
+  text_excerpt: string;
+  warning?: string | null;
+}
+
 export interface WholeCaseAnalysis {
   has_analysis?: boolean;
   priority?: PriorityLevel | string;
+  summary_mode?: "local_llm" | "mixed" | "rule_based_cloud" | "rule_based_fallback" | string;
   case_gist?: string;
   priority_justification?: string;
   rationale?: string;
@@ -424,6 +437,7 @@ export interface SystemStatusInfo {
   offlineMode: boolean;
   ollamaUrl?: string | undefined;
   courtroomUrl?: string | undefined;
+  supportsDocumentExtract?: boolean | undefined;
 }
 
 export interface ChatTurn {
