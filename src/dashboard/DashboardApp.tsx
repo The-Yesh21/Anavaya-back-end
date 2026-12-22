@@ -35,6 +35,8 @@ import {
   GitBranch,
   Home,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Scale,
   Search,
@@ -133,6 +135,25 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   }, [registryState, isLoadingCase]);
 
   const [activeTab, setActiveTab] = useState<string>("case-tab");
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isTreeImmersive, setIsTreeImmersive] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== "tree-tab" && isTreeImmersive) {
+      setIsTreeImmersive(false);
+    }
+  }, [activeTab, isTreeImmersive]);
+
+  useEffect(() => {
+    if (!isTreeImmersive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) {
+        setIsTreeImmersive(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isTreeImmersive]);
 
   const [treeData, setTreeData] = useState<TreeNode | null>(null);
   const [isLoadingTree, setIsLoadingTree] = useState(false);
@@ -434,6 +455,14 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const activePathSteps = caseInsights?.path?.path_steps?.length
     ? caseInsights.path.path_steps
     : caseDecision?.path_steps || [];
+  const activeCaseCategory = useMemo(() => {
+    if (!activeCaseId) return null;
+    if (caseAnalysis?.features?.case_category) return caseAnalysis.features.case_category;
+    const rows = rowsByCase.get(activeCaseId) || [];
+    const summaryRow =
+      rows.find((r) => r.Document_Type?.toLowerCase() === "whole case") || rows[0];
+    return summaryRow?.Category || null;
+  }, [activeCaseId, caseAnalysis?.features?.case_category, rowsByCase]);
 
   async function handleCreateCase(
     title: string,
@@ -483,6 +512,14 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
         ...(precomputedFeatures ? { precomputedFeatures } : {}),
         ...(precomputedMeta ? { precomputedMeta } : {}),
       });
+      if (
+        !localWarning &&
+        precomputedMeta?.["used_llm"] === true &&
+        created.case_level?.summary_mode !== "local_llm"
+      ) {
+        localWarning =
+          "The deployed API backend ignored your local GPU summary (redeploy the Render API to enable precomputed LLM summaries).";
+      }
       setIsNewCaseOpen(false);
       await refreshRegistryAndExcel();
       setActiveCaseId(created.case_id);
@@ -611,14 +648,77 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     if (!activeCaseId) return;
     setIsBusy(true);
     setBusyStage("Extracting signals & executing CART Decision Tree…");
-    setBusyPercent(60);
+    setBusyPercent(30);
     try {
-      await analyzeCase(activeCaseId);
+      const localExtractions: Record<
+        string,
+        { features: Record<string, unknown>; meta?: Record<string, unknown> }
+      > = {};
+      const useLocalExtract = Boolean(getLocalServer()) && Boolean(systemStatus.ollamaRunning);
+      const docsToUpgrade = (activeCase?.documents || []).filter(
+        (d) =>
+          useLocalExtract &&
+          d.analysis?._extraction_mode !== "local_llm"
+      );
+      let usedFallbackCount = 0;
+
+      if (docsToUpgrade.length > 0) {
+        for (let i = 0; i < docsToUpgrade.length; i += 1) {
+          const doc = docsToUpgrade[i];
+          if (!doc) continue;
+          setBusyStage(`Re-summarizing (${i + 1}/${docsToUpgrade.length}) on local GPU: ${doc.filename}`);
+          setBusyPercent(Math.round(25 + ((i + 0.4) / docsToUpgrade.length) * 45));
+          try {
+            const downloadRes = await fetch(
+              `/api/cases/${encodeURIComponent(activeCaseId)}/documents/${encodeURIComponent(doc.doc_id)}/download`
+            );
+            if (!downloadRes.ok) {
+              usedFallbackCount += 1;
+              continue;
+            }
+            const blob = await downloadRes.blob();
+            const fileObj = new File([blob], doc.filename, {
+              type: blob.type || "application/pdf",
+            });
+            const extracted = await extractDocumentOnLocalServer(fileObj);
+            if (extracted.used_llm) {
+              localExtractions[doc.doc_id] = {
+                features: extracted.features,
+                meta: {
+                  extraction_mode: extracted.extraction_mode,
+                  model: extracted.model,
+                  used_llm: extracted.used_llm,
+                },
+              };
+            } else {
+              usedFallbackCount += 1;
+            }
+          } catch {
+            usedFallbackCount += 1;
+          }
+        }
+      }
+
+      setBusyStage("Merging signals & running Decision Tree…");
+      setBusyPercent(82);
+      await analyzeCase(
+        activeCaseId,
+        Object.keys(localExtractions).length > 0
+          ? { extractionMode: "local_llm", localExtractions }
+          : undefined
+      );
       setBusyPercent(100);
       await Promise.all([refreshRegistryAndExcel(), loadCaseBundle(activeCaseId)]);
       setActiveTab("analysis-tab");
       showToast({
-        body: "Whole-case analysis completed.",
+        body:
+          usedFallbackCount > 0
+            ? `Analysis completed (${usedFallbackCount} document${usedFallbackCount === 1 ? "" : "s"} used extractive fallback).`
+            : Object.keys(localExtractions).length > 0
+              ? "Whole-case analysis upgraded with curated local GPU summaries."
+              : "Whole-case analysis completed.",
+        type: "info",
+        ...(usedFallbackCount > 0 ? { isAutoHide: false } : {}),
         uniqueID: `analyzed-${activeCaseId}`,
       });
     } catch (err) {
@@ -786,12 +886,24 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             }
             startContent={
               isTabletUp ? (
-                <Breadcrumbs variant="supporting" label="Workspace navigation">
-                  <BreadcrumbItem href={landingHref} startIcon={<Home size={13} />}>
-                    Overview
-                  </BreadcrumbItem>
-                  <BreadcrumbItem isCurrent>Case Docket</BreadcrumbItem>
-                </Breadcrumbs>
+                <HStack gap={2} vAlign="center">
+                  {!isTreeImmersive ? (
+                    <IconButton
+                      label={isSidebarCollapsed ? "Expand case docket sidebar" : "Collapse case docket sidebar"}
+                      tooltip={isSidebarCollapsed ? "Show docket sidebar" : "Hide docket sidebar"}
+                      variant="ghost"
+                      size="sm"
+                      icon={<Icon icon={isSidebarCollapsed ? PanelLeftOpen : PanelLeftClose} size="sm" />}
+                      onClick={() => setIsSidebarCollapsed((v) => !v)}
+                    />
+                  ) : null}
+                  <Breadcrumbs variant="supporting" label="Workspace navigation">
+                    <BreadcrumbItem href={landingHref} startIcon={<Home size={13} />}>
+                      Overview
+                    </BreadcrumbItem>
+                    <BreadcrumbItem isCurrent>Case Docket</BreadcrumbItem>
+                  </Breadcrumbs>
+                </HStack>
               ) : (
                 <IconButton
                   label="Return to Anavaya Overview"
@@ -908,6 +1020,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
           />
         }
         sideNav={
+          !isTabletUp || (!isSidebarCollapsed && !isTreeImmersive) ? (
           <SideNav
             resizable={{ defaultWidth: 312, minWidth: 260, maxWidth: 420 }}
             header={
@@ -988,19 +1101,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 ) : null}
               </VStack>
             }
-            footer={
-              <VStack gap={2}>
-                <Button
-                  label="Ask Case AI"
-                  variant="secondary"
-                  size="md"
-                  width="100%"
-                  icon={<Icon icon={Bot} size="sm" />}
-                  isDisabled={!hasSelectedCase}
-                  onClick={() => setIsChatOpen(true)}
-                />
-              </VStack>
-            }
+            footer={undefined}
           >
             {registryState === "loading" ? (
               <VStack padding={2} gap={2}>
@@ -1079,14 +1180,15 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
               </div>
             )}
           </SideNav>
+          ) : undefined
         }
       >
         <VisuallyHidden as="h1">Anavaya Judicial Case Priority Workbench</VisuallyHidden>
         <Layout
           height="fill"
           header={
-            <LayoutHeader hasDivider padding={isTabletUp ? 4 : 3} className="anv-case-header" label="Case header and module navigation">
-              <VStack gap={3}>
+            <LayoutHeader hasDivider padding={isTabletUp ? (isTreeImmersive && activeTab === "tree-tab" ? 2 : 4) : 3} className="anv-case-header" label="Case header and module navigation">
+              <VStack gap={isTreeImmersive && activeTab === "tree-tab" ? 2 : 3}>
                 <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
                   <VStack gap={1} style={{ flex: "1 1 320px", minWidth: 0 }}>
                     <HStack gap={3} vAlign="center" wrap="wrap">
@@ -1109,6 +1211,16 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                         <Text type="supporting" color="secondary" hasTabularNumbers>
                           Docket ID: {activeCase.case_id}
                         </Text>
+                        {activeCaseCategory ? (
+                          <>
+                            <Text type="supporting" color="secondary" aria-hidden="true">
+                              ·
+                            </Text>
+                            <Text type="supporting" color="secondary">
+                              {activeCaseCategory}
+                            </Text>
+                          </>
+                        ) : null}
                         <Text type="supporting" color="secondary" aria-hidden="true">
                           ·
                         </Text>
@@ -1230,6 +1342,8 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
                 key={activeCase?.case_id}
                 decision={caseDecision}
                 activePathSteps={activePathSteps}
+                isImmersive={isTreeImmersive}
+                onToggleImmersive={() => setIsTreeImmersive((v) => !v)}
               />
             ) : (
               <CourtroomTab
