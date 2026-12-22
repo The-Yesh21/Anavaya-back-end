@@ -1,0 +1,6 @@
+# Keep downloaded litigation records and generated archives local.
+# Source URLs, metadata and manual testing instructions can be versioned.
+*.pdf
+*.zip
+UPLOAD_STARTER/
+REFERENCE_ONLY/

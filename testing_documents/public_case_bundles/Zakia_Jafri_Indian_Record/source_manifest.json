@@ -1,0 +1,299 @@
+{
+  "collection": "Zakia Jafri complaint/protest-petition proceedings with related Indian commission, investigation and documentary records",
+  "country": "India",
+  "assembled_utc": "2026-12-22T17:29:16.348120+00:00",
+  "publication_index": "https://cjp.org.in/zakia-jafri-case/",
+  "original_documents": [
+    {
+      "file": "01_Original_Complaint_2006.pdf",
+      "role": "original complaint, not confirmed registered FIR",
+      "stage": "complaint, 2006",
+      "pages": 118,
+      "bytes": 475109,
+      "sha256": "43435b290f5eb0618b24d40df5a74ab9c65996a948cd4dae13a0030f521151f0",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/060608%20Zakia%20FIR.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "02_Special_Leave_Petition_1088_2008.pdf",
+      "role": "special leave petition",
+      "stage": "Supreme Court petition, 2008",
+      "pages": 80,
+      "bytes": 389756,
+      "sha256": "192d4c7839a92ccf97284e24743c2281b843ce72ed17efb45361730409e001e8",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/Zakia%20CJP%20SLP%201088%20of%202008%20final.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "03_Protest_Petition_Part_I.pdf",
+      "role": "protest petition part",
+      "stage": "Magistrate proceeding, 2013",
+      "pages": 322,
+      "bytes": 1856908,
+      "sha256": "36c85ed2996cf70f082f55a1b61fd1514e1f7ed588c7385010c091ff5558e836",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/Protest%20Petition%20PART%20I.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "04_Protest_Petition_Part_II.pdf",
+      "role": "protest petition part",
+      "stage": "Magistrate proceeding, 2013",
+      "pages": 197,
+      "bytes": 1544469,
+      "sha256": "b07282c71f795d45dbb92345d86854da553016a2969ddbee0af4c4358fc3fd64",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/Protest%20Petition%20PART%20II.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "05_Rahul_Sharma_Commission_Deposition_2004.pdf",
+      "role": "witness deposition including cross-examination",
+      "stage": "Nanavati-Shah Commission, 2004; not criminal trial testimony",
+      "pages": 9,
+      "bytes": 4340592,
+      "sha256": "0603cbb941cdec1c3ec1a8bff2fb6a03ab361ec3d3b00dc3f975940e8587f9ef",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/189-Rahul-Sharma%23U2019s-Deposition-dated-30.10.2004.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "06_RB_Sreekumar_Affidavit_1_2002.pdf",
+      "role": "affidavit and material reproduced with it",
+      "stage": "commission affidavit; date as shown in filename/source",
+      "pages": 18,
+      "bytes": 114733,
+      "sha256": "c97a198d3e06158075edaa4290de97809fada5790a6b2dd394982a9a05aeb909",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/RB-Sreekumar-Affidavit-1-15-JUL-2002.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "07_RB_Sreekumar_Affidavit_2_2004.pdf",
+      "role": "affidavit and material reproduced with it",
+      "stage": "commission affidavit; date as shown in filename/source",
+      "pages": 14,
+      "bytes": 108286,
+      "sha256": "b5eca85df56cbed42aaa4d55f7ad71d2e59f9800c3a2f66eea86052e80493176",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/RB-Sreekumar-Affidavit-2-6-OCT-2004.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "08_RB_Sreekumar_Affidavit_3_2005.pdf",
+      "role": "affidavit and material reproduced with it",
+      "stage": "commission affidavit; date as shown in filename/source",
+      "pages": 42,
+      "bytes": 237375,
+      "sha256": "c98a47469223f6a74285cae30d2e3b9dd0571243c62944061dca4ba5cfed5cf0",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/RB-Sreekumar-Affidavit-3-9-APRIL-2005.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "09_RB_Sreekumar_Affidavit_4_2005.pdf",
+      "role": "affidavit and material reproduced with it",
+      "stage": "commission affidavit; date as shown in filename/source",
+      "pages": 106,
+      "bytes": 580831,
+      "sha256": "f713494cb9ae9d155779859b46d240dc56b75f7c3a1c9999d648d18e5280f81c",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/RB-Sreekumar-Affidavit-4-27-OCT-2005.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "10_RB_Sreekumar_Affidavit_5_2010.pdf",
+      "role": "affidavit and material reproduced with it",
+      "stage": "commission affidavit; date as shown in filename/source",
+      "pages": 6,
+      "bytes": 61232,
+      "sha256": "841416c4b95e16875212e5d8b5e682cde9823d03d21c6aedfbb50f6cd9e01ac2",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/RB-Sreekumar-Affidavit-5-3-MAY-2010.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "11_SIT_Inquiry_Report_2010.pdf",
+      "role": "SIT inquiry report",
+      "stage": "investigation, 2010",
+      "pages": 244,
+      "bytes": 5242835,
+      "sha256": "3f4f985288ea732fe6ee375d89dcf11231bebc72d53047e13673850ce967441b",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/SIT%20Enquiry_Report_In%20ZAKIA%20CASE.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "12_Amicus_Interim_Report.pdf",
+      "role": "amicus report",
+      "stage": "review of investigation material; not a court finding",
+      "pages": 13,
+      "bytes": 82760,
+      "sha256": "38dc8a594a6bf64c8684f3234a6edf1186332277c8960cad443c3998c3512f8b",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/INTERIM%20REPORT%20-%20RAJU%20RAMACHANDRAN.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "13_Amicus_Final_Report.pdf",
+      "role": "amicus report",
+      "stage": "review of investigation material; not a court finding",
+      "pages": 31,
+      "bytes": 169999,
+      "sha256": "77f072b8626f631a9f02d2d03b035cef56e2397dcb3eb8f72bbaa95e30fb6f8d",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/05/FINAL%20REPORT%20-%20RAJU%20RAMACHANDRAN.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "14_NHRC_Interim_Report_2002.pdf",
+      "role": "NHRC report",
+      "stage": "documentary human-rights record, 2002",
+      "pages": 18,
+      "bytes": 100819,
+      "sha256": "97aadb6187c3892d71e3e260acfda48adb5d22985e0ea3dc3115a32337cdce11",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/06/Interim-Report-NHRC-April-l2002-1.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "15_NHRC_Report_July_2002.pdf",
+      "role": "NHRC report",
+      "stage": "documentary human-rights record, 2002",
+      "pages": 49,
+      "bytes": 273938,
+      "sha256": "5ea3849e7c7c7fb0fa58edd4dc56b36485f7f9baa881176b0eee9afd78063068",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/06/NHRC-Report-July-2002.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "16_Election_Commission_Order_2002.pdf",
+      "role": "Election Commission press note and order",
+      "stage": "documentary administrative record, 2002",
+      "pages": 41,
+      "bytes": 90772,
+      "sha256": "44564f516863290e83482ab1d5a86145e089311d5cf94233d958574c79c7f8a5",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2017/06/2002-16-AUG-CEC-Postpones-Elections.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "20_SIT_Closure_Report_2012_Part_1.pdf",
+      "role": "SIT closure report part",
+      "stage": "investigation closure, 2012",
+      "pages": 102,
+      "bytes": 16334088,
+      "sha256": "0b8e7638eae7fee03f6c2c6b9d0286689a7b9b5d3ab4e2ffeeadf7f7446540c8",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/SIT-Clos-VolI-1-100.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "21_SIT_Closure_Report_2012_Part_2.pdf",
+      "role": "SIT closure report part",
+      "stage": "investigation closure, 2012",
+      "pages": 100,
+      "bytes": 18465733,
+      "sha256": "cebb20b57694cdf34927005e1ec0650efa35f4c29598999907765c43404651c1",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/SIT-Clos-VolI-101-200.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "22_SIT_Closure_Report_2012_Part_3.pdf",
+      "role": "SIT closure report part",
+      "stage": "investigation closure, 2012",
+      "pages": 70,
+      "bytes": 14184068,
+      "sha256": "8b3d2f552ed99ed809b6bf3cbda97861d33f2ba86290533b8fc01adc4325be1e",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/SIT-Clos-VolI-201-270.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "23_SIT_Closure_Report_2012_Part_4.pdf",
+      "role": "SIT closure report part",
+      "stage": "investigation closure, 2012",
+      "pages": 101,
+      "bytes": 16051441,
+      "sha256": "56a868e3c8300301afdad3e27d5ef6f736a07e503fa3fffc815194f38de4ef05",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/SIT-VolumeII-271-370.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "24_SIT_Closure_Report_2012_Part_5.pdf",
+      "role": "SIT closure report part",
+      "stage": "investigation closure, 2012",
+      "pages": 88,
+      "bytes": 13306581,
+      "sha256": "fe1d01366c11a9da6e577925841e92a76406b3a70c2a9aaf735d0ba0f0fa563f",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/SIT-VolumeII-371-458.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    },
+    {
+      "file": "25_SIT_Closure_Report_2012_Part_6.pdf",
+      "role": "SIT closure report part",
+      "stage": "investigation closure, 2012",
+      "pages": 83,
+      "bytes": 6587077,
+      "sha256": "52571fda8921aca6f528ee51e1b872d18177bb7c36a843453081012f1ea47abf",
+      "source_url": "https://cjp.org.in/wp-content/uploads/2018/11/SIT-Volume-II-459-541.pdf",
+      "publisher": "Citizens for Justice and Peace; litigation participant/advocacy archive",
+      "transformation": "None. Downloaded PDF unchanged."
+    }
+  ],
+  "reference_only": [
+    {
+      "file": "REFERENCE_ONLY/Supreme_Court_Criminal_Appeal_912_2022.pdf",
+      "pages": 381,
+      "bytes": 10597856,
+      "sha256": "a2829884fcdf1029b099ada3e963ea7303debd476ef15703b9044f280d7bdfc8",
+      "source_url": "https://gujarathighcourt.nic.in/hccms/sites/default/files/scgujaratijudgments/eng/CrA_912_of_2022.pdf",
+      "publisher": "Gujarat High Court official website",
+      "role": "Supreme Court judgment for procedural/outcome reference only; exclude from pre-decision tests"
+    }
+  ],
+  "upload_starter": [
+    {
+      "file": "UPLOAD_STARTER/01_Original_Complaint_2006.pdf",
+      "source_original": "01_Original_Complaint_2006.pdf",
+      "transformation": "Byte-identical copy of the original file."
+    },
+    {
+      "file": "UPLOAD_STARTER/02_Special_Leave_Petition_1088_2008.pdf",
+      "source_original": "02_Special_Leave_Petition_1088_2008.pdf",
+      "transformation": "Byte-identical copy of the original file."
+    },
+    {
+      "file": "UPLOAD_STARTER/05_Rahul_Sharma_Commission_Deposition_2004.pdf",
+      "source_original": "05_Rahul_Sharma_Commission_Deposition_2004.pdf",
+      "transformation": "Byte-identical copy of the original file."
+    },
+    {
+      "file": "UPLOAD_STARTER/08_RB_Sreekumar_Affidavit_3_2005.pdf",
+      "source_original": "08_RB_Sreekumar_Affidavit_3_2005.pdf",
+      "transformation": "Byte-identical copy of the original file."
+    },
+    {
+      "file": "UPLOAD_STARTER/16_Election_Commission_Order_2002.pdf",
+      "source_original": "16_Election_Commission_Order_2002.pdf",
+      "transformation": "Byte-identical copy of the original file."
+    }
+  ],
+  "verified_witness_material": {
+    "file": "05_Rahul_Sharma_Commission_Deposition_2004.pdf",
+    "pages": 9,
+    "date": "2004-10-30",
+    "forum": "Nanavati-Shah Commission",
+    "verification": "Read deposition/cross-examination text and visually inspected the final recorded/signed page. Not independently authenticated against a court registry."
+  },
+  "completeness": "Not a certified complete court file. Not all protest-petition annexure volumes, all investigation statements, related criminal-trial testimony, original audio/video or unpublished/restricted material are included. Commission depositions and affidavits are labelled as such. No fabricated substitutes.",
+  "legal_test_limit": "Indian input for functional testing. No independently validated urgency label or constitutional/legal correctness ground truth; expert review remains necessary. Historical statutory references must be preserved as recorded.",
+  "provenance_limit": "Litigation-party copies unless publisher stated otherwise. Original notices, redactions and markings retained. Public accessibility is not a verified republication/data licence.",
+  "automatic_upload": false
+}
