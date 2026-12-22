@@ -141,12 +141,16 @@ def ground_summary_disposition(summary, text):
     kept=[]
     conflict=False
     found=False
-    claim_pattern = r"\b(?:petition|appeal|application)s?\b[^.!?]{0,60}\b(allowed|dismissed|disposed\s+of)\b"
+    claim_pattern = (
+        r"\b(?:petition|appeal|application)s?\b[^.!?]{0,60}\b(allowed|dismissed|disposed\s+of)\b"
+        r"|\b(allowed|dismissed|disposed\s+of)\s+(?:this|the|present)?\s*(?:petition|appeal|application)s?\b"
+    )
     for sentence in re.split(r"(?<=[.!?])\s+", summary):
         claim=re.search(claim_pattern,sentence,re.I)
         earlier=re.search(r"\b(?:earlier|previous|high court|sought|seeks?|requested)\b",sentence,re.I)
         if claim and not earlier:
-            if claim[1].lower()!=expected:
+            matched_outcome = (claim[1] or claim[2]).lower()
+            if matched_outcome != expected:
                 conflict=True
                 continue
             found=True
