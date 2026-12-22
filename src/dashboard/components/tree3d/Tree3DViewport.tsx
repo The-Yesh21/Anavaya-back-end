@@ -25,6 +25,14 @@ export interface PlaybackHudState {
   thoughtTitle: string;
   thoughtReason: string;
   featureBadge: string;
+  featureName?: string | undefined;
+  caseFeatureValue?: string | undefined;
+  conditionText?: string | undefined;
+  selectedBranchLabel?: string | undefined;
+  rejectedBranchLabel?: string | undefined;
+  selectedBranchPriority?: string | undefined;
+  rejectedBranchPriority?: string | undefined;
+  progress: number;
   isComplete: boolean;
 }
 
@@ -40,6 +48,7 @@ interface Tree3DViewportProps {
   replayNonce: number;
   skipNonce: number;
   jumpToStep: number | null;
+  seekNonce?: number | undefined;
   target2DView: TwoDViewTarget;
   onHudUpdate: (hud: PlaybackHudState) => void;
   onCompleteTo2D: (matchedView: TwoDViewTarget) => void;
@@ -103,6 +112,7 @@ export function Tree3DViewport({
   replayNonce,
   skipNonce,
   jumpToStep,
+  seekNonce,
   target2DView,
   onHudUpdate,
   onCompleteTo2D,
@@ -120,6 +130,7 @@ export function Tree3DViewport({
     thoughtTitle: "Inspecting Root Case Rule",
     thoughtReason: "Preparing the case decision trace across the CART tree.",
     featureBadge: "CART Trace",
+    progress: 0,
     isComplete: false,
   });
 
@@ -258,6 +269,11 @@ export function Tree3DViewport({
     resizeObs.observe(host);
 
     const tick = (now: number) => {
+      if (document.hidden) {
+        lastTimestamp = now;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       const rawDt = Math.min(0.15, Math.max(0, (now - lastTimestamp) / 1000));
       lastTimestamp = now;
       clockTime += rawDt;
@@ -284,6 +300,7 @@ export function Tree3DViewport({
         frame.illuminatedNodeIds,
         frame.currentFocusNodeId,
         frame.illuminatedEdgeProgress,
+        frame.rejectedActiveEdgeIds,
         frame.dimmedEdgeIds,
         frame.extrusionFactor,
         frame.flattenProgress,
@@ -360,6 +377,10 @@ export function Tree3DViewport({
       const hudKey = `${frame.phase}:${frame.evalStage}:${frame.activeStepIndex}:${frame.activeRuleLabel}`;
       if (hudKey !== lastDispatchedKey) {
         lastDispatchedKey = hudKey;
+        const progress =
+          script.totalDuration > 0
+            ? Math.min(1, Math.max(0, timelineTimeRef.current / script.totalDuration))
+            : 0;
         const hud: PlaybackHudState = {
           phase: frame.phase,
           evalStage: frame.evalStage,
@@ -369,6 +390,14 @@ export function Tree3DViewport({
           thoughtTitle: frame.thoughtTitle,
           thoughtReason: frame.thoughtReason,
           featureBadge: frame.featureBadge,
+          featureName: frame.featureName,
+          caseFeatureValue: frame.caseFeatureValue,
+          conditionText: frame.conditionText,
+          selectedBranchLabel: frame.selectedBranchLabel,
+          rejectedBranchLabel: frame.rejectedBranchLabel,
+          selectedBranchPriority: frame.selectedBranchPriority,
+          rejectedBranchPriority: frame.rejectedBranchPriority,
+          progress,
           isComplete: frame.phase === "complete",
         };
         setHudOverlay(hud);
@@ -428,7 +457,7 @@ export function Tree3DViewport({
       timelineTimeRef.current = script.beats[jumpToStep]!.evaluateStart;
     }
     skippingFastRef.current = false;
-  }, [jumpToStep]);
+  }, [jumpToStep, seekNonce]);
 
   return (
     <div
@@ -449,8 +478,6 @@ export function Tree3DViewport({
           </span>
           <span className="decision-3d-thought-badge">{hudOverlay.featureBadge}</span>
         </div>
-        <strong className="decision-3d-thought-title">{hudOverlay.thoughtTitle}</strong>
-        <p className="decision-3d-thought-reason">{hudOverlay.thoughtReason}</p>
         <span className="decision-3d-thought-stem" />
       </div>
       <div className="decision-3d-hud" aria-live="polite">
@@ -459,7 +486,6 @@ export function Tree3DViewport({
           Step {Math.min(hudOverlay.totalSteps, hudOverlay.stepIndex + 1)} / {hudOverlay.totalSteps} ·{" "}
           <strong>{hudOverlay.thoughtTitle}</strong>
         </span>
-        <span className="decision-3d-hud-reason">{hudOverlay.thoughtReason}</span>
       </div>
     </div>
   );
