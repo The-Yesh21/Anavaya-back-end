@@ -137,7 +137,16 @@ export interface SampledChoreographyFrame {
   illuminatedNodeIds: Set<number>;
   currentFocusNodeId: number | null;
   illuminatedEdgeProgress: Map<number, number>; // childId -> 0..1 progress
+  rejectedActiveEdgeIds: Set<number>; // crimson flash during Phase 3 reject
   dimmedEdgeIds: Set<number>;
+  // Rich decision metadata for the dedicated Rule Evaluation panel
+  featureName?: string | undefined;
+  caseFeatureValue?: string | undefined;
+  conditionText?: string | undefined;
+  selectedBranchLabel?: string | undefined;
+  rejectedBranchLabel?: string | undefined;
+  selectedBranchPriority?: string | undefined;
+  rejectedBranchPriority?: string | undefined;
   // Scene 5 flattening & camera target
   extrusionFactor: number; // 1.0 (full 3D) -> 0.0 (flat 2D)
   flattenProgress: number; // 0.0 -> 1.0 inside Scene 5
@@ -461,6 +470,7 @@ export function sampleChoreographyAtTime(
   const time = Math.max(0, Math.min(script.totalDuration, rawTime));
   const illuminatedNodeIds = new Set<number>();
   const illuminatedEdgeProgress = new Map<number, number>();
+  const rejectedActiveEdgeIds = new Set<number>();
   const dimmedEdgeIds = new Set<number>();
 
   const firstBeat = script.beats[0];
@@ -511,7 +521,15 @@ export function sampleChoreographyAtTime(
       illuminatedNodeIds,
       currentFocusNodeId: firstBeat?.nodeId ?? null,
       illuminatedEdgeProgress,
+      rejectedActiveEdgeIds,
       dimmedEdgeIds,
+      featureName: firstBeat?.featureName,
+      caseFeatureValue: firstBeat?.caseFeatureValue,
+      conditionText: firstBeat?.conditionText,
+      selectedBranchLabel: firstBeat?.selectedBranchLabel,
+      rejectedBranchLabel: firstBeat?.rejectedBranchLabel,
+      selectedBranchPriority: firstBeat?.selectedBranchPriority,
+      rejectedBranchPriority: firstBeat?.rejectedBranchPriority,
       extrusionFactor: introLead,
       flattenProgress: 0,
       cameraPos: wideCamPos.clone().lerp(rootCloseCamPos, camBlend),
@@ -526,8 +544,12 @@ export function sampleChoreographyAtTime(
     if (time >= beat.evaluateStart) {
       illuminatedNodeIds.add(beat.nodeId);
     }
-    if (beat.rejectedEdgeChildId !== undefined && time >= beat.rejectEnd - 0.25) {
-      dimmedEdgeIds.add(beat.rejectedEdgeChildId);
+    if (beat.rejectedEdgeChildId !== undefined) {
+      if (time >= beat.inspectEnd && time <= beat.rejectEnd) {
+        rejectedActiveEdgeIds.add(beat.rejectedEdgeChildId);
+      } else if (time > beat.rejectEnd) {
+        dimmedEdgeIds.add(beat.rejectedEdgeChildId);
+      }
     }
     if (time >= beat.walkEnd) {
       illuminatedEdgeProgress.set(beat.selectedEdgeChildId, 1);
@@ -654,7 +676,15 @@ export function sampleChoreographyAtTime(
       illuminatedNodeIds,
       currentFocusNodeId: phase === "scene2_evaluate" ? activeBeat.nodeId : null,
       illuminatedEdgeProgress,
+      rejectedActiveEdgeIds,
       dimmedEdgeIds,
+      featureName: activeBeat.featureName,
+      caseFeatureValue: activeBeat.caseFeatureValue,
+      conditionText: activeBeat.conditionText,
+      selectedBranchLabel: activeBeat.selectedBranchLabel,
+      rejectedBranchLabel: activeBeat.rejectedBranchLabel,
+      selectedBranchPriority: activeBeat.selectedBranchPriority,
+      rejectedBranchPriority: activeBeat.rejectedBranchPriority,
       extrusionFactor: 1,
       flattenProgress: 0,
       cameraPos: camPos,
@@ -706,6 +736,7 @@ export function sampleChoreographyAtTime(
       illuminatedNodeIds,
       currentFocusNodeId: script.terminalNodeId,
       illuminatedEdgeProgress,
+      rejectedActiveEdgeIds,
       dimmedEdgeIds,
       extrusionFactor: 1,
       flattenProgress: 0,
@@ -757,6 +788,7 @@ export function sampleChoreographyAtTime(
     illuminatedNodeIds,
     currentFocusNodeId: script.terminalNodeId,
     illuminatedEdgeProgress,
+    rejectedActiveEdgeIds,
     dimmedEdgeIds,
     extrusionFactor: Math.max(0.015, 1 - f),
     flattenProgress: f,
