@@ -73,6 +73,9 @@ export interface DocumentAnalysis {
   vulnerability?: string;
   influence?: string;
   plain_summary?: string;
+  _extraction_mode?: string;
+  _extraction_model?: string;
+  _party_roles?: Array<{ name: string; role?: string }>;
   _constitutional?: ConstitutionalBlock;
   report_pdf?: string;
   statutory_sections?: StatutorySection[];
