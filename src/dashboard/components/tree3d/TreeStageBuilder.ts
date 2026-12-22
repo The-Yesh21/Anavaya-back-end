@@ -35,17 +35,17 @@ export function getInstitutionalPalette(isDark: boolean): ThemePalette {
   if (isDark) {
     return {
       isDark: true,
-      canvasBg: "#15171c",
-      cardBg: "#1e2128",
-      cardBorder: "#343946",
-      textPrimary: "#f2f0ea",
-      textSecondary: "#a7aab4",
-      gold: "#c99a42",
-      goldBg: "#332917",
-      neutralEdge: "#4e5361",
-      high: "#d9535f",
-      medium: "#d69e2e",
-      low: "#3ca36e",
+      canvasBg: "#121110",
+      cardBg: "#1C1A17",
+      cardBorder: "#3A342C",
+      textPrimary: "#F0EDE7",
+      textSecondary: "#A7A198",
+      gold: "#D4AA53",
+      goldBg: "#2E2618",
+      neutralEdge: "#565047",
+      high: "#E85D68",
+      medium: "#E6A23C",
+      low: "#4BA77E",
     };
   }
   return {
@@ -411,6 +411,7 @@ export class TreeStage3D {
     illuminatedNodeIds: Set<number>,
     currentFocusNodeId: number | null,
     illuminatedEdgeProgress: Map<number, number>,
+    rejectedActiveEdgeIds: Set<number>,
     dimmedEdgeIds: Set<number>,
     extrusionFactor: number,
     flattenProgress: number,
@@ -418,9 +419,11 @@ export class TreeStage3D {
   ): void {
     const extZ = Math.max(0.015, extrusionFactor);
     const goldColor = new THREE.Color(palette.gold);
-    const neutralSlabColor = new THREE.Color(palette.isDark ? 0x262a33 : 0xebe6dc);
+    const rejectColor = new THREE.Color(palette.high);
+    const neutralEdgeColor = new THREE.Color(palette.neutralEdge);
+    const neutralSlabColor = new THREE.Color(palette.isDark ? 0x26231f : 0xebe6dc);
 
-    this.floorMat.opacity = (palette.isDark ? 0.34 : 0.14) * Math.max(0, 1 - flattenProgress * 1.25);
+    this.floorMat.opacity = (palette.isDark ? 0.36 : 0.14) * Math.max(0, 1 - flattenProgress * 1.25);
 
     for (const handle of this.nodeHandles.values()) {
       const lit = illuminatedNodeIds.has(handle.nodeId);
@@ -441,10 +444,21 @@ export class TreeStage3D {
 
     for (const eh of this.edgeHandles.values()) {
       eh.baseMesh.scale.z = extZ;
+      const isRejectedNow = rejectedActiveEdgeIds.has(eh.childId);
       const dimmed = dimmedEdgeIds.has(eh.childId);
       const progress = illuminatedEdgeProgress.get(eh.childId) ?? 0;
 
-      eh.baseMat.opacity = dimmed ? 0.22 : progress > 0 ? 0.35 : 0.78;
+      if (isRejectedNow) {
+        eh.baseMat.color.copy(rejectColor);
+        eh.baseMat.emissive.copy(rejectColor);
+        eh.baseMat.emissiveIntensity = 0.42;
+        eh.baseMat.opacity = 0.96;
+      } else {
+        eh.baseMat.color.copy(neutralEdgeColor);
+        eh.baseMat.emissive.setHex(0x000000);
+        eh.baseMat.emissiveIntensity = 0;
+        eh.baseMat.opacity = dimmed ? 0.22 : progress > 0 ? 0.35 : 0.78;
+      }
       if (eh.goldMesh) {
         eh.goldMesh.scale.z = extZ;
         eh.goldMesh.position.z = 0.008 * extZ;
@@ -461,7 +475,7 @@ export class TreeStage3D {
           eh.pillMat.map = pillActive ? eh.pillActiveTex : eh.pillBaseTex;
           eh.pillMat.needsUpdate = true;
         }
-        eh.pillMat.opacity = dimmed ? 0.38 : 0.95;
+        eh.pillMat.opacity = isRejectedNow ? 1 : dimmed ? 0.34 : 0.95;
       }
     }
   }
