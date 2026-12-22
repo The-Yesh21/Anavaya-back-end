@@ -1,16 +1,21 @@
 import type { CSSProperties } from "react";
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Crosshair,
   FastForward,
   Maximize,
   Maximize2,
   Minimize,
+  Minimize2,
   Minus,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  XCircle,
 } from "lucide-react";
 import archivedTree from "../../../public/dashboard/api/tree.json";
 import { Badge } from "@astryxdesign/core/Badge";
@@ -30,6 +35,8 @@ interface Props {
   activePriority?: string | undefined;
   decision?: WholeCaseAnalysis | undefined;
   activePathSteps: PathStep[];
+  isImmersive?: boolean | undefined;
+  onToggleImmersive?: (() => void) | undefined;
 }
 
 interface GraphNode {
@@ -383,6 +390,8 @@ export function DecisionTreeTab({
   activePriority,
   decision,
   activePathSteps,
+  isImmersive,
+  onToggleImmersive,
 }: Props) {
   const [mode, setMode] = useState<"path" | "all">("all");
   const matchingTree = useMemo(
@@ -433,6 +442,7 @@ export function DecisionTreeTab({
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
   const [skip3DNonce, setSkip3DNonce] = useState(0);
   const [jumpStep, setJumpStep] = useState<number | null>(null);
+  const [seekNonce, setSeekNonce] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hudState, setHudState] = useState<PlaybackHudState>({
     phase: "scene1_reveal",
@@ -443,6 +453,7 @@ export function DecisionTreeTab({
     thoughtTitle: "Inspecting Root Case Rule",
     thoughtReason: "Preparing the case decision trace across the CART tree.",
     featureBadge: "CART Trace",
+    progress: 0,
     isComplete: false,
   });
 
@@ -822,33 +833,140 @@ export function DecisionTreeTab({
     }
   }, []);
 
+  const totalRouteSteps = activePathSteps.length;
+  const activeRouteIndex = useMemo(() => {
+    if (!totalRouteSteps) return 0;
+    if (!path && hasVisibleTrace && is3DActive && !prefersReducedMotion) {
+      return Math.max(0, Math.min(totalRouteSteps - 1, hudState.stepIndex));
+    }
+    const selIdx = activePathSteps.findIndex((s) => s.node_id === inspect?.id);
+    return selIdx >= 0 ? selIdx : 0;
+  }, [totalRouteSteps, path, hasVisibleTrace, is3DActive, prefersReducedMotion, hudState.stepIndex, activePathSteps, inspect?.id]);
+
+  const seekToDecision = useCallback(
+    (stepIdx: number) => {
+      if (!activePathSteps.length) return;
+      const clamped = Math.max(0, Math.min(activePathSteps.length - 1, stepIdx));
+      const targetStep = activePathSteps[clamped];
+      if (targetStep) setSelected(targetStep.node_id);
+      if (!path && traceMatchesFullTree && is3DActive && !prefersReducedMotion) {
+        setJumpStep(clamped);
+        setSeekNonce((n) => n + 1);
+      } else if (!path && traceMatchesFullTree) {
+        setJumpStep(clamped);
+        setSeekNonce((n) => n + 1);
+        setHudState((prev) => ({
+          ...prev,
+          stepIndex: clamped,
+          progress: activePathSteps.length > 1 ? clamped / (activePathSteps.length - 1) : 1,
+        }));
+      }
+    },
+    [activePathSteps, path, traceMatchesFullTree, is3DActive, prefersReducedMotion]
+  );
+
+  const stageLabelForPanel = (stage: PlaybackHudState["evalStage"]): string => {
+    switch (stage) {
+      case "reveal":
+        return "Overview";
+      case "inspect":
+        return "Inspecting Rule";
+      case "reject":
+        return "Rejected Branch";
+      case "accept":
+        return "Selected Branch";
+      case "walk":
+        return "Traversing";
+      case "terminal":
+        return "Final Outcome";
+      default:
+        return "2D View";
+    }
+  };
+
+  // Derive synchronized Explainability Panel fields from live 3D HUD or selected 2D node
+  const isShowing3DHud = !path && hasVisibleTrace && is3DActive && !prefersReducedMotion;
+  const activePanelStep = activePathSteps[activeRouteIndex] ?? inspect?.step;
+  const panelIsLeaf = activePanelStep?.type === "leaf" || (!activePanelStep && inspect?.model?.type === "leaf");
+  const panelDirection = activePanelStep?.direction === "right" ? "right" : activePanelStep?.direction === "left" ? "left" : null;
+  const panelOtherDirection = panelDirection === "left" ? "right" : panelDirection === "right" ? "left" : null;
+  const panelFeatureName =
+    (isShowing3DHud ? hudState.featureName : undefined) ||
+    activePanelStep?.feature_clean ||
+    activePanelStep?.feature?.replace(/_/g, " ") ||
+    inspect?.caption ||
+    "Model node";
+  const panelConditionText =
+    (isShowing3DHud ? hudState.conditionText : undefined) ||
+    (activePanelStep ? stepLabel(activePanelStep) : inspect?.label || "Select a node");
+  const panelCaseValue =
+    (isShowing3DHud ? hudState.caseFeatureValue : undefined) ||
+    activePanelStep?.case_value ||
+    activePanelStep?.value_display ||
+    "";
+  const panelSelectedLabel =
+    (isShowing3DHud ? hudState.selectedBranchLabel : undefined) ||
+    activePanelStep?.result ||
+    activePanelStep?.branch ||
+    (panelDirection === "left" ? "No / ≤ threshold" : panelDirection === "right" ? "Yes / > threshold" : "Selected");
+  const panelRejectedLabel =
+    (isShowing3DHud ? hudState.rejectedBranchLabel : undefined) ||
+    (panelOtherDirection === "left" ? "No / ≤ threshold" : panelOtherDirection === "right" ? "Yes / > threshold" : "Alternative");
+  const panelSelectedPriority =
+    (isShowing3DHud ? hudState.selectedBranchPriority : undefined) ||
+    (panelDirection && activePanelStep?.branch_priorities ? activePanelStep.branch_priorities[panelDirection] : undefined);
+  const panelRejectedPriority =
+    (isShowing3DHud ? hudState.rejectedBranchPriority : undefined) ||
+    (panelOtherDirection && activePanelStep?.branch_priorities ? activePanelStep.branch_priorities[panelOtherDirection] : undefined);
+  const panelReasonText =
+    isShowing3DHud && hudState.thoughtReason
+      ? hudState.thoughtReason
+      : activePanelStep?.counterfactual_note ||
+        activePanelStep?.counterfactual ||
+        (activePanelStep
+          ? `Case fact matched the '${panelSelectedLabel}' branch.`
+          : inspect?.model
+            ? `${inspect.model.samples} training samples reached this node.`
+            : "Inspect any node along the tree to see its exact rule and sample split.");
+  const panelCounterfactual =
+    activePanelStep?.counterfactual_note || activePanelStep?.counterfactual || "";
+  const panelLeafPriority =
+    (panelIsLeaf
+      ? activePanelStep?.result || activePanelStep?.branch || inspect?.model?.predicted_class || activePriority
+      : undefined) || undefined;
+
   return (
-    <section className="decision-explorer">
-      <header>
-        <div className="decision-verdict">
-          <h2>{caseTitle ? `${caseTitle} case priority` : "Case priority"}</h2>
-          {activePriority && (
-            <Badge
-              label={`${activePriority} priority`}
-              variant={priorityBadgeVariant(activePriority)}
-            />
+    <section className="decision-explorer" data-immersive={isImmersive ? "true" : "false"}>
+      {/* Zone 1: Compact Header & View Selector */}
+      <header className="decision-zone-header">
+        <div className="decision-header-copy">
+          <div className="decision-verdict">
+            <h2>Decision Tree Analysis</h2>
+            {activePriority && (
+              <Badge
+                label={`${activePriority} priority`}
+                variant={priorityBadgeVariant(activePriority)}
+              />
+            )}
+          </div>
+          <p className="decision-header-rationale">
+            {caseReason(decision, activePathSteps, activePriority)}
+          </p>
+          {!hasRoute && activePriority && (
+            <small className="decision-missing-note">
+              Individual decision steps were not saved for this case.
+            </small>
           )}
         </div>
-        <p>
-          <strong>Reason. </strong>
-          {caseReason(decision, activePathSteps, activePriority)}
-        </p>
-        {!hasRoute && activePriority && (
-          <p>The individual decision steps were not saved for this case.</p>
-        )}
-      </header>
 
-      <div className="decision-tools">
-        <div>
+        <div className="decision-view-selector" role="group" aria-label="Decision tree view mode">
           <button
             type="button"
             aria-pressed={!path}
-            onClick={launchFullTree3D}
+            onClick={() => {
+              setMode("all");
+              setIs3DActive(false);
+            }}
           >
             Full model tree
           </button>
@@ -865,128 +983,35 @@ export function DecisionTreeTab({
               Case graph
             </button>
           )}
-        </div>
-        <div>
           {!path && hasVisibleTrace && !prefersReducedMotion && (
-            <>
-              <button
-                type="button"
-                aria-pressed={is3DActive && is3DPlaying}
-                onClick={() => {
-                  if (!is3DActive) {
-                    launchFullTree3D();
-                  } else {
-                    setIs3DPlaying((p) => !p);
-                  }
-                }}
-                title={is3DActive ? (is3DPlaying ? "Pause 3D traversal" : "Resume 3D traversal") : "Play 3D decision journey"}
-              >
-                {is3DActive && is3DPlaying ? <Pause size={15} /> : <Play size={15} />}
-                {is3DActive ? (is3DPlaying ? "Pause" : "Play") : "3D Tour"}
-              </button>
-              {is3DActive && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setSkip3DNonce((n) => n + 1)}
-                    title="Flatten 3D model smoothly into 2D tree"
-                  >
-                    <FastForward size={15} /> Skip to 2D
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPlaybackSpeed((s) => (s === 0.75 ? 1 : s === 1 ? 1.5 : s === 1.5 ? 2 : 0.75))
-                    }
-                    title="Cycle 3D playback speed"
-                  >
-                    {playbackSpeed}x
-                  </button>
-                  <span className="decision-step-badge" aria-live="polite" title={hudState.ruleLabel}>
-                    Step {Math.min(hudState.totalSteps, hudState.stepIndex + 1)}/{hudState.totalSteps}
-                  </span>
-                </>
-              )}
-            </>
-          )}
-          <button type="button" aria-label="Zoom out" onClick={() => zoom(1 / 1.3)}>
-            <Minus size={16} />
-          </button>
-          <span className="decision-zoom-pct" aria-live="polite">
-            {Math.round(view.scale * 100)}%
-          </span>
-          <button type="button" aria-label="Zoom in" onClick={() => zoom(1.3)}>
-            <Plus size={16} />
-          </button>
-          <button type="button" onClick={resetReadableZoom} title="Zoom to 105% readable scale">
-            100%
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIs3DActive(false);
-              fit(true);
-            }}
-          >
-            <Maximize2 size={15} /> {path ? "Fit path" : "Fit tree"}
-          </button>
-          {!path && hasVisibleTrace && (
             <button
               type="button"
+              aria-pressed={is3DActive}
               onClick={() => {
-                setIs3DActive(false);
-                fit(false, 1.0);
-              }}
-            >
-              <Crosshair size={15} /> Focus route
-            </button>
-          )}
-          {hasVisibleTrace && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!path && !prefersReducedMotion) {
-                  launchFullTree3D();
+                if (is3DActive) {
+                  setIs3DActive(false);
                 } else {
-                  setReplay((r) => r + 1);
+                  launchFullTree3D();
                 }
               }}
+              title={is3DActive ? "Switch to interactive 2D tree" : "Launch cinematic 3D decision walkthrough"}
             >
-              <RotateCcw size={15} /> Replay
+              {is3DActive ? "2D View" : "3D Tour"}
             </button>
           )}
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen viewport"}
-            title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
-          >
-            {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
-          </button>
+          {onToggleImmersive && (
+            <button
+              type="button"
+              aria-pressed={Boolean(isImmersive)}
+              onClick={onToggleImmersive}
+              title={isImmersive ? "Exit immersive workspace (Esc)" : "Expand tree workspace"}
+            >
+              {isImmersive ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+              {isImmersive ? "Exit immersive" : "Immersive"}
+            </button>
+          )}
         </div>
-      </div>
-
-      <div className="decision-legend" aria-label="Decision tree legend">
-        <span className="decision-legend-item">
-          <i className="decision-swatch" data-priority="high" /> High leaf
-        </span>
-        <span className="decision-legend-item">
-          <i className="decision-swatch" data-priority="medium" /> Medium leaf
-        </span>
-        <span className="decision-legend-item">
-          <i className="decision-swatch" data-priority="low" /> Low leaf
-        </span>
-        {hasVisibleTrace && (
-          <span className="decision-legend-item">
-            <i className="decision-swatch" data-route="true" /> Active case route
-          </span>
-        )}
-        {!path && (
-          <span className="decision-legend-item">
-            Upper branch: No / &lt;= threshold · Lower branch: Yes / &gt; threshold
-          </span>
-        )}
-      </div>
+      </header>
 
       {hasRoute && !matchingTree && !isLoading && (
         <div className="decision-notice" role="status">
@@ -995,197 +1020,492 @@ export function DecisionTreeTab({
         </div>
       )}
 
-      <div
-        ref={viewport}
-        className="decision-viewport"
-        aria-label={path ? "Saved case decision path" : "Full decision tree"}
-      >
-        {!graph.nodes.length && <p>{isLoading ? "Loading the tree…" : "Tree unavailable."}</p>}
-        <div
-          key={worldKey}
-          className="decision-world"
-          data-path-graph={path}
-          data-has-trace={hasVisibleTrace}
-          style={{
-            width: graph.width,
-            height: graph.height,
-            transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})`,
-          }}
-        >
-          <svg width={graph.width} height={graph.height} aria-hidden="true">
-            {edges.map((edge) =>
-              edge.isRouteEdge && edge.stepIndex > 0 ? (
-                <AnimatedConnection
-                  key={edge.id}
-                  curve={edge.d}
-                  delay={startMs + (edge.stepIndex - 1) * travelMs}
-                  duration={travelMs}
-                  replayKey={worldKey}
-                />
-              ) : (
-                <path key={edge.id} data-case-route="false" d={edge.d} />
-              )
-            )}
-          </svg>
-
-          {edges.map(
-            (edge) =>
-              edge.ruleLabel && (
-                <span
-                  key={`pill-${edge.id}`}
-                  className="branch-rule-pill"
-                  data-case-route={edge.isRouteEdge}
-                  style={{ left: edge.midX, top: edge.midY }}
-                  aria-hidden="true"
-                >
-                  {edge.ruleLabel}
-                </span>
-              )
-          )}
-
-          {graph.nodes.map((n) => {
-            const stepIdx = n.step ? activePathSteps.indexOf(n.step) : -1;
-            const arrivalDelay = stepIdx >= 0 ? startMs + stepIdx * travelMs : 0;
-            const nodePriority = (
-              n.step?.type === "leaf" ? n.step.result || n.step.branch : n.model?.predicted_class
-            )?.toLowerCase();
-            return (
-              <button
-                key={n.id}
-                type="button"
-                className="decision-node"
-                data-case-route={Boolean(n.step)}
-                aria-pressed={inspect?.id === n.id}
-                title={n.label}
-                style={
-                  {
-                    left: n.x,
-                    top: n.y,
-                    width: nodeWidth,
-                    height: nodeHeight,
-                    "--arrival": `${arrivalDelay}ms`,
-                  } as CSSProperties
-                }
-                data-priority={nodePriority}
-                onClick={() => setSelected(n.id)}
-              >
-                {path && n.step && (
-                  <span aria-hidden="true" className="graph-station">
-                    {n.step.type === "leaf" ? "✓" : stepIdx + 1}
-                  </span>
-                )}
-                <small>
-                  {path ? (n.step?.type === "leaf" ? "Outcome" : n.step?.result || n.step?.branch) : n.caption}
-                </small>
-                <strong>{n.label}</strong>
-                {!path && n.model && (
-                  <small className="decision-node-meta">
-                    {n.model.samples} {n.model.samples === 1 ? "sample" : "samples"}
-                    {n.model.predicted_class ? ` · ${n.model.predicted_class}` : ""}
-                  </small>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        {!path && hasVisibleTrace && is3DActive && !prefersReducedMotion && (
-          <Suspense fallback={null}>
-            <Tree3DViewport
-              nodes={graph.nodes}
-              edges={edges}
-              activePathSteps={activePathSteps}
-              nodeWidth={nodeWidth}
-              nodeHeight={nodeHeight}
-              activePriority={activePriority}
-              isPlaying={is3DPlaying}
-              speed={playbackSpeed}
-              replayNonce={replay}
-              skipNonce={skip3DNonce}
-              jumpToStep={jumpStep}
-              target2DView={target2DView}
-              onHudUpdate={handle3DHudUpdate}
-              onCompleteTo2D={handle3DCompleteTo2D}
-              onFallbackTo2D={() => setIs3DActive(false)}
-            />
-          </Suspense>
-        )}
-      </div>
-
-      <footer className="decision-inspector">
-        <small>
-          {hasVisibleTrace && !path
-            ? "Drag to pan, scroll to zoom. Use Focus route to zoom to the case path or Fit tree to see all branches."
-            : "Drag to pan. Scroll or pinch inside the graph to zoom."}
-        </small>
-
-        {inspect && (
-          <div className="decision-inspector-card">
-            <div className="decision-inspector-head">
-              <p>
-                <strong>{inspect.step ? "Case path" : `Model node ${inspect.id}`}</strong> ·{" "}
-                {inspect.label}
-                {inspect.step?.result && inspect.step.type !== "leaf" && ` · ${inspect.step.result}`}
-                {inspect.model && ` · ${inspect.model.samples} training samples`}
+      {/* Zones 2 & 3: Primary Visualization Canvas + Dedicated Rule Evaluation Panel */}
+      <div className="decision-workspace-grid">
+        <div className="decision-canvas-col">
+          <div
+            ref={viewport}
+            className="decision-viewport"
+            aria-label={path ? "Saved case decision path" : "Full decision tree"}
+          >
+            {!graph.nodes.length && (
+              <p className="decision-empty-msg">
+                {isLoading ? "Loading the tree…" : "Tree unavailable."}
               </p>
-              {inspectEffect && (
+            )}
+            <div
+              key={worldKey}
+              className="decision-world"
+              data-path-graph={path}
+              data-has-trace={hasVisibleTrace}
+              style={{
+                width: graph.width,
+                height: graph.height,
+                transform: `translate(${view.x}px,${view.y}px) scale(${view.scale})`,
+              }}
+            >
+              <svg width={graph.width} height={graph.height} aria-hidden="true">
+                {edges.map((edge) =>
+                  edge.isRouteEdge && edge.stepIndex > 0 ? (
+                    <AnimatedConnection
+                      key={edge.id}
+                      curve={edge.d}
+                      delay={startMs + (edge.stepIndex - 1) * travelMs}
+                      duration={travelMs}
+                      replayKey={worldKey}
+                    />
+                  ) : (
+                    <path key={edge.id} data-case-route="false" d={edge.d} />
+                  )
+                )}
+              </svg>
+
+              {edges.map(
+                (edge) =>
+                  edge.ruleLabel && (
+                    <span
+                      key={`pill-${edge.id}`}
+                      className="branch-rule-pill"
+                      data-case-route={edge.isRouteEdge}
+                      style={{ left: edge.midX, top: edge.midY }}
+                      aria-hidden="true"
+                    >
+                      {edge.ruleLabel}
+                    </span>
+                  )
+              )}
+
+              {graph.nodes.map((n) => {
+                const stepIdx = n.step ? activePathSteps.indexOf(n.step) : -1;
+                const arrivalDelay = stepIdx >= 0 ? startMs + stepIdx * travelMs : 0;
+                const nodePriority = (
+                  n.step?.type === "leaf" ? n.step.result || n.step.branch : n.model?.predicted_class
+                )?.toLowerCase();
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className="decision-node"
+                    data-case-route={Boolean(n.step)}
+                    aria-pressed={inspect?.id === n.id}
+                    title={n.label}
+                    style={
+                      {
+                        left: n.x,
+                        top: n.y,
+                        width: nodeWidth,
+                        height: nodeHeight,
+                        "--arrival": `${arrivalDelay}ms`,
+                      } as CSSProperties
+                    }
+                    data-priority={nodePriority}
+                    onClick={() => setSelected(n.id)}
+                  >
+                    {path && n.step && (
+                      <span aria-hidden="true" className="graph-station">
+                        {n.step.type === "leaf" ? "✓" : stepIdx + 1}
+                      </span>
+                    )}
+                    <small>
+                      {path ? (n.step?.type === "leaf" ? "Outcome" : n.step?.result || n.step?.branch) : n.caption}
+                    </small>
+                    <strong>{n.label}</strong>
+                    {!path && n.model && (
+                      <small className="decision-node-meta">
+                        {n.model.samples} {n.model.samples === 1 ? "sample" : "samples"}
+                        {n.model.predicted_class ? ` · ${n.model.predicted_class}` : ""}
+                      </small>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {!path && hasVisibleTrace && is3DActive && !prefersReducedMotion && (
+              <Suspense fallback={null}>
+                <Tree3DViewport
+                  nodes={graph.nodes}
+                  edges={edges}
+                  activePathSteps={activePathSteps}
+                  nodeWidth={nodeWidth}
+                  nodeHeight={nodeHeight}
+                  activePriority={activePriority}
+                  isPlaying={is3DPlaying}
+                  speed={playbackSpeed}
+                  replayNonce={replay}
+                  skipNonce={skip3DNonce}
+                  jumpToStep={jumpStep}
+                  seekNonce={seekNonce}
+                  target2DView={target2DView}
+                  onHudUpdate={handle3DHudUpdate}
+                  onCompleteTo2D={handle3DCompleteTo2D}
+                  onFallbackTo2D={() => setIs3DActive(false)}
+                />
+              </Suspense>
+            )}
+
+            {/* Floating Camera Controls (bottom-right inside canvas) */}
+            <div className="decision-camera-controls" role="toolbar" aria-label="Camera controls">
+              <button
+                type="button"
+                aria-label="Zoom out"
+                title="Zoom out"
+                onClick={() => {
+                  if (is3DActive) setIs3DActive(false);
+                  zoom(1 / 1.3);
+                }}
+              >
+                <Minus size={14} />
+              </button>
+              <button
+                type="button"
+                className="decision-zoom-reset"
+                onClick={() => {
+                  if (is3DActive) setIs3DActive(false);
+                  resetReadableZoom();
+                }}
+                title="Click to reset zoom to readable 105%"
+                aria-label={`Zoom ${Math.round(view.scale * 100)} percent. Click to reset.`}
+              >
+                {Math.round(view.scale * 100)}%
+              </button>
+              <button
+                type="button"
+                aria-label="Zoom in"
+                title="Zoom in"
+                onClick={() => {
+                  if (is3DActive) setIs3DActive(false);
+                  zoom(1.3);
+                }}
+              >
+                <Plus size={14} />
+              </button>
+              <span className="decision-cam-sep" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => {
+                  setIs3DActive(false);
+                  fit(true);
+                }}
+                title={path ? "Fit entire case path" : "Fit full model tree"}
+                aria-label={path ? "Fit path" : "Fit tree"}
+              >
+                <Maximize2 size={14} />
+                <span className="decision-cam-label">{path ? "Fit path" : "Fit tree"}</span>
+              </button>
+              {!path && hasVisibleTrace && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIs3DActive(false);
+                    fit(false, 1.0);
+                  }}
+                  title="Focus active decision route"
+                  aria-label="Focus route"
+                >
+                  <Crosshair size={14} />
+                  <span className="decision-cam-label">Focus route</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen viewport"}
+                title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+              >
+                {isFullscreen ? <Minimize size={14} /> : <Maximize size={14} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="decision-legend" aria-label="Decision tree legend">
+            <span className="decision-legend-item">
+              <i className="decision-swatch" data-priority="high" /> High leaf
+            </span>
+            <span className="decision-legend-item">
+              <i className="decision-swatch" data-priority="medium" /> Medium leaf
+            </span>
+            <span className="decision-legend-item">
+              <i className="decision-swatch" data-priority="low" /> Low leaf
+            </span>
+            {hasVisibleTrace && (
+              <span className="decision-legend-item">
+                <i className="decision-swatch" data-route="true" /> Selected route
+              </span>
+            )}
+            <span className="decision-legend-item decision-legend-hint">
+              {path ? "Drag to pan · Scroll to zoom" : "Upper: No / ≤ · Lower: Yes / > · Drag to pan"}
+            </span>
+          </div>
+        </div>
+
+        {/* Zone 3: Dedicated Rule Evaluation & Explainability Panel */}
+        <aside className="decision-explain-panel" aria-label="Rule evaluation and explanation">
+          <div className="decision-explain-top">
+            <div className="decision-explain-meta">
+              <span className="decision-step-badge">
+                {totalRouteSteps > 0
+                  ? `Decision ${Math.min(totalRouteSteps, activeRouteIndex + 1)} / ${totalRouteSteps}`
+                  : inspect
+                    ? `Node ${inspect.id}`
+                    : "Overview"}
+              </span>
+              {isShowing3DHud ? (
+                <span className="decision-stage-pill" data-stage={hudState.evalStage}>
+                  {stageLabelForPanel(hudState.evalStage)}
+                </span>
+              ) : inspectEffect ? (
                 <span
                   className="decision-effect-pill"
-                  data-effect={(inspect.step?.effect || inspect.step?.impact || "").toLowerCase()}
+                  data-effect={(inspect?.step?.effect || inspect?.step?.impact || "").toLowerCase()}
                 >
                   {inspectEffect}
                 </span>
-              )}
+              ) : null}
             </div>
 
-            {inspect.step && (inspect.step.case_value || inspect.step.value_display) && (
-              <small className="decision-inspector-detail">
-                Case value: <strong>{inspect.step.case_value || inspect.step.value_display}</strong>
-                {inspect.step.branch_priorities && (
-                  <>
-                    {" · "}Branches: No/Left →{" "}
-                    <strong>{inspect.step.branch_priorities["left"] ?? "—"}</strong>, Yes/Right →{" "}
-                    <strong>{inspect.step.branch_priorities["right"] ?? "—"}</strong>
-                  </>
-                )}
-              </small>
-            )}
+            <h3 className="decision-explain-title">
+              {panelIsLeaf
+                ? `${panelLeafPriority || "Final"} Priority Outcome`
+                : panelFeatureName}
+            </h3>
+            <p className="decision-explain-rule">{panelConditionText}</p>
+          </div>
 
-            {(inspect.step?.counterfactual_note || inspect.step?.counterfactual) && (
-              <small className="decision-counterfactual">
-                {inspect.step.counterfactual_note || inspect.step.counterfactual}
-              </small>
-            )}
-
-            {inspect.model && classCounts && (
-              <div className="decision-counts-wrap">
-                <div className="decision-counts-badges">
-                  {(["High", "Medium", "Low"] as const).map((cls) => (
-                    <span key={cls} className="decision-count-pill" data-priority={cls.toLowerCase()}>
-                      {cls}: {classCounts[cls] ?? 0}
-                    </span>
-                  ))}
+          {(panelCaseValue || activePanelStep?.condition) && (
+            <div className="decision-explain-kv">
+              {panelCaseValue && (
+                <div className="decision-kv-row">
+                  <span>Case value</span>
+                  <strong>{panelCaseValue}</strong>
                 </div>
-                {totalClassCount > 0 && (
-                  <div className="decision-dist-bar" aria-label="Class sample distribution">
-                    {(["High", "Medium", "Low"] as const).map((cls) => {
-                      const val = Number(classCounts[cls] ?? 0);
-                      if (!val) return null;
-                      return (
-                        <span
-                          key={cls}
-                          data-priority={cls.toLowerCase()}
-                          style={{ width: `${(val / totalClassCount) * 100}%` }}
-                          title={`${cls}: ${val} / ${totalClassCount}`}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
+              )}
+              {!panelIsLeaf && (
+                <div className="decision-kv-row">
+                  <span>Rule condition</span>
+                  <strong>{panelConditionText}</strong>
+                </div>
+              )}
+              {inspect?.model && (
+                <div className="decision-kv-row">
+                  <span>Training samples</span>
+                  <strong>{inspect.model.samples}</strong>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!panelIsLeaf && activePanelStep && (
+            <div className="decision-branches-stack">
+              <div
+                className="decision-branch-card"
+                data-state="selected"
+                data-active={isShowing3DHud && (hudState.evalStage === "accept" || hudState.evalStage === "walk") ? "true" : "false"}
+              >
+                <div className="decision-branch-head">
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                  <span>Selected branch</span>
+                  {panelSelectedPriority && (
+                    <em data-priority={panelSelectedPriority.toLowerCase()}>
+                      {panelSelectedPriority}
+                    </em>
+                  )}
+                </div>
+                <strong>{panelSelectedLabel}</strong>
+                <p>Matches the extracted case value for this rule.</p>
               </div>
+
+              <div
+                className="decision-branch-card"
+                data-state="rejected"
+                data-active={isShowing3DHud && hudState.evalStage === "reject" ? "true" : "false"}
+              >
+                <div className="decision-branch-head">
+                  <XCircle size={15} aria-hidden="true" />
+                  <span>Rejected branch</span>
+                  {panelRejectedPriority && (
+                    <em data-priority={panelRejectedPriority.toLowerCase()}>
+                      {panelRejectedPriority}
+                    </em>
+                  )}
+                </div>
+                <strong>{panelRejectedLabel}</strong>
+                <p>Did not match the evaluated condition for this case.</p>
+              </div>
+            </div>
+          )}
+
+          <div className="decision-explain-body">
+            <span className="decision-explain-label">
+              {panelIsLeaf ? "Priority rationale" : "Evaluation note"}
+            </span>
+            <p>{panelReasonText}</p>
+            {panelCounterfactual && panelCounterfactual !== panelReasonText && (
+              <p className="decision-counterfactual">{panelCounterfactual}</p>
             )}
           </div>
-        )}
-      </footer>
+
+          {inspect?.model && classCounts && (
+            <div className="decision-counts-wrap">
+              <span className="decision-explain-label">Sample distribution at node</span>
+              <div className="decision-counts-badges">
+                {(["High", "Medium", "Low"] as const).map((cls) => (
+                  <span key={cls} className="decision-count-pill" data-priority={cls.toLowerCase()}>
+                    {cls}: {classCounts[cls] ?? 0}
+                  </span>
+                ))}
+              </div>
+              {totalClassCount > 0 && (
+                <div className="decision-dist-bar" aria-label="Class sample distribution">
+                  {(["High", "Medium", "Low"] as const).map((cls) => {
+                    const val = Number(classCounts[cls] ?? 0);
+                    if (!val) return null;
+                    return (
+                      <span
+                        key={cls}
+                        data-priority={cls.toLowerCase()}
+                        style={{ width: `${(val / totalClassCount) * 100}%` }}
+                        title={`${cls}: ${val} / ${totalClassCount}`}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* Zone 4: Interactive Playback Timeline & Controls */}
+      {hasRoute && (
+        <footer className="decision-timeline-bar" aria-label="Decision route playback timeline">
+          <div className="decision-playback-controls">
+            <button
+              type="button"
+              disabled={activeRouteIndex <= 0}
+              onClick={() => seekToDecision(activeRouteIndex - 1)}
+              aria-label="Previous decision"
+              title="Previous decision"
+            >
+              <ChevronLeft size={15} />
+              <span>Prev</span>
+            </button>
+
+            {!path && hasVisibleTrace && !prefersReducedMotion ? (
+              <button
+                type="button"
+                className="decision-play-btn"
+                aria-pressed={is3DActive && is3DPlaying}
+                onClick={() => {
+                  if (!is3DActive) {
+                    launchFullTree3D();
+                  } else {
+                    setIs3DPlaying((p) => !p);
+                  }
+                }}
+              >
+                {is3DActive && is3DPlaying ? <Pause size={15} /> : <Play size={15} />}
+                <span>{is3DActive ? (is3DPlaying ? "Pause" : "Resume") : "Play 3D"}</span>
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              disabled={activeRouteIndex >= totalRouteSteps - 1}
+              onClick={() => seekToDecision(activeRouteIndex + 1)}
+              aria-label="Next decision"
+              title="Next decision"
+            >
+              <span>Next</span>
+              <ChevronRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!path && !prefersReducedMotion && traceMatchesFullTree) {
+                  launchFullTree3D();
+                } else {
+                  setReplay((r) => r + 1);
+                  setSelected(activePathSteps[0]?.node_id ?? null);
+                }
+              }}
+              title="Replay decision trace"
+            >
+              <RotateCcw size={14} />
+              <span>Replay</span>
+            </button>
+          </div>
+
+          <div className="decision-timeline-track" role="tablist" aria-label="Decision steps">
+            <span className="decision-timeline-rail" aria-hidden="true">
+              <span
+                className="decision-timeline-fill"
+                style={{
+                  width: `${
+                    isShowing3DHud
+                      ? Math.round(hudState.progress * 100)
+                      : totalRouteSteps > 1
+                        ? Math.round((activeRouteIndex / (totalRouteSteps - 1)) * 100)
+                        : 100
+                  }%`,
+                }}
+              />
+            </span>
+            {activePathSteps.map((step, idx) => {
+              const isLeaf = step.type === "leaf";
+              const isActive = idx === activeRouteIndex;
+              const isCompleted = idx < activeRouteIndex;
+              const leafPrio = isLeaf ? (step.result || step.branch || activePriority || "").toLowerCase() : "";
+              return (
+                <button
+                  key={`${step.node_id}-${idx}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className="decision-timeline-marker"
+                  data-state={isActive ? "active" : isCompleted ? "completed" : "upcoming"}
+                  data-leaf={isLeaf ? "true" : "false"}
+                  data-priority={leafPrio || undefined}
+                  title={`Step ${idx + 1}: ${stepLabel(step)}`}
+                  onClick={() => seekToDecision(idx)}
+                >
+                  <span className="decision-marker-dot" aria-hidden="true">
+                    {isLeaf ? "★" : idx + 1}
+                  </span>
+                  <span className="decision-marker-label">
+                    {isLeaf ? step.result || "Outcome" : step.feature_clean || `Rule ${idx + 1}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {!path && hasVisibleTrace && !prefersReducedMotion && (
+            <div className="decision-playback-end">
+              <button
+                type="button"
+                onClick={() =>
+                  setPlaybackSpeed((s) => (s === 0.75 ? 1 : s === 1 ? 1.5 : s === 1.5 ? 2 : 0.75))
+                }
+                title="Cycle playback speed"
+              >
+                {playbackSpeed}x
+              </button>
+              {is3DActive && (
+                <button
+                  type="button"
+                  onClick={() => setSkip3DNonce((n) => n + 1)}
+                  title="Flatten 3D model smoothly into 2D tree"
+                >
+                  <FastForward size={14} />
+                  <span>Skip to 2D</span>
+                </button>
+              )}
+            </div>
+          )}
+        </footer>
+      )}
     </section>
   );
 }
