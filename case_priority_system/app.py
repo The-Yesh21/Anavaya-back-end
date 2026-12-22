@@ -1239,7 +1239,17 @@ def _analyze_case_sync(
     """
     case = _get_case_or_404(case_id)
     from case_priority_system.scripts.document_narrative import needs_document_analysis
-    documents = [d for d in list(case.documents) if needs_document_analysis(d)]
+    precomputed_map = local_extractions if isinstance(local_extractions, dict) else {}
+    documents = [
+        d for d in list(case.documents)
+        if needs_document_analysis(d)
+        or d.doc_id in precomputed_map
+        or d.filename in precomputed_map
+        or (
+            extraction_mode == "local_llm"
+            and (d.analysis or {}).get("_extraction_mode") != "local_llm"
+        )
+    ]
     errors = []
     if documents:
         from case_priority_system.scripts.whole_case_analysis import analyze_documents
