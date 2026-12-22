@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 import { Drawer } from "@astryxdesign/core/Drawer";
 import { VStack, HStack } from "@astryxdesign/core/Stack";
@@ -50,6 +50,11 @@ export function CreateCaseDialog({
   const [extractionMode, setExtractionMode] = useState<ExtractionMode>(() =>
     localConnected ? "local_llm" : "cloud_fast"
   );
+  useEffect(() => {
+    if (isOpen && (systemStatus.ollamaRunning || Boolean(getLocalServer()))) {
+      setExtractionMode("local_llm");
+    }
+  }, [isOpen, systemStatus.ollamaRunning]);
   const needsLocalLink =
     extractionMode === "local_llm" && !getLocalServer() && !systemStatus.ollamaRunning;
 

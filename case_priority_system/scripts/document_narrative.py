@@ -14,8 +14,27 @@ _CAPTION_JUNK = re.compile(
     r"IN THE\b.*|.*\bJURISDICTION\b.*|(?:CRIMINAL|CIVIL|WRIT)\s+(?:APPEAL|PETITION)\b.*|"
     r"(?:PETITION|SPECIAL LEAVE|SLP|ARISING|WITH|CORAM|BEFORE)\b.*|[\[(_].*)$", re.I)
 
-def extract_court_caption(text):
-    """Read both opposing names at role labels, not court/citation/advocate headings."""
+def _normalize_role_label(raw: str) -> str:
+    lower = re.sub(r"\s+", " ", (raw or "").strip()).lower()
+    if lower.startswith("petitioner"):
+        return "Petitioner"
+    if lower.startswith("appellant"):
+        return "Appellant"
+    if lower.startswith("plaintiff"):
+        return "Plaintiff"
+    if lower.startswith("applicant"):
+        return "Applicant"
+    if lower.startswith("respondent"):
+        return "Respondent"
+    if lower.startswith("defendant"):
+        return "Defendant"
+    if "opposite" in lower:
+        return "Opposite Party"
+    return raw.strip().title()
+
+
+def extract_party_roles(text):
+    """Extract verified opposing caption names with their explicit role labels."""
     head = text[:10000]
     for versus in re.finditer(r"\bversus\b|\bvs\.(?=\s)|\bv\.(?=\s)", head, re.I):
         pre, post = head[:versus.start()], head[versus.end():]
@@ -46,7 +65,18 @@ def extract_court_caption(text):
         left = name_before_role(pre, left_roles[-1])
         right = name_before_role(post, right_role)
         if left and right and left.casefold() != right.casefold():
-            return f"{left} vs {right}"
+            return [
+                {"name": left, "role": _normalize_role_label(left_roles[-1].group(0))},
+                {"name": right, "role": _normalize_role_label(right_role.group(0))},
+            ]
+    return []
+
+
+def extract_court_caption(text):
+    """Read both opposing names at role labels, not court/citation/advocate headings."""
+    roles = extract_party_roles(text)
+    if len(roles) == 2:
+        return f"{roles[0]['name']} vs {roles[1]['name']}"
     return ""
 
 def split_party_names(value):
@@ -111,12 +141,16 @@ def ground_summary_disposition(summary, text):
     kept=[]
     conflict=False
     found=False
-    claim_pattern = r"\b(?:petition|appeal|application)s?\b[^.!?]{0,60}\b(allowed|dismissed|disposed\s+of)\b"
+    claim_pattern = (
+        r"\b(?:petition|appeal|application)s?\b[^.!?]{0,60}\b(allowed|dismissed|disposed\s+of)\b"
+        r"|\b(allowed|dismissed|disposed\s+of)\s+(?:this|the|present)?\s*(?:petition|appeal|application)s?\b"
+    )
     for sentence in re.split(r"(?<=[.!?])\s+", summary):
         claim=re.search(claim_pattern,sentence,re.I)
         earlier=re.search(r"\b(?:earlier|previous|high court|sought|seeks?|requested)\b",sentence,re.I)
         if claim and not earlier:
-            if claim[1].lower()!=expected:
+            matched_outcome = (claim[1] or claim[2]).lower()
+            if matched_outcome != expected:
                 conflict=True
                 continue
             found=True

@@ -1239,7 +1239,17 @@ def _analyze_case_sync(
     """
     case = _get_case_or_404(case_id)
     from case_priority_system.scripts.document_narrative import needs_document_analysis
-    documents = [d for d in list(case.documents) if needs_document_analysis(d)]
+    precomputed_map = local_extractions if isinstance(local_extractions, dict) else {}
+    documents = [
+        d for d in list(case.documents)
+        if needs_document_analysis(d)
+        or d.doc_id in precomputed_map
+        or d.filename in precomputed_map
+        or (
+            extraction_mode == "local_llm"
+            and (d.analysis or {}).get("_extraction_mode") != "local_llm"
+        )
+    ]
     errors = []
     if documents:
         from case_priority_system.scripts.whole_case_analysis import analyze_documents
@@ -2272,11 +2282,11 @@ async def _query_case_chat(case_identifier, case_title, priority, context_text, 
         "2. When discussing facts or testimony, cite the specific evidence document or exhibit where relevant (e.g. 'Exhibit P-1', 'Evidence_02 / CCTV Log').\n"
         "3. Invariant: Case priority is assigned objectively by the CART Decision Tree triage model, not by the LLM.\n"
         "4. If a requested detail is not found in the evidence dossier, state clearly: 'This detail is not recorded in the available exhibits.'\n"
-        "5. Answer the question directly, usually in 120 words or fewer. For a case overview, "
-        "start with one plain-language sentence, then give up to four short bullets for the key facts "
-        "and evidence. Include the recorded priority once if relevant. Use a separate short heading "
-        "only when it helps. Put headings on their own lines. Skip boilerplate and unrelated statutes. "
-        "End on a complete sentence."
+        "5. Format answers cleanly for quick judicial reading: start with a 1-2 sentence Case Overview "
+        "paragraph (no empty heading right above another heading). Then put concise details under a short "
+        "heading such as '### Key Facts' using '- **Label:** value' bullets (at most 6 short rows: Parties, "
+        "Offence/Issue, Procedural Status, Key Evidence, Recorded Priority, Category). Do not repeat priority "
+        "twice or paste raw filenames unnecessarily. Skip boilerplate and unrelated statutes. End on a complete sentence."
     )
 
     messages = [{"role": "system", "content": system_prompt}]

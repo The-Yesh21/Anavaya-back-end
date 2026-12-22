@@ -8,11 +8,12 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Badge } from "@astryxdesign/core/Badge";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Divider } from "@astryxdesign/core/Divider";
-import { Bot, Link2, RotateCcw, Send, ShieldCheck } from "lucide-react";
+import { Bot, Check, Copy, Link2, RotateCcw, Send, ShieldCheck } from "lucide-react";
 import type { ChatTurn, SystemStatusInfo } from "../types";
 import { priorityBadgeVariant, sendCaseChatMessage } from "../api";
 import { ShimmerStatusText } from "./MagicWidgets";
 import { GpuLinkForm } from "./GpuLinkForm";
+import { ChatMessageBody } from "./ChatMessageBody";
 
 const QUICK_CHIPS = [
   { label: "Summarize", query: "Can you summarize this case and the core facts?" },
@@ -49,7 +50,17 @@ export function CaseChatDrawer({
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [showGpuLink, setShowGpuLink] = useState(false);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const bottomRef = useRef<HTMLElement | null>(null);
+
+  function copyReply(content: string, idx: number) {
+    void navigator.clipboard?.writeText(content).then(() => {
+      setCopiedIdx(idx);
+      window.setTimeout(() => {
+        setCopiedIdx((prev) => (prev === idx ? null : prev));
+      }, 1800);
+    });
+  }
 
   const turns = caseId ? histories[caseId] || [] : [];
 
@@ -193,10 +204,30 @@ export function CaseChatDrawer({
                 className="anv-chat-bubble"
                 data-role={turn.role}
               >
-                <div className="anv-chat-role">
-                  {turn.role === "user" ? "Counsel Query" : "Case Assistant"}
+                <div className="anv-chat-head">
+                  <div className="anv-chat-role">
+                    {turn.role === "user" ? "Counsel Query" : "Case Assistant"}
+                  </div>
+                  {turn.role === "assistant" ? (
+                    <button
+                      type="button"
+                      className="anv-chat-copy-btn"
+                      onClick={() => copyReply(turn.content, idx)}
+                      aria-label="Copy response"
+                      title={copiedIdx === idx ? "Copied" : "Copy response"}
+                    >
+                      {copiedIdx === idx ? <Check size={12} /> : <Copy size={12} />}
+                      <span>{copiedIdx === idx ? "Copied" : "Copy"}</span>
+                    </button>
+                  ) : null}
                 </div>
-                <div className="anv-chat-content">{turn.content}</div>
+                <div className="anv-chat-content">
+                  {turn.role === "assistant" ? (
+                    <ChatMessageBody content={turn.content} />
+                  ) : (
+                    turn.content
+                  )}
+                </div>
               </div>
             ))
           )}

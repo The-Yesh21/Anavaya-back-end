@@ -19,11 +19,11 @@ import re
 import json
 try:
     from case_priority_system.scripts.document_narrative import (
-        extract_court_caption, extractive_case_summary, select_document_context, NARRATIVE_VERSION,
+        extract_court_caption, extract_party_roles, extractive_case_summary, select_document_context, NARRATIVE_VERSION,
         ground_summary_disposition,
     )
 except ImportError:
-    from document_narrative import extract_court_caption, extractive_case_summary, select_document_context, NARRATIVE_VERSION, ground_summary_disposition
+    from document_narrative import extract_court_caption, extract_party_roles, extractive_case_summary, select_document_context, NARRATIVE_VERSION, ground_summary_disposition
 
 try:
     import requests
@@ -530,9 +530,16 @@ def tune_case_features(features, text):
     """Tunes the LLM's extracted labels into consistent legal categories for the report and model."""
     tuned = normalize_llm_data(features)
     tuned["_narrative_version"] = NARRATIVE_VERSION
-    caption = extract_court_caption(text)
-    if caption:
-        tuned["main_parties"] = caption
+    party_roles = extract_party_roles(text)
+    if len(party_roles) == 2:
+        tuned["main_parties"] = f"{party_roles[0]['name']} vs {party_roles[1]['name']}"
+        tuned["_party_roles"] = party_roles
+    else:
+        caption = extract_court_caption(text)
+        if caption:
+            tuned["main_parties"] = caption
+        elif isinstance(features.get("_party_roles"), list) and features["_party_roles"]:
+            tuned["_party_roles"] = features["_party_roles"]
     tuned["plain_summary"] = ground_summary_disposition(tuned["plain_summary"], text)
     existing_cat = features.get("case_category")
     legal_category = classify_legal_category(text, tuned)

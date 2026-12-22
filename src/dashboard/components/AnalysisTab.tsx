@@ -67,22 +67,102 @@ interface ParsedParty {
   explicitRole?: string;
 }
 
-function parsePartiesList(raw?: string | null): ParsedParty[] {
-  if (!raw) return [];
+function parsePartiesList(
+  raw?: string | null,
+  partyRoles?: Array<{ name: string; role?: string }>
+): ParsedParty[] {
   const seen = new Set<string>();
   const out: ParsedParty[] = [];
-  for (const part of raw.split(/\s*[;,]\s*/)) {
+
+  if (Array.isArray(partyRoles) && partyRoles.length > 0) {
+    for (const entry of partyRoles) {
+      const name = (entry?.name || "").trim();
+      if (!name || name.toLowerCase() === "unknown") continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const role = (entry?.role || "").trim();
+      out.push(role ? { name, explicitRole: role } : { name });
+    }
+    if (out.length > 0) return out;
+  }
+
+  if (!raw) return [];
+  const vsSegments = raw.split(/\s+(?:vs\.?|versus|v\.)\s+/i);
+  const splitCandidates =
+    vsSegments.length === 2
+      ? vsSegments
+      : raw.split(/\s*[;,]\s*/);
+
+  for (const part of splitCandidates) {
     const trimmed = part.trim();
-    if (!trimmed) continue;
+    if (!trimmed || trimmed.toLowerCase() === "unknown") continue;
     const match = trimmed.match(/^(.+?)\s*\(([^()]{2,60})\)\s*$/);
     const name = match?.[1] ? match[1].trim() : trimmed;
     const explicitRole = match?.[2] ? match[2].trim() : undefined;
     const key = name.toLowerCase();
-    if (seen.has(key)) continue;
+    if (!name || seen.has(key)) continue;
     seen.add(key);
     out.push(explicitRole ? { name, explicitRole } : { name });
   }
   return out;
+}
+
+interface SummarySection {
+  label?: string;
+  text: string;
+}
+
+function splitSummarySections(raw: string): SummarySection[] {
+  let cleaned = raw.trim();
+  if (!cleaned) return [{ text: "Summary unavailable." }];
+
+  // Strip duplicate party framing already shown in Parties on Record
+  cleaned = cleaned
+    .replace(/^\s*Parties:\s*[^.]+\.\s*/i, "")
+    .replace(/\s*Names appearing across the documents:[^.]*\.?\s*$/i, "")
+    .trim();
+
+  if (!cleaned) return [{ text: "Summary unavailable." }];
+
+  const markerRe =
+    /\b(Background|Court's reasoning|From the document's concluding section|Further context|Current disposition recorded in the source|Order & Directions):\s*/gi;
+  const matches = Array.from(cleaned.matchAll(markerRe));
+  if (matches.length === 0) {
+    const parts = splitNarrativeParagraphs(cleaned);
+    const sections: SummarySection[] = [{ text: parts.lead }];
+    if (parts.supporting.length > 0) {
+      sections.push({ text: parts.supporting.join(" ") });
+    }
+    return sections;
+  }
+
+  const labelMap: Record<string, string> = {
+    background: "Background",
+    "court's reasoning": "Court's Reasoning",
+    "from the document's concluding section": "Order & Directions",
+    "further context": "Further Context",
+    "current disposition recorded in the source": "Recorded Disposition",
+    "order & directions": "Order & Directions",
+  };
+
+  const out: SummarySection[] = [];
+  const firstIdx = matches[0]?.index ?? 0;
+  if (firstIdx > 0) {
+    const intro = cleaned.slice(0, firstIdx).trim();
+    if (intro) out.push({ text: intro });
+  }
+
+  for (let i = 0; i < matches.length; i += 1) {
+    const m = matches[i]!;
+    const start = (m.index ?? 0) + m[0].length;
+    const end = i + 1 < matches.length ? (matches[i + 1]?.index ?? cleaned.length) : cleaned.length;
+    const body = cleaned.slice(start, end).trim();
+    if (!body) continue;
+    const rawLabel = (m[1] || "").toLowerCase();
+    out.push({ label: labelMap[rawLabel] || m[1] || "Summary", text: body });
+  }
+  return out.length > 0 ? out : [{ text: cleaned }];
 }
 
 function splitNarrativeParagraphs(raw: string): {
@@ -439,8 +519,9 @@ export function AnalysisTab({
     features.plain_summary ||
     merged.rationale ||
     "Summary unavailable.";
-  const gistParts = splitNarrativeParagraphs(gistText);
-  const parsedParties = parsePartiesList(features.main_parties);
+  const gistSections = splitSummarySections(gistText);
+  const parsedParties = parsePartiesList(features.main_parties, merged.party_roles);
+  const effectiveSummaryMode = merged.summary_mode || caseAnalysis?.summary_mode;
 
   const prioLower = String(merged.priority || "").toLowerCase();
   const PriorityIcon =
@@ -582,12 +663,12 @@ export function AnalysisTab({
                     <Heading level={4} accessibilityLevel={3}>
                       Case Gist &amp; Parties
                     </Heading>
-                    {caseAnalysis?.summary_mode === "local_llm" ? (
+                    {effectiveSummaryMode === "local_llm" ? (
                       <Badge label="LLM-curated" variant="success" />
-                    ) : caseAnalysis?.summary_mode === "mixed" ? (
+                    ) : effectiveSummaryMode === "mixed" ? (
                       <Badge label="Mixed sources" variant="warning" />
-                    ) : caseAnalysis?.summary_mode === "rule_based_cloud" ||
-                      caseAnalysis?.summary_mode === "rule_based_fallback" ? (
+                    ) : effectiveSummaryMode === "rule_based_cloud" ||
+                      effectiveSummaryMode === "rule_based_fallback" ? (
                       <Badge label="Extractive fallback" variant="neutral" />
                     ) : null}
                   </HStack>
@@ -621,18 +702,35 @@ export function AnalysisTab({
 
                 <Divider />
 
-                <VStack gap={2} maxWidth="78ch">
+                <VStack gap={3} maxWidth="78ch">
                   <Text type="supporting" weight="medium" color="secondary">
                     Incident Summary &amp; Extracted Context
                   </Text>
-                  <Text as="p" color="primary" style={{ lineHeight: 1.65 }}>
-                    {gistParts.lead}
-                  </Text>
-                  {gistParts.supporting.length > 0 ? (
-                    <Text as="p" color="secondary" style={{ lineHeight: 1.65 }}>
-                      {gistParts.supporting.join(" ")}
-                    </Text>
-                  ) : null}
+                  {gistSections.map((section, idx) => (
+                    <VStack key={`${section.label || "lead"}-${idx}`} gap={1}>
+                      {section.label ? (
+                        <Text
+                          type="supporting"
+                          weight="semibold"
+                          color="accent"
+                          style={{
+                            fontSize: 11.5,
+                            letterSpacing: "0.04em",
+                            textTransform: "uppercase",
+                          }}
+                        >
+                          {section.label}
+                        </Text>
+                      ) : null}
+                      <Text
+                        as="p"
+                        color={idx === 0 || section.label ? "primary" : "secondary"}
+                        style={{ lineHeight: 1.65 }}
+                      >
+                        {section.text}
+                      </Text>
+                    </VStack>
+                  ))}
                 </VStack>
               </VStack>
             </Card>
