@@ -53,6 +53,31 @@ Vercel after configuring the backend origin. There is no hardcoded ngrok fallbac
 `SUPABASE_SERVICE_ROLE_KEY` is accepted as a compatibility alias for an existing
 legacy server JWT. Prefer a modern secret key for new deployments.
 
+## Release checks for local GPU extractions
+
+Vercel and Render are separate deployments. This service is configured for manual
+deploys; deploying the frontend alone does not update the case API. When the API
+contract changes, deploy the corresponding `main` revision on Render too.
+
+The cloud image must include `case_priority_system/local_bridge.py`: the main
+FastAPI module imports its route registration even though cloud guards reject the
+local-only routes. Missing this file prevents the updated service from starting.
+
+After deploying, inspect `/healthz` on the Render service. Check both readiness
+and `revision`; the updated API also advertises
+`api_contract.precomputed_extractions = 1`. A plain `{"detail":"ready"}` from an
+older release does not prove that the service accepts PC-generated extractions.
+
+`POST /api/cases` accepts `precomputed_features` and `precomputed_meta` with the
+uploaded document. The API normalizes and tunes those fields against the source,
+runs its own Decision Tree and records the extraction mode. Re-analysis accepts
+the selected PC's extractions too. Render keeps `ANAVAYA_USE_LLM=0`: Ollama and
+the model remain on the PC. A creation response with a successful local extraction
+should report `case_level.summary_mode = "local_llm"` for its initial document.
+
+Existing cases saved with an extractive fallback need an explicit re-analysis
+with the local server connected; a deployment does not rewrite stored cases.
+
 ## One-time case import
 
 Populate the ignored `.env.cloud.local` with the server credential, pause local

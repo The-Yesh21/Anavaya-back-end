@@ -44,8 +44,8 @@ class CloudWorkspace:
                     manager._cases.clear()
                     manager._index_cache = {"mtime": 0.0, "index": {}}
 
-    async def reply(self, send, status, detail):
-        body = json.dumps({"detail": detail}).encode()
+    async def reply(self, send, status, detail, **metadata):
+        body = json.dumps({"detail": detail, **metadata}).encode()
         await send({"type": "http.response.start", "status": status,
                     "headers": [(b"content-type", b"application/json"),
                                 (b"cache-control", b"no-store")]})
@@ -80,7 +80,9 @@ class CloudWorkspace:
             return
         path = scope["path"]
         if path == "/healthz":
-            await self.reply(send, 200 if self.ready else 503, "ready" if self.ready else "unavailable")
+            await self.reply(send, 200 if self.ready else 503, "ready" if self.ready else "unavailable",
+                             revision=os.getenv("RENDER_GIT_COMMIT", ""),
+                             api_contract={"precomputed_extractions": 1})
             return
         if local_only(path):
             await self.reply(send, 403, "This feature runs on the local Anavaya server only.")
