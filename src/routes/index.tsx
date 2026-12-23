@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Hero } from "@/components/landing/Hero";
-import { CaseFlow } from "@/components/landing/CaseFlow";
 import { ProblemBand, StatsBar } from "@/components/landing/ProblemStats";
 import { WhyItMatters } from "@/components/landing/WhyItMatters";
 import { LawyerReviews } from "@/components/landing/LawyerReviews";
@@ -174,10 +173,6 @@ function Index() {
         <Hero />
 
         {/* Semantic core sections rendered directly for SSR & crawler indexing */}
-        <div id="case-flow">
-          <CaseFlow />
-        </div>
-
         <div id="problem-band">
           <ProblemBand />
         </div>
