@@ -16,6 +16,11 @@ import { DashboardApp } from "./DashboardApp";
 import { AnavayaMark } from "./components/AnavayaMark";
 
 import { establishWorkspaceSession, getAuthClient } from "../lib/auth";
+import {
+  applyThemeToDocument,
+  persistManualTheme,
+  resolveActiveTheme,
+} from "../components/landing/ThemeToggle";
 
 const loginUrl = import.meta.env["VITE_LOGIN_PATH"] || "/login";
 const homeUrl =
@@ -24,29 +29,35 @@ const homeUrl =
     : "/landing/";
 
 function readInitialTheme(): "light" | "dark" {
-  try {
-    const attr = document.documentElement.dataset["theme"];
-    if (attr === "dark" || attr === "light") return attr;
-    const saved = localStorage.getItem("anavaya-theme");
-    if (saved === "dark" || saved === "light") return saved;
-  } catch {
-    // Default to light.
-  }
-  return "light";
+  return resolveActiveTheme();
 }
 
 function Root() {
   const [mode, setMode] = useState<"light" | "dark">(readInitialTheme);
 
   useEffect(() => {
-    document.documentElement.dataset["theme"] = mode;
-    document.documentElement.style.colorScheme = mode;
-    try {
-      localStorage.setItem("anavaya-theme", mode);
-    } catch {
-      // Non-fatal in private browsing.
-    }
+    applyThemeToDocument(mode);
   }, [mode]);
+
+  useEffect(() => {
+    function onSync() {
+      setMode(resolveActiveTheme());
+    }
+    window.addEventListener("storage", onSync);
+    window.addEventListener("focus", onSync);
+    return () => {
+      window.removeEventListener("storage", onSync);
+      window.removeEventListener("focus", onSync);
+    };
+  }, []);
+
+  function handleToggleTheme() {
+    setMode((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      persistManualTheme(next);
+      return next;
+    });
+  }
 
   const [access, setAccess] = useState("Verifying workspace access...");
   useEffect(() => {
@@ -167,7 +178,7 @@ function Root() {
         <>
           <DashboardApp
             themeMode={mode}
-            onToggleTheme={() => setMode((m) => (m === "dark" ? "light" : "dark"))}
+            onToggleTheme={handleToggleTheme}
           />
           <ToastViewport />
         </>
