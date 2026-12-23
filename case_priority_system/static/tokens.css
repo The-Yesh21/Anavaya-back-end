@@ -142,48 +142,48 @@
 :root[data-theme="dark"] {
     color-scheme: dark;
 
-    /* Surfaces — warm charcoal palette */
-    --bg-app: #1A1814;                /* deep warm charcoal page */
-    --bg-card: #242220;               /* raised cards */
-    --bg-card-hover: #2E2B28;         /* card hover */
-    --bg-well: #1E1C18;               /* recessed areas (sidebar header, tree canvas) */
+    /* Surfaces — unified warm charcoal palette */
+    --bg-app: #121110;                /* deep warm charcoal page */
+    --bg-card: #1C1A17;               /* raised cards */
+    --bg-card-hover: #26231F;         /* card hover */
+    --bg-well: #171512;               /* recessed areas (sidebar header, tree canvas) */
     --surface-color: #26231F;         /* layered card surface — never white on dark */
-    --bg-color: #201E1B;              /* recessed chips, tags & meter tracks inside dark cards */
-    --border-color-subtle: rgba(180, 160, 110, 0.14);
-    --border-color: rgba(180, 160, 110, 0.22);
-    --border-color-glow: rgba(212, 180, 90, 0.48);
-    --border-glow-gold: 0 0 18px rgba(212, 180, 90, 0.32);
-    --border-glow-high: 0 0 18px rgba(232, 93, 74, 0.32);
+    --bg-color: #1A1815;              /* recessed chips, tags & meter tracks inside dark cards */
+    --border-color-subtle: rgba(212, 170, 83, 0.14);
+    --border-color: rgba(212, 170, 83, 0.20);
+    --border-color-glow: rgba(212, 170, 83, 0.45);
+    --border-glow-gold: 0 0 18px rgba(212, 170, 83, 0.28);
+    --border-glow-high: 0 0 18px rgba(232, 93, 104, 0.28);
 
     /* Text — warm light tones */
-    --text-primary: #F0ECE3;          /* warm off-white */
-    --text-secondary: #C4BCA8;        /* muted parchment */
-    --text-muted: #8A8274;            /* dimmed */
+    --text-primary: #F0EDE7;          /* warm off-white */
+    --text-secondary: #A7A198;        /* muted neutral */
+    --text-muted: #827B70;            /* dimmed */
 
     /* Brand roles */
-    --color-primary: #D4B45A;         /* brighter gold for dark bg contrast */
-    --color-primary-dark: #C9A24B;    /* standard gold */
-    --color-primary-fg: #1A1814;      /* dark text on gold buttons */
-    --color-secondary: #E07830;       /* brighter amber */
-    --color-secondary-fg: #1A1814;
-    --color-accent: rgba(201, 162, 75, 0.18);
-    --color-accent-fg: #D4B45A;
-    --color-muted: #2A2825;
-    --color-muted-fg: #8A8274;
+    --color-primary: #D4AA53;         /* primary gold accent */
+    --color-primary-dark: #C2963D;    /* hover gold */
+    --color-primary-fg: #121110;      /* dark text on gold buttons */
+    --color-secondary: #E6A23C;       /* amber */
+    --color-secondary-fg: #121110;
+    --color-accent: rgba(212, 170, 83, 0.16);
+    --color-accent-fg: #D4AA53;
+    --color-muted: #26231F;
+    --color-muted-fg: #A7A198;
 
-    /* Priority semantics — brighter for dark bg */
-    --color-high: #E85D4A;
-    --color-high-bg: rgba(232, 93, 74, 0.14);
-    --color-high-border: rgba(232, 93, 74, 0.35);
-    --color-medium: #E8922E;
-    --color-medium-bg: rgba(232, 146, 46, 0.14);
-    --color-medium-border: rgba(232, 146, 46, 0.35);
-    --color-low: #5EA888;
-    --color-low-bg: rgba(94, 168, 136, 0.14);
-    --color-low-border: rgba(94, 168, 136, 0.35);
+    /* Priority & status semantics */
+    --color-high: #E85D68;
+    --color-high-bg: rgba(232, 93, 104, 0.14);
+    --color-high-border: rgba(232, 93, 104, 0.35);
+    --color-medium: #E6A23C;
+    --color-medium-bg: rgba(230, 162, 60, 0.14);
+    --color-medium-border: rgba(230, 162, 60, 0.35);
+    --color-low: #4BA77E;
+    --color-low-bg: rgba(75, 167, 126, 0.14);
+    --color-low-border: rgba(75, 167, 126, 0.35);
 
     /* Status & role accents */
-    --color-success: #4EBA7A;
+    --color-success: #4BA77E;
     --color-success-bg: color-mix(in srgb, var(--color-success) 14%, transparent);
     --color-success-border: color-mix(in srgb, var(--color-success) 35%, transparent);
     --color-recording: var(--color-high);

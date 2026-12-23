@@ -298,15 +298,17 @@ export async function sendCaseChatMessage(
 }
 
 export async function fetchCourtrooms(): Promise<CourtroomSession[]> {
-  try {
-    const res = await localRequest("/api/court/rooms", { cache: "no-store" });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { rooms?: CourtroomSession[] } | CourtroomSession[];
-    if (Array.isArray(data)) return data;
-    return Array.isArray(data.rooms) ? data.rooms : [];
-  } catch {
-    return [];
+  const res = await localRequest("/api/court/rooms", { cache: "no-store" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "" }));
+    throw new Error(
+      (err as { detail?: string }).detail ||
+        `Courtroom service returned HTTP ${res.status}.`
+    );
   }
+  const data = (await res.json()) as { rooms?: CourtroomSession[] } | CourtroomSession[];
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data.rooms) ? data.rooms : [];
 }
 
 export async function createCourtroomSession(payload: {

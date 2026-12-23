@@ -427,6 +427,7 @@ export interface CourtroomSession extends Record<string, unknown> {
   created_by?: string;
   case_id?: string;
   phase?: string;
+  status?: string;
   active?: boolean;
   participant_count: number;
   transcript_entries: number;
