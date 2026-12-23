@@ -10,6 +10,7 @@ import {
   WorkspaceAuthError,
 } from "../lib/auth";
 import { DASHBOARD_URL } from "../components/landing/constants";
+import { ThemeToggle } from "../components/landing/ThemeToggle";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -280,12 +281,15 @@ function LoginPage() {
         </div>
       </aside>
       <section className="flex flex-col px-6 py-6 sm:px-10 md:px-12 md:py-10">
-        <Link
-          to="/"
-          className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft size={16} aria-hidden="true" /> Back to home
-        </Link>
+        <div className="flex items-center justify-between gap-4">
+          <Link
+            to="/"
+            className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft size={16} aria-hidden="true" /> Back to home
+          </Link>
+          <ThemeToggle />
+        </div>
         <div className="mx-auto my-auto w-full max-w-sm py-9 md:py-14">
           <p className="mb-2 inline-flex items-center rounded-full border border-border bg-muted/60 px-3 py-1 font-mono text-[11px] tracking-[0.06em] text-muted-foreground">
             @{ALLOWED_WORKSPACE_DOMAIN} SSO
