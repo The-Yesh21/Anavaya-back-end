@@ -166,6 +166,27 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
 
   const [courtrooms, setCourtrooms] = useState<CourtroomSession[]>([]);
   const [isLoadingRooms, setIsLoadingRooms] = useState(false);
+  const [courtroomState, setCourtroomState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [courtroomError, setCourtroomError] = useState<string | null>(null);
+  const [authDisplayName, setAuthDisplayName] = useState<string>("");
+  const refreshingRoomsRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      void getAuthClient().auth.getSession().then(({ data }) => {
+        const meta = data.session?.user?.user_metadata;
+        const name =
+          typeof meta?.["full_name"] === "string"
+            ? meta["full_name"].trim()
+            : typeof meta?.["name"] === "string"
+              ? meta["name"].trim()
+              : "";
+        if (name) setAuthDisplayName(name);
+      });
+    } catch {
+      // Non-fatal if auth client is unavailable.
+    }
+  }, []);
 
   const [fallbackPrecedents, setFallbackPrecedents] = useState<DelayPrecedent[]>([]);
   const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
@@ -364,11 +385,24 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   }, [treeData, isLoadingTree, showToast]);
 
   const refreshCourtrooms = useCallback(async () => {
+    if (refreshingRoomsRef.current) return;
+    refreshingRoomsRef.current = true;
     setIsLoadingRooms(true);
+    setCourtroomState((prev) => (prev === "ready" ? prev : "loading"));
     try {
       const rooms = await fetchCourtrooms();
       setCourtrooms(rooms);
+      setCourtroomError(null);
+      setCourtroomState("ready");
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Courtroom service is currently unreachable.";
+      setCourtroomError(msg);
+      setCourtroomState("error");
     } finally {
+      refreshingRoomsRef.current = false;
       setIsLoadingRooms(false);
     }
   }, []);
@@ -1348,8 +1382,13 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
             ) : (
               <CourtroomTab
                 cases={registryCases}
+                activeCase={hasSelectedCase ? activeCase : null}
+                defaultHostName={authDisplayName}
                 sessions={courtrooms}
-                isLoading={isLoadingRooms}
+                isLoading={isLoadingRooms && courtroomState === "loading"}
+                isRefreshing={isLoadingRooms}
+                serviceState={courtroomState}
+                serviceError={courtroomError}
                 onRefresh={refreshCourtrooms}
                 systemStatus={systemStatus}
                 onStatusUpdated={setSystemStatus}
