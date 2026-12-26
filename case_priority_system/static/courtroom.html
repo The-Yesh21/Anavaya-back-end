@@ -381,7 +381,7 @@
                         <div class="rail-head">
                             <button class="rail-toggle" id="face-toggle" type="button" aria-expanded="true" aria-controls="face-body">
                                 <i data-lucide="scan-face"></i>
-                                <span class="rail-title">Face &amp; Expression</span>
+                                <span class="rail-title">Chakshu AI 2.0</span>
                                 <i data-lucide="chevron-down" class="rail-chevron"></i>
                             </button>
                             <small id="face-input-mode"></small>
@@ -389,13 +389,14 @@
                         </div>
                         <div class="panel-collapse face-body" id="face-body">
                             <label class="face-source-field" title="Which camera feed to analyze">
-                                <span>Analyze</span>
+                                <span>Camera source</span>
                                 <select id="face-source" aria-describedby="face-source-help">
                                     <option value="self">My camera</option>
                                 </select>
                             </label>
-                            <p id="face-source-help" class="face-source-status">Choose a camera, then select Start Analysis. The source label shows whether measurements come from the phone before streaming or from the received video.</p>
+                            <p id="face-source-help" class="face-source-status">Select a feed and click Start Analysis. Only observable facial movements and geometry are recorded.</p>
                             <p id="face-source-status" class="face-source-status" hidden></p>
+
                             <div class="face-video-wrap mirror">
                                 <video id="face-video" autoplay playsinline muted></video>
                                 <canvas id="face-overlay"></canvas>
@@ -404,43 +405,101 @@
                                     <span>Feed off</span>
                                 </div>
                             </div>
-                            <div class="face-metrics">
-                                <div class="fm"><span class="fm-label">Visible expression</span><strong id="fm-expression">—</strong></div>
-                                <div class="fm"><span class="fm-label">Lips</span><strong id="fm-lips">—</strong></div>
-                                <div class="fm"><span class="fm-label">Brows</span><strong id="fm-brows">—</strong></div>
-                                <div class="fm"><span class="fm-label">Blinks</span><strong id="fm-blinks">0</strong></div>
-                                <div class="fm"><span class="fm-label">Gaze</span><strong id="fm-gaze">—</strong></div>
-                                <div class="fm"><span class="fm-label">Speaking</span><strong id="fm-speaking">—</strong></div>
-                                <div class="fm"><span class="fm-label">Tracking status</span><strong id="fm-confidence">—</strong></div>
+
+                            <!-- 3-Mode Face Mesh Switch -->
+                            <div class="chakshu-mesh-modes" role="group" aria-label="Face mesh overlay mode">
+                                <button type="button" class="chakshu-mode-btn" data-mesh-mode="full" aria-pressed="false">Full Mesh</button>
+                                <button type="button" class="chakshu-mode-btn" data-mesh-mode="contours" aria-pressed="true">Contours Only</button>
+                                <button type="button" class="chakshu-mode-btn" data-mesh-mode="hidden" aria-pressed="false">Hidden</button>
                             </div>
-                            <div class="face-emotion-spectrum" id="face-emotion-spectrum">
-                                <div class="fes-header"><span class="fes-title">Facial movements</span><span class="fes-primary" id="fes-primary-badge">Awaiting calibration</span></div>
-                                <div class="fes-bars" id="fes-bars">
-                                    <div class="fes-bar-row" data-action="smile"><span class="fes-bar-label">Smile</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="cheek_puff"><span class="fes-bar-label">Cheeks puffed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="lip_pucker"><span class="fes-bar-label">Lips pursed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="brow_raise"><span class="fes-bar-label">Brows raised</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="brow_lower"><span class="fes-bar-label">Brows lowered</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="eye_wide"><span class="fes-bar-label">Eyes widened</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="eye_squint"><span class="fes-bar-label">Eyes narrowed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="lip_press"><span class="fes-bar-label">Lips pressed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="mouth_open"><span class="fes-bar-label">Mouth open</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="mouth_frown"><span class="fes-bar-label">Lip corners lowered</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                    <div class="fes-bar-row" data-action="nose_wrinkle"><span class="fes-bar-label">Nose wrinkled</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%; background:var(--color-accent);"></div></div><span class="fes-bar-pct">—</span></div>
-                                </div>
-                            </div>
-                            <div class="face-gauge">
-                                <div class="face-gauge-track"><div id="face-gauge-fill" class="face-gauge-fill"></div></div>
-                                <div class="face-gauge-readout"><strong id="face-score">—</strong><span>Sustained movement strength</span></div>
-                            </div>
-                            <div id="face-cues" class="face-cues"></div>
+
                             <div class="face-actions">
-                                <button type="button" id="face-companion-btn" class="face-btn companion-btn" title="Show the pairing link for a second camera"><i data-lucide="smartphone"></i> Phone Camera</button>
-                                <button type="button" id="face-camera-btn" class="face-btn"><i data-lucide="video"></i> Enable Camera</button>
+                                <button type="button" id="face-companion-btn" class="face-btn companion-btn" title="Pair a phone camera for this room"><i data-lucide="smartphone"></i> Phone Cam</button>
+                                <button type="button" id="face-camera-btn" class="face-btn"><i data-lucide="video"></i> Enable Cam</button>
                                 <button type="button" id="face-start-btn" class="face-btn primary" disabled><i data-lucide="play"></i> Start Analysis</button>
                                 <button type="button" id="face-stop-btn" class="face-btn danger" disabled><i data-lucide="square"></i> Stop</button>
                             </div>
-                            <p class="face-note"><i data-lucide="info"></i> Tracks visible movements while one face is clear. The eye reference builds during quiet moments. Speech can affect mouth measurements. Facial movements alone cannot establish emotion, stress or credibility.</p>
+
+                            <!-- A. Live Observation -->
+                            <details class="chakshu-section" open>
+                                <summary class="chakshu-section-head"><span>Live Observation</span></summary>
+                                <div class="face-metrics chakshu-obs-grid">
+                                    <div class="fm"><span class="fm-label">Face detection</span><strong id="fm-expression">—</strong></div>
+                                    <div class="fm"><span class="fm-label">Tracking status</span><strong id="fm-confidence">—</strong></div>
+                                    <div class="fm"><span class="fm-label">Approx. gaze</span><strong id="fm-gaze">—</strong></div>
+                                    <div class="fm"><span class="fm-label">Head pose (Y/P/R)</span><strong id="fm-headpose">—</strong></div>
+                                    <div class="fm"><span class="fm-label">Speaking activity</span><strong id="fm-speaking">—</strong></div>
+                                    <div class="fm"><span class="fm-label">Blinks</span><strong id="fm-blinks">0</strong></div>
+                                    <div class="fm"><span class="fm-label">Lips</span><strong id="fm-lips">—</strong></div>
+                                    <div class="fm"><span class="fm-label">Brows</span><strong id="fm-brows">—</strong></div>
+                                </div>
+                                <div class="face-gauge">
+                                    <div class="face-gauge-track"><div id="face-gauge-fill" class="face-gauge-fill"></div></div>
+                                    <div class="face-gauge-readout"><strong id="face-score">—</strong><span>Sustained movement strength</span></div>
+                                </div>
+                                <div id="face-cues" class="face-cues"></div>
+                            </details>
+
+                            <!-- B. Facial Movement Analysis (52 Blendshapes Grouped) -->
+                            <details class="chakshu-section" open>
+                                <summary class="chakshu-section-head"><span>Facial Movement Analysis</span><small id="fes-primary-badge">Independent strengths</small></summary>
+                                <div class="face-emotion-spectrum chakshu-spectrum" id="face-emotion-spectrum">
+                                    <div class="fes-bars" id="fes-bars">
+                                        <div class="fes-bar-row" data-action="smile"><span class="fes-bar-label">Smile</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="cheek_puff"><span class="fes-bar-label">Cheeks puffed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="lip_pucker"><span class="fes-bar-label">Lips pursed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="brow_raise"><span class="fes-bar-label">Brows raised</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="brow_lower"><span class="fes-bar-label">Brows lowered</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="eye_wide"><span class="fes-bar-label">Eyes widened</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="eye_squint"><span class="fes-bar-label">Eyes narrowed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="lip_press"><span class="fes-bar-label">Lips pressed</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="mouth_open"><span class="fes-bar-label">Mouth open</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="mouth_frown"><span class="fes-bar-label">Lip corners lowered</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        <div class="fes-bar-row" data-action="nose_wrinkle"><span class="fes-bar-label">Nose wrinkled</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                    </div>
+                                    <div class="chakshu-bs-groups" id="chakshu-bs-groups">
+                                        <p class="chakshu-empty-line">Raw 52 blendshape coefficients appear here once tracking starts.</p>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <!-- C. Temporal Analysis -->
+                            <details class="chakshu-section" open>
+                                <summary class="chakshu-section-head"><span>Temporal Analysis</span></summary>
+                                <div class="chakshu-chart-wrap">
+                                    <canvas id="chakshu-temporal-chart" width="320" height="96" aria-label="Real-time facial movement trends"></canvas>
+                                    <div class="chakshu-chart-legend">
+                                        <span><i style="background:#4fc3d9"></i>Jaw open</span>
+                                        <span><i style="background:#d4aa53"></i>Brow raise</span>
+                                        <span><i style="background:#4ba77e"></i>Lip press</span>
+                                        <span><i style="background:#e6a23c"></i>Blink</span>
+                                    </div>
+                                </div>
+                            </details>
+
+                            <!-- D. Observation Timeline -->
+                            <details class="chakshu-section">
+                                <summary class="chakshu-section-head"><span>Observation Timeline</span></summary>
+                                <ul id="chakshu-timeline" class="chakshu-timeline" aria-live="polite">
+                                    <li class="chakshu-empty-line">No observable events recorded yet.</li>
+                                </ul>
+                            </details>
+
+                            <!-- E. Technical Diagnostics -->
+                            <details class="chakshu-section">
+                                <summary class="chakshu-section-head"><span>Technical Diagnostics</span></summary>
+                                <div class="chakshu-diag-grid">
+                                    <div><span>Inference latency</span><strong id="diag-latency">—</strong></div>
+                                    <div><span>Processing FPS</span><strong id="diag-fps">—</strong></div>
+                                    <div><span>Landmarks</span><strong id="diag-landmarks">0 / 478</strong></div>
+                                    <div><span>Blendshapes</span><strong id="diag-blendshapes">0 / 52</strong></div>
+                                    <div><span>Camera state</span><strong id="diag-camera">Standby</strong></div>
+                                    <div><span>Model delegate</span><strong id="diag-delegate">—</strong></div>
+                                    <div><span>Interruptions</span><strong id="diag-interruptions">0</strong></div>
+                                </div>
+                            </details>
+
+                            <p class="face-note"><i data-lucide="info"></i> Observational telemetry only — measures visible facial movements and geometry. Not evidence of truthfulness, emotion, stress, credibility, or guilt.</p>
                         </div>
                     </section>
                 </div>
@@ -477,14 +536,15 @@
                     <div class="companion-instructions">
                         <h4>Pair your phone</h4>
                         <ol>
-                            <li>Scan this code with the phone’s camera, or use Copy Link and open the link on the phone. A local network link needs the same Wi-Fi.</li>
-                            <li>Allow camera access and keep the phone page open with one face in view.</li>
-                            <li>On the judge’s screen, select the phone under Analyze and choose Start Analysis.</li>
+                            <li>Scan this code with your phone camera, or copy the link below. Live phone video connects directly to the active courtroom signaling host (this PC / ngrok — the deployed Vercel page does not host WebSockets).</li>
+                            <li>If ngrok displays a free-tier warning screen on your phone, tap <strong>Visit Site</strong> once to connect.</li>
+                            <li>Allow camera access and keep the phone screen awake with one face clearly visible, then choose the phone under <strong>Camera source</strong> and click <strong>Start Analysis</strong>.</li>
                         </ol>
                         <div class="companion-link-field">
                             <input type="text" id="companion-url-input" readonly>
                             <button type="button" id="companion-copy-btn" class="companion-copy-btn"><i data-lucide="copy"></i> Copy Link</button>
                         </div>
+                        <p id="companion-host-note" class="face-note" style="margin-top:8px;"></p>
                     </div>
                 </div>
             </div>
@@ -619,7 +679,7 @@
                     if (endSessionBtn && endSessionBtn.style.display !== "none") {
                         endSessionBtn.click();
                     } else if (confirm("Leave the courtroom session?")) {
-                        window.location.href = "/landing/";
+                        window.location.href = window.__anavayaDashboardUrl || "https://anavaya.runs-on.dev/dashboard";
                     }
                 }
             });
