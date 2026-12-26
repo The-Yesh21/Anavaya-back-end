@@ -44,7 +44,7 @@
          theme mirrors tokens.css. Absolute paths: this page is served at /court/{room_id}. -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/tailwind-init.js"></script>
-    <link rel="stylesheet" href="/courtroom.css?v=20261226d">
+    <link rel="stylesheet" href="/courtroom.css?v=20261226f">
     <link rel="stylesheet" href="/node-status.css">
     <script src="/node-status.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -513,38 +513,67 @@
         <div id="toast" class="toast" style="display:none;"></div>
 
         <!-- Companion Camera Pairing Modal -->
-        <div id="companion-modal" class="companion-modal-overlay" style="display:none;" aria-hidden="true">
+        <div id="companion-modal" class="companion-modal-overlay" style="display:none;" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="companion-modal-title">
             <div class="companion-modal-card">
                 <div class="companion-modal-header">
                     <div class="companion-header-text">
                         <div class="companion-badge-icon"><i data-lucide="smartphone"></i></div>
                         <div>
-                            <h3 class="companion-modal-title">Connect a phone camera</h3>
-                            <p class="companion-modal-sub">Use this when the phone is a second camera for someone already in the room.</p>
+                            <div class="companion-title-row">
+                                <h3 id="companion-modal-title" class="companion-modal-title">Connect a Phone Camera</h3>
+                                <span id="companion-room-pill" class="companion-room-pill"></span>
+                            </div>
+                            <p class="companion-modal-sub">Pair your phone as a high-definition second camera for this hearing.</p>
                         </div>
                     </div>
-                    <button type="button" id="companion-modal-close" class="companion-close-btn" aria-label="Close">&times;</button>
+                    <button type="button" id="companion-modal-close" class="companion-close-btn" aria-label="Close pairing dialog">&times;</button>
                 </div>
+
                 <div class="companion-modal-body">
-                    <div class="companion-qr-wrapper">
-                        <div id="companion-qr-code" class="companion-qr-box"></div>
-                        <div id="companion-qr-status" class="companion-qr-status">
-                            <span class="status-pulse-dot"></span>
-                            <span id="companion-status-lbl">Waiting for phone to scan...</span>
+                    <div class="companion-qr-stage">
+                        <div class="companion-qr-frame">
+                            <span class="qr-corner tl" aria-hidden="true"></span>
+                            <span class="qr-corner tr" aria-hidden="true"></span>
+                            <span class="qr-corner bl" aria-hidden="true"></span>
+                            <span class="qr-corner br" aria-hidden="true"></span>
+                            <div id="companion-qr-code" class="companion-qr-box" aria-label="Phone camera pairing QR code"></div>
+                        </div>
+                        <div id="companion-qr-status" class="companion-qr-status" role="status" aria-live="polite">
+                            <span class="status-pulse-dot" aria-hidden="true"></span>
+                            <span id="companion-status-lbl">Waiting for phone to scan…</span>
                         </div>
                     </div>
+
                     <div class="companion-instructions">
-                        <h4>Pair your phone</h4>
-                        <ol>
-                            <li>Scan this code with your phone camera, or copy the link below. Live phone video connects directly to the active courtroom signaling host (this PC / ngrok — the deployed Vercel page does not host WebSockets).</li>
-                            <li>If ngrok displays a free-tier warning screen on your phone, tap <strong>Visit Site</strong> once to connect.</li>
-                            <li>Allow camera access and keep the phone screen awake with one face clearly visible, then choose the phone under <strong>Camera source</strong> and click <strong>Start Analysis</strong>.</li>
+                        <h4>How to pair</h4>
+                        <ol class="companion-steps">
+                            <li>
+                                <span class="step-num">1</span>
+                                <span>Scan the QR code with your phone’s camera app, or copy the direct link below.</span>
+                            </li>
+                            <li>
+                                <span class="step-num">2</span>
+                                <span>If ngrok shows a warning page, tap <strong>Visit Site</strong> once, then allow camera access.</span>
+                            </li>
+                            <li>
+                                <span class="step-num">3</span>
+                                <span>Select the phone under <strong>Camera source</strong> in <strong>Chakshu AI</strong> and click <strong>Start Analysis</strong>.</span>
+                            </li>
                         </ol>
-                        <div class="companion-link-field">
-                            <input type="text" id="companion-url-input" readonly>
-                            <button type="button" id="companion-copy-btn" class="companion-copy-btn"><i data-lucide="copy"></i> Copy Link</button>
+
+                        <div class="companion-link-wrap">
+                            <label for="companion-url-input" class="companion-link-label">Direct pairing link</label>
+                            <div class="companion-link-field">
+                                <input type="text" id="companion-url-input" readonly onfocus="this.select()">
+                                <button type="button" id="companion-copy-btn" class="companion-copy-btn"><i data-lucide="copy"></i><span>Copy</span></button>
+                            </div>
                         </div>
-                        <p id="companion-host-note" class="face-note" style="margin-top:8px;"></p>
+
+                        <div class="companion-security-row">
+                            <i data-lucide="shield-check" aria-hidden="true"></i>
+                            <span>Room-scoped pairing token · 2 h expiry · Companion role only</span>
+                        </div>
+                        <p id="companion-host-note" class="companion-host-note"></p>
                     </div>
                 </div>
             </div>
@@ -555,8 +584,8 @@
     <script src="/invite.js"></script>
     <script src="/face-observations.js"></script>
 
-    <script src="/phone-face-capture.js?v=20261226d"></script>
-    <script src="/courtroom.js?v=20261226d"></script>
+    <script src="/phone-face-capture.js?v=20261226f"></script>
+    <script src="/courtroom.js?v=20261226f"></script>
     <!-- Google Meet Suite Controller: Syncs drawer, bottom bar, and stage tile enhancements -->
     <script>
     (() => {

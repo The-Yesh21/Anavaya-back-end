@@ -5176,6 +5176,8 @@
     async function openCompanionModal() {
         const modal = $("companion-modal");
         if (!modal) return;
+        const roomPill = $("companion-room-pill");
+        if (roomPill && ROOM_ID) roomPill.textContent = `Room ${ROOM_ID}`;
         const companionUrl = await getCompanionUrl();
         const input = $("companion-url-input");
         if (input) input.value = companionUrl;
@@ -5183,8 +5185,11 @@
         if (hostNote) {
             const isNgrok = /\.ngrok/i.test(window.location.hostname);
             hostNote.textContent = isNgrok
-                ? `Active signaling host: ${window.location.origin} (required for live phone WebSocket/WebRTC video; tap "Visit Site" if ngrok shows a warning on the phone).`
-                : `Active signaling host: ${window.location.origin}. Ensure your phone can reach this address over HTTPS.`;
+                ? `Signaling host: ${window.location.origin} — required for live phone WebRTC video.`
+                : `Signaling host: ${window.location.origin}. Ensure your phone can reach this HTTPS origin.`;
+        }
+        if (typeof lucide !== "undefined" && lucide.createIcons) {
+            lucide.createIcons({ root: modal });
         }
 
         const qrBox = $("companion-qr-code");
