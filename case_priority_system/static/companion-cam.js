@@ -204,9 +204,14 @@
     // =========================================================================
     // ICE CONFIG & CAMERA
     // =========================================================================
+    const pairToken = urlParams.get("pair") || "";
+    const iceQuery = pairToken
+        ? `?room=${encodeURIComponent(roomId || "courtroom")}&pair=${encodeURIComponent(pairToken)}`
+        : "";
+
     async function loadIceConfig() {
         try {
-            const res = await fetch("/api/court/turn-credentials");
+            const res = await fetch(`/api/court/turn-credentials${iceQuery}`);
             if (res.ok) {
                 const data = await res.json();
                 if (data.enabled && Array.isArray(data.iceServers) && data.iceServers.length) {
@@ -216,7 +221,7 @@
             }
         } catch (_) {}
         try {
-            const res = await fetch("/api/court/rtc-config");
+            const res = await fetch(`/api/court/rtc-config${iceQuery}`);
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data.iceServers) && data.iceServers.length) {
@@ -427,7 +432,8 @@
         }
 
         const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-        const wsUrl = `${proto}//${window.location.host}/ws/court/${state.roomId}`;
+        const pairQs = pairToken ? `?pair=${encodeURIComponent(pairToken)}` : "";
+        const wsUrl = `${proto}//${window.location.host}/ws/court/${state.roomId}${pairQs}`;
         setStatus("Connecting...", "default");
 
         const ws = new WebSocket(wsUrl);
@@ -454,11 +460,15 @@
             }
         };
 
-        ws.onclose = () => {
+        ws.onclose = (ev) => {
             if (state.ws === ws) state.ws = null;
             for (const { pc } of state.peers.values()) pc.close();
             state.peers.clear();
             resetFeedbackState();
+            if (ev && ev.code === 1008) {
+                setStatus("Pairing link expired — rescan QR", "default");
+                return;
+            }
             setStatus("Disconnected", "default");
             scheduleReconnect();
         };
