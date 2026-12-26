@@ -4123,6 +4123,29 @@
                     state.ws.send(JSON.stringify({ type: "phone_face_request", target_participant_id: face.source, session: face.sessionStartIso }));
                 }
                 if (now - face.phoneSampleAt < 1000) {
+                    // Phone sends pre-compression metrics; still draw the aligned mesh on the received video frame.
+                    if (face.meshMode !== "hidden" && video && video.readyState >= 2 && !video.paused && video.currentTime !== lastVideoTime && now - lastTs >= Math.max(FACE_INFERENCE_INTERVAL_MS, 66)) {
+                        lastVideoTime = video.currentTime;
+                        lastNewFrameAt = now;
+                        lastTs = now;
+                        try {
+                            const res = landmarker.detectForVideo(video, now);
+                            if (overlay && res.faceLandmarks?.length === 1) {
+                                const ctx = overlay.getContext("2d");
+                                const scale = Math.min(1, 960 / Math.max(video.videoWidth || 1, video.videoHeight || 1));
+                                const w = Math.max(1, Math.round((video.videoWidth || 640) * scale));
+                                const h = Math.max(1, Math.round((video.videoHeight || 360) * scale));
+                                if (overlay.width !== w || overlay.height !== h) { overlay.width = w; overlay.height = h; }
+                                if (ctx) {
+                                    ctx.clearRect(0, 0, overlay.width, overlay.height);
+                                    face.targetLandmarks = res.faceLandmarks[0];
+                                    const sm = stepSmoothLandmarks(res.faceLandmarks[0]);
+                                    if (sm) drawFaceOverlay(ctx, sm);
+                                    face.diag.landmarks = res.faceLandmarks[0].length;
+                                }
+                            }
+                        } catch (_) {}
+                    }
                     face._raf = requestAnimationFrame(loop);
                     return;
                 }
@@ -4384,11 +4407,17 @@
             face.calibrated = false;
             face.history = { lipOpen: [], lipSamples: [] };
         }
-        const out = data.visible ? ingestFaceSignals(data.signals, data.blendshapes || {})
+        const blend = data.blendshapes || {};
+        face.rawBlendshapes = blend;
+        face.diag.blendshapes = Object.keys(blend).length;
+        const out = data.visible ? ingestFaceSignals(data.signals, blend)
             : face.observer.pause(Date.now(), "Waiting for one clear face");
+        const nowPerf = performance.now();
         renderFaceLive(out);
-        if (performance.now() - face.lastCameraFeedback >= 500) {
-            face.lastCameraFeedback = performance.now();
+        updateTemporalAndTimeline(out, blend, nowPerf);
+        renderTechnicalDiagnostics(nowPerf);
+        if (nowPerf - face.lastCameraFeedback >= 500) {
+            face.lastCameraFeedback = nowPerf;
             sendAlignmentFeedback(data.visible ? {status: "tracking"} : {status: "searching", guidance: "Bring one face into view"});
         }
     }
@@ -5071,7 +5100,22 @@
 
     async function getCompanionUrl() {
         const inviteUrl = await buildInviteUrl(ROOM_ID);
-        return inviteUrl.replace(/\/court\/[^\/]+$/, `/court/${ROOM_ID}/companion`);
+        let base = inviteUrl.replace(/\/court\/[^\/]+$/, `/court/${ROOM_ID}/companion`);
+        try {
+            const res = await fetch(`/api/court/rooms/${encodeURIComponent(ROOM_ID)}/companion-token`, {
+                method: "POST",
+                cache: "no-store",
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.token) {
+                    base += `?pair=${encodeURIComponent(data.token)}`;
+                }
+            }
+        } catch (err) {
+            console.warn("Could not issue companion pairing token:", err);
+        }
+        return base;
     }
 
     function updateDeviceBannerUI() {
@@ -5148,11 +5192,11 @@
             qrBox.innerHTML = "";
             new window.QRCode(qrBox, {
                 text: companionUrl,
-                width: 160,
-                height: 160,
+                width: 200,
+                height: 200,
                 colorDark: "#000000",
                 colorLight: "#ffffff",
-                correctLevel: window.QRCode.CorrectLevel.M
+                correctLevel: window.QRCode.CorrectLevel.L
             });
         }
 
