@@ -181,6 +181,7 @@ window.addEventListener('message', async event => {
     const response = await fetch('/api/auth/session', { method: 'POST', redirect: 'error',
       headers: { Authorization: 'Bearer ' + event.data.token } });
     if (!response.ok) throw new Error('Sign-in was not accepted by the local server.');
+    try { sessionStorage.setItem('anavaya-return-origin', config.parent); } catch {}
     window.opener = null;
     location.replace(config.next);
   } catch { status.textContent = 'Local sign-in failed. Return to your dashboard and reconnect the local server.'; }
