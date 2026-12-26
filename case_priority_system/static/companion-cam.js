@@ -32,6 +32,14 @@
     const resTag = document.getElementById("resolution-tag");
     const permCard = document.getElementById("permission-card");
     const grantBtn = document.getElementById("grant-btn");
+    const endStreamBtn = document.getElementById("end-stream-btn");
+    const endedCard = document.getElementById("ended-card");
+    const resumeStreamBtn = document.getElementById("resume-stream-btn");
+    const liveChip = document.getElementById("live-chip");
+    const roomMetaLabel = document.getElementById("room-meta-label");
+    if (roomMetaLabel && roomId) {
+        roomMetaLabel.textContent = `Room ${roomId}`;
+    }
 
     const FEEDBACK_STALE_MS = 2200;
     const VIDEO_MAX_BITRATE = 3500000; // 3.5 Mbps for crisp 60 FPS 468-point face mesh clarity
@@ -62,7 +70,8 @@
 
         // Hardware Controls State
         torchActive: false,
-        torchSupported: false
+        torchSupported: false,
+        endedByUser: false
     };
 
     const phoneCapture = window.ChakshuCapture.bindPhone(() => state.localStream, () => state.ws);
@@ -71,6 +80,9 @@
         if (!statusText || !statusBadge) return;
         statusText.textContent = text;
         statusBadge.className = "status-pill " + type;
+        if (liveChip) {
+            liveChip.hidden = type !== "streaming";
+        }
     }
 
     // =========================================================================
@@ -469,6 +481,10 @@
                 setStatus("Pairing link expired — rescan QR", "default");
                 return;
             }
+            if (state.endedByUser) {
+                setStatus("Stream ended", "ended");
+                return;
+            }
             setStatus("Disconnected", "default");
             scheduleReconnect();
         };
@@ -675,14 +691,75 @@
         footerVoiceBtn.addEventListener("click", toggleVoiceGuide);
     }
 
+    function endStream() {
+        state.endedByUser = true;
+        clearTimeout(state.feedbackTimer);
+        if (state.voiceEnabled && canSpeak) window.speechSynthesis.cancel();
+        if (state.reconnectTimer) {
+            clearTimeout(state.reconnectTimer);
+            state.reconnectTimer = null;
+        }
+        const trackingCb = document.getElementById("phone-tracking");
+        if (trackingCb && trackingCb.checked) {
+            trackingCb.checked = false;
+            trackingCb.dispatchEvent(new Event("change"));
+        }
+        if (state.ws) {
+            const ws = state.ws;
+            ws.onclose = null;
+            try {
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: "leave" }));
+                }
+                ws.close();
+            } catch (_) {}
+            state.ws = null;
+        }
+        for (const { pc } of state.peers.values()) {
+            try { pc.close(); } catch (_) {}
+        }
+        state.peers.clear();
+        if (state.localStream) {
+            state.localStream.getTracks().forEach(t => t.stop());
+            state.localStream = null;
+        }
+        if (videoEl) videoEl.srcObject = null;
+        if (resTag) resTag.textContent = "";
+        setStatus("Stream ended", "ended");
+        if (endedCard) endedCard.classList.add("active");
+    }
+
+    async function resumeStream() {
+        state.endedByUser = false;
+        state.reconnectAttempt = 0;
+        if (endedCard) endedCard.classList.remove("active");
+        setStatus("Reconnecting…", "default");
+        await initCamera();
+    }
+
+    if (endStreamBtn) {
+        endStreamBtn.addEventListener("click", () => {
+            if (confirm("End the phone camera stream and turn off your camera?")) {
+                endStream();
+            }
+        });
+    }
+
+    if (resumeStreamBtn) {
+        resumeStreamBtn.addEventListener("click", () => {
+            void resumeStream();
+        });
+    }
+
     if (grantBtn) {
         grantBtn.addEventListener("click", () => {
-            initCamera();
+            void resumeStream();
         });
     }
 
 
     window.addEventListener("online", () => {
+        if (state.endedByUser) return;
         if (!state.ws || state.ws.readyState === WebSocket.CLOSED) {
             state.reconnectAttempt = 0;
             connectSignaling();
@@ -690,6 +767,7 @@
     });
 
     document.addEventListener("visibilitychange", () => {
+        if (state.endedByUser) return;
         if (document.visibilityState === "visible") {
             const track = state.localStream?.getVideoTracks?.()[0];
             if (!track || track.readyState === "ended") {
