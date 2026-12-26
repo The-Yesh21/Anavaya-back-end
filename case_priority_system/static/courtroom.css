@@ -1546,7 +1546,10 @@ body::before {
 /* Camera stream wrapper with subtle cyber HUD accents */
 .face-video-wrap {
     position: relative;
+    flex-shrink: 0;
+    width: 100%;
     aspect-ratio: 16 / 9;
+    min-height: 196px;
     border-radius: 12px;
     overflow: hidden;
     background: #121110;
@@ -2696,7 +2699,7 @@ body::before {
 
 .toast {
     position: fixed;
-    bottom: 24px;
+    bottom: 94px;
     left: 50%;
     transform: translateX(-50%) translateY(20px);
     background: var(--text-primary);
@@ -3507,6 +3510,46 @@ body::before {
     color: var(--text-primary);
 }
 
+/* Fix drawer flex collapse & eliminate horizontal tab scrollbar */
+.drawer-tabs-nav {
+    gap: 4px !important;
+    padding: 8px 10px !important;
+    overflow-x: hidden !important;
+}
+.drawer-tab-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 6px 7px !important;
+    font-size: 11px !important;
+    white-space: nowrap;
+    min-width: 0;
+}
+#face-analysis.active-drawer-panel {
+    display: flex !important;
+    flex-direction: column;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-bottom: 24px;
+}
+#face-analysis .rail-head {
+    flex: 0 0 auto;
+}
+#face-analysis .face-body {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+}
+#face-analysis .face-body > * {
+    flex-shrink: 0 !important;
+}
+#face-analysis .chakshu-section {
+    flex: 0 0 auto !important;
+}
+
 .face-body,
 .drawer-content,
 .drawer-section {
@@ -3514,9 +3557,22 @@ body::before {
     min-width: 0;
 }
 
+.companion-qr-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    border-radius: 12px;
+    background: #ffffff;
+}
+.companion-qr-box img,
+.companion-qr-box canvas {
+    display: block;
+}
+
 @media (min-width: 1024px) {
     .court-side-drawer:not(.drawer-closed) {
-        width: 390px !important;
-        max-width: 390px !important;
+        width: 404px !important;
+        max-width: 404px !important;
     }
 }
