@@ -114,6 +114,8 @@
         return libraryPromise;
     }
 
+    let activeDelegate = "unknown";
+
     async function createLandmarker() {
         await ensureFacePipeLibs();
         let fileset;
@@ -133,7 +135,7 @@
             let lastErr = null;
             for (const path of modelPaths) {
                 try {
-                    return await Vision.FaceLandmarker.createFromOptions(fileset, {
+                    const model = await Vision.FaceLandmarker.createFromOptions(fileset, {
                         baseOptions: {
                             modelAssetPath: path,
                             delegate,
@@ -144,8 +146,10 @@
                         minFacePresenceConfidence: 0.5,
                         minTrackingConfidence: 0.5,
                         outputFaceBlendshapes: true,
-                        outputFacialTransformationMatrixes: false,
+                        outputFacialTransformationMatrixes: true,
                     });
+                    activeDelegate = delegate;
+                    return model;
                 } catch (e) {
                     lastErr = e;
                     console.warn(`FaceLandmarker createFromOptions failed with path ${path}:`, e);
@@ -257,5 +261,5 @@
         return {request};
     }
 
-    window.ChakshuCapture = { FACE_LANDMARKS, extractFaceSignals, extractFaceBlendshapes, ensureFacePipeLibs, createLandmarker, bindPhone };
+    window.ChakshuCapture = { FACE_LANDMARKS, extractFaceSignals, extractFaceBlendshapes, ensureFacePipeLibs, createLandmarker, getDelegate: () => activeDelegate, bindPhone };
 })();
