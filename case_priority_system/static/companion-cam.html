@@ -3,100 +3,502 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#151715">
-    <title>Chakshu · Phone camera</title>
+    <meta name="theme-color" content="#121110">
+    <title>Anavaya · Chakshu Mobile Camera</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #151715; color: #faf9f2; font: 1rem/1.4 "DM Sans", system-ui, sans-serif; }
+        :root {
+            color-scheme: dark;
+            --bg: #121110;
+            --surface: #1c1a17;
+            --elevated: #26231f;
+            --gold: #d4aa53;
+            --gold-soft: rgba(212, 170, 83, 0.14);
+            --cyan: #4fc3d9;
+            --text: #f0ede7;
+            --muted: #a7a198;
+            --border: rgba(212, 170, 83, 0.2);
+            --border-subtle: rgba(240, 237, 231, 0.1);
+            --ok: #4ba77e;
+            --warn: #e6a23c;
+            --danger: #e85d68;
+            --danger-soft: rgba(232, 93, 104, 0.14);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Inter", system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+
         #app-root {
-            height: 100vh; height: 100dvh; display: grid;
-            grid-template-rows: auto minmax(7rem, 1fr) auto;
-            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            height: 100vh;
+            height: 100dvh;
+            display: grid;
+            grid-template-rows: auto minmax(11rem, 1fr) auto;
+            padding:
+                env(safe-area-inset-top)
+                env(safe-area-inset-right)
+                env(safe-area-inset-bottom)
+                env(safe-area-inset-left);
+            background: var(--bg);
         }
-        header, footer { padding: 12px clamp(14px, 4vw, 28px); }
-        header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-        h1 { margin: 0; font: 500 1.25rem Georgia, serif; }
-        .status-pill { display: inline-flex; align-items: center; gap: 7px; font-size: .8rem; color: #dedfd5; }
-        .status-pill::before, .guidance-banner::before {
-            content: ""; width: 7px; height: 7px; border-radius: 50%; background: #a8aca3; flex: none;
+
+        /* Header */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 16px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border-subtle);
+            z-index: 5;
         }
-        .online::before, .streaming::before, .optimal::before { background: #91d7ac; }
-        .searching::before { background: #e9c47e; }
-        main { position: relative; min-height: 0; background: #080908; }
-        video { width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); display: block; }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .brand-mark {
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            flex: none;
+            border-radius: 10px;
+            background: var(--gold-soft);
+            border: 1px solid var(--border);
+            color: var(--gold);
+        }
+        .brand-copy {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        h1 {
+            margin: 0;
+            font-family: "Source Serif 4", Georgia, serif;
+            font-size: 1.08rem;
+            font-weight: 600;
+            line-height: 1.2;
+            letter-spacing: -0.01em;
+            color: var(--text);
+        }
+        .room-meta {
+            font-size: 0.72rem;
+            color: var(--muted);
+            font-variant-numeric: tabular-nums;
+            margin-top: 1px;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-subtle);
+            background: var(--elevated);
+            font-size: 0.73rem;
+            font-weight: 500;
+            color: var(--muted);
+            white-space: nowrap;
+            max-width: 48vw;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .status-pill::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            flex: none;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+        .status-pill.online,
+        .status-pill.streaming {
+            color: var(--text);
+            border-color: rgba(75, 167, 126, 0.42);
+            background: rgba(75, 167, 126, 0.12);
+        }
+        .status-pill.online::before,
+        .status-pill.streaming::before {
+            background: var(--ok);
+        }
+        .status-pill.ended {
+            color: var(--danger);
+            border-color: rgba(232, 93, 104, 0.4);
+            background: var(--danger-soft);
+        }
+        .status-pill.ended::before {
+            background: var(--danger);
+        }
+
+        /* Camera Viewport */
+        main {
+            position: relative;
+            min-height: 0;
+            background: #0a0908;
+            overflow: hidden;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            display: block;
+            background: #0a0908;
+        }
         video.rear { transform: none; }
+
+        /* Restrained framing reticle */
+        .frame-guide {
+            position: absolute;
+            inset: 14% 16%;
+            pointer-events: none;
+            opacity: 0.65;
+        }
+        .frame-guide::before,
+        .frame-guide::after,
+        .frame-guide span::before,
+        .frame-guide span::after {
+            content: "";
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            border-color: rgba(212, 170, 83, 0.72);
+            border-style: solid;
+        }
+        .frame-guide::before { top: 0; left: 0; border-width: 2px 0 0 2px; border-top-left-radius: 10px; }
+        .frame-guide::after { top: 0; right: 0; border-width: 2px 2px 0 0; border-top-right-radius: 10px; }
+        .frame-guide span::before { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-bottom-left-radius: 10px; }
+        .frame-guide span::after { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-bottom-right-radius: 10px; }
+
+        #live-chip {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 9px;
+            border-radius: 6px;
+            background: rgba(18, 17, 16, 0.78);
+            border: 1px solid rgba(240, 237, 231, 0.14);
+            backdrop-filter: blur(8px);
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text);
+        }
+        #live-chip i {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--danger);
+        }
+        #live-chip[hidden] { display: none; }
+
         #resolution-tag {
-            position: absolute; right: 10px; bottom: 8px; padding: 3px 7px;
-            background: #101210df; color: #dedfd5; border-radius: 4px; font-size: .68rem;
+            position: absolute;
+            right: 12px;
+            bottom: 12px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(18, 17, 16, 0.78);
+            border: 1px solid rgba(240, 237, 231, 0.14);
+            backdrop-filter: blur(8px);
+            color: var(--text);
+            font-size: 0.7rem;
+            font-variant-numeric: tabular-nums;
         }
         #resolution-tag:empty { display: none; }
-        footer { display: grid; gap: 10px; }
-        .guidance-banner { display: flex; align-items: center; gap: 9px; min-height: 1.6em; font-size: .94rem; }
-        footer details { font-size: .85rem; color: #dedfd5; }
-        footer summary { cursor: pointer; padding-block: 5px; }
-        footer details p { max-width: 52ch; margin: .4em 0; }
-        footer { overflow-y: auto; }
-        .cam-controls { display: flex; gap: 8px; }
+
+        /* Control Dock */
+        footer {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px 16px 14px;
+            background: var(--surface);
+            border-top: 1px solid var(--border-subtle);
+            max-height: 44dvh;
+            overflow-y: auto;
+            z-index: 5;
+        }
+
+        .guidance-banner {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--elevated);
+            font-size: 0.86rem;
+            font-weight: 500;
+            color: var(--text);
+        }
+        .guidance-banner::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            flex: none;
+            border-radius: 50%;
+            background: var(--muted);
+        }
+        .guidance-banner.optimal {
+            border-color: rgba(75, 167, 126, 0.42);
+            background: rgba(75, 167, 126, 0.12);
+        }
+        .guidance-banner.optimal::before { background: var(--ok); }
+        .guidance-banner.searching {
+            border-color: rgba(230, 162, 60, 0.45);
+            background: rgba(230, 162, 60, 0.12);
+        }
+        .guidance-banner.searching::before { background: var(--warn); }
+
+        #phone-tracking-control {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: var(--elevated);
+            font-size: 0.84rem;
+            font-weight: 500;
+            color: var(--text);
+            cursor: pointer;
+        }
+        #phone-tracking-control input {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--gold);
+            flex: none;
+        }
+
+        .cam-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+            gap: 8px;
+        }
         button {
-            min-height: 46px; padding: 8px 12px; border: 1px solid #52564d; border-radius: 10px;
-            background: #272a26; color: inherit; line-height: 1.2; font-family: inherit;
-            font-size: .88rem; font-weight: 600; cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-height: 48px;
+            padding: 10px 12px;
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            background: var(--elevated);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
         }
-        .btn-ctrl { flex: 1; align-items: center; justify-content: center; }
+        button:active { transform: scale(0.98); }
+        button svg { width: 17px; height: 17px; flex: none; }
         #torch-btn { display: none; }
-        button[aria-pressed="true"], #grant-btn { background: #e9d6a9; color: #23251d; }
-        button:disabled { color: #b8bcb1; cursor: default; }
-        button:focus-visible { outline: 3px solid #e9d6a9; outline-offset: 2px; }
-        #permission-card {
-            display: none; position: fixed; inset: 0; padding: 20px; overflow: auto;
-            background: #151715; flex-direction: column; align-items: center; text-align: center;
+        button[aria-pressed="true"] {
+            background: var(--gold-soft);
+            border-color: rgba(212, 170, 83, 0.55);
+            color: var(--gold);
         }
-        #permission-card.active { display: flex; }
-        #permission-card h2 { margin: auto 0 0; font: 500 1.7rem Georgia, serif; }
-        #permission-card p { max-width: 32ch; color: #c7c9be; }
-        #grant-btn { margin-bottom: auto; }
+        button:disabled { opacity: 0.45; cursor: default; }
+        button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+        .btn-end {
+            grid-column: 1 / -1;
+            background: var(--danger-soft);
+            border-color: rgba(232, 93, 104, 0.45);
+            color: #ff9aa2;
+        }
+        .btn-end:hover {
+            background: rgba(232, 93, 104, 0.22);
+        }
+
+        .btn-primary {
+            background: var(--gold);
+            border-color: var(--gold);
+            color: #121110;
+            min-width: 190px;
+        }
+
+        details {
+            font-size: 0.78rem;
+            color: var(--muted);
+        }
+        summary {
+            cursor: pointer;
+            padding: 4px 2px;
+            font-weight: 500;
+            color: var(--muted);
+        }
+        details p {
+            margin: 6px 0 0;
+            line-height: 1.45;
+            max-width: 54ch;
+        }
+
+        /* Permission & Ended Full Overlays */
+        .overlay-card {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            padding: 28px 22px;
+            background: rgba(18, 17, 16, 0.96);
+            backdrop-filter: blur(12px);
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 14px;
+        }
+        .overlay-card.active { display: flex; }
+        .overlay-icon {
+            display: grid;
+            place-items: center;
+            width: 54px;
+            height: 54px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: var(--gold-soft);
+            color: var(--gold);
+        }
+        .overlay-card h2 {
+            margin: 0;
+            font-family: "Source Serif 4", Georgia, serif;
+            font-size: 1.55rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .overlay-card p {
+            margin: 0;
+            max-width: 34ch;
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+        .overlay-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 6px;
+        }
+
         @media (orientation: landscape) and (max-height: 540px) {
-            #app-root { grid-template-columns: minmax(0, 1fr) minmax(150px, 28%); grid-template-rows: auto 1fr; }
+            #app-root {
+                grid-template-columns: minmax(0, 1fr) minmax(240px, 34%);
+                grid-template-rows: auto 1fr;
+            }
             main { grid-column: 1; grid-row: 1 / 3; }
-            header, footer { grid-column: 2; flex-wrap: wrap; padding: 8px 12px; }
-            footer { align-content: center; }
-            .cam-controls { flex-direction: column; }
+            header { grid-column: 2; }
+            footer { grid-column: 2; max-height: none; }
         }
     </style>
 </head>
 <body>
     <div id="app-root">
         <header>
-            <h1>Chakshu camera</h1>
-            <span id="status-badge" class="status-pill" role="status"><span id="status-text">Starting camera…</span></span>
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3v18"/><path d="M5 7h14"/><path d="M6 7l-3 7h6l-3-7Z"/><path d="M18 7l-3 7h6l-3-7Z"/><path d="M8 21h8"/>
+                    </svg>
+                </span>
+                <div class="brand-copy">
+                    <h1>Chakshu Camera</h1>
+                    <span class="room-meta" id="room-meta-label">Connecting…</span>
+                </div>
+            </div>
+            <span id="status-badge" class="status-pill" role="status"><span id="status-text">Starting…</span></span>
         </header>
+
         <main aria-label="Camera preview">
             <video id="mobile-video" autoplay playsinline muted></video>
+            <div class="frame-guide" aria-hidden="true"><span></span></div>
+            <span id="live-chip" hidden><i></i>Live</span>
             <span id="resolution-tag"></span>
         </main>
+
         <footer>
-            <div id="guidance-banner" class="guidance-banner waiting" role="status"><span id="guidance-text">Waiting for framing feedback</span></div>
-            <label id="phone-tracking-control"><input type="checkbox" id="phone-tracking"> Use phone camera for tracking</label>
-            <details>
-                <summary>How to use this camera</summary>
-                <p>Keep this page open and frame one face with both eyes visible. The judge selects this camera and starts analysis from the courtroom.</p>
-                <p>Enable phone tracking to measure facial movement before video compression. Turn on Voice for spoken framing tips.</p>
-            </details>
-            <div class="cam-controls">
-                <button type="button" id="flip-cam-btn" class="btn-ctrl">Flip camera</button>
-                <button type="button" id="torch-btn" class="btn-ctrl" aria-pressed="false"><span id="torch-label">Torch off</span></button>
-                <button type="button" id="footer-voice-btn" class="btn-ctrl" aria-label="Voice guidance" aria-pressed="false"><span id="footer-voice-label">Voice off</span></button>
+            <div id="guidance-banner" class="guidance-banner waiting" role="status">
+                <span id="guidance-text">Waiting for framing feedback</span>
             </div>
+
+            <label id="phone-tracking-control">
+                <span>Track facial movement on phone</span>
+                <input type="checkbox" id="phone-tracking">
+            </label>
+
+            <div class="cam-controls">
+                <button type="button" id="flip-cam-btn" class="btn-ctrl" aria-label="Flip camera">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+                    <span>Flip</span>
+                </button>
+                <button type="button" id="torch-btn" class="btn-ctrl" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m14 4 6 6"/><path d="m5 15 4 4"/></svg>
+                    <span id="torch-label">Torch</span>
+                </button>
+                <button type="button" id="footer-voice-btn" class="btn-ctrl" aria-label="Voice guidance" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                    <span id="footer-voice-label">Voice off</span>
+                </button>
+                <button type="button" id="end-stream-btn" class="btn-end" aria-label="End camera stream">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.7 13.3a16 16 0 0 0 3.4 2.6"/><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M15.4 13.5 18 16l2.5-2.5"/><path d="M6 16l2.5-2.5"/></svg>
+                    <span>End stream</span>
+                </button>
+            </div>
+
+            <details>
+                <summary>Setup tips</summary>
+                <p>Keep this screen awake with one face centered inside the gold frame. Enabling on-phone tracking captures facial movements before video compression. Tap <strong>End stream</strong> anytime to stop sharing and turn off your camera.</p>
+            </details>
         </footer>
-        <section id="permission-card" aria-labelledby="permission-heading">
+
+        <!-- Camera Permission / Error Card -->
+        <section id="permission-card" class="overlay-card" aria-labelledby="permission-heading">
+            <span class="overlay-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </span>
             <h2 id="permission-heading">Camera unavailable</h2>
-            <p>Allow camera access in your browser and try again.</p>
-            <button type="button" id="grant-btn">Try camera again</button>
+            <p>Allow camera access in your browser settings, close any other app using the camera, and tap retry.</p>
+            <div class="overlay-actions">
+                <button type="button" id="grant-btn" class="btn-primary">Try camera again</button>
+            </div>
+        </section>
+
+        <!-- Stream Ended Card -->
+        <section id="ended-card" class="overlay-card" aria-labelledby="ended-heading">
+            <span class="overlay-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </span>
+            <h2 id="ended-heading">Stream ended</h2>
+            <p>Your phone camera is turned off and disconnected from the courtroom. You can close this tab or reconnect below.</p>
+            <div class="overlay-actions">
+                <button type="button" id="resume-stream-btn" class="btn-primary">Reconnect camera</button>
+            </div>
         </section>
     </div>
+
     <script src="/face-observations.js"></script>
-    <script src="/phone-face-capture.js?v=20261226d"></script>
-    <script src="/companion-cam.js?v=20261226d"></script>
+    <script src="/phone-face-capture.js?v=20261226e"></script>
+    <script src="/companion-cam.js?v=20261226e"></script>
 </body>
 </html>
