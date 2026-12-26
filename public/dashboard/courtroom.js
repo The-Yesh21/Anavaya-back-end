@@ -3165,8 +3165,39 @@
         }, 1000);
     }
 
-    // Close this tab and hand focus back to the dashboard tab that opened the
-    // trial (script-opened tabs may self-close); otherwise just navigate there.
+    const DEPLOYED_APP_ORIGIN = "https://anavaya.runs-on.dev";
+    const ALLOWED_RETURN_ORIGINS = new Set([
+        "https://anavaya.runs-on.dev",
+        "https://app-lyart-one-58.vercel.app",
+    ]);
+
+    function getDashboardReturnUrl() {
+        try {
+            const saved = sessionStorage.getItem("anavaya-return-origin");
+            if (saved && ALLOWED_RETURN_ORIGINS.has(saved)) {
+                return saved + "/dashboard";
+            }
+        } catch (_) {}
+        if (/\.ngrok/i.test(window.location.hostname)) {
+            return DEPLOYED_APP_ORIGIN + "/dashboard";
+        }
+        return "/";
+    }
+
+    function applyDashboardReturnLinks() {
+        const target = getDashboardReturnUrl();
+        window.__anavayaDashboardUrl = target;
+        ["join-back-link", "ended-exit-btn"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.setAttribute("href", target);
+        });
+        document.querySelectorAll('a.ghost-btn[href="/"]').forEach(el => {
+            el.setAttribute("href", target);
+        });
+    }
+    applyDashboardReturnLinks();
+
+    // Close this tab and hand focus back to the deployed dashboard (never back to ngrok).
     function returnToDashboard() {
         try {
             if (window.opener && !window.opener.closed) {
@@ -3175,7 +3206,7 @@
                 return;
             }
         } catch (_) {}
-        window.location.href = "/";
+        window.location.href = getDashboardReturnUrl();
     }
 
     // Ask the server whether whisper is installed. When it isn't, Hold to Talk
@@ -3590,6 +3621,24 @@
         meter: null,                // { ctx, analyser, buf, source } for self mic level
         remoteMeter: null,          // { ctx, analyser, buf, stream } for remote feed level
         sessionStartIso: "",
+        meshMode: "contours",       // "full" | "contours" | "hidden"
+        headPose: null,             // { yaw, pitch, roll } degrees from facialTransformationMatrixes
+        rawBlendshapes: {},         // latest real 52 MediaPipe blendshapes
+        temporal: [],               // ring buffer: { jaw, brow, lip, blink }
+        timeline: [],               // timestamped observable events
+        _timelineCooldowns: {},
+        _wasTracking: false,
+        _lastGazeLabel: "",
+        _lastPoseBucket: "",
+        _lastChartDrawAt: 0,
+        _lastDiagDrawAt: 0,
+        diag: {
+            latencyMs: null,
+            fpsTimes: [],
+            landmarks: 0,
+            blendshapes: 0,
+            interruptions: 0,
+        },
     };
 
     const phoneCapture = window.ChakshuCapture.bindPhone(
@@ -3730,6 +3779,28 @@
         if (camBtn) camBtn.addEventListener("click", enableFaceCamera);
         const compBtn = faceEl("face-companion-btn");
         if (compBtn) compBtn.addEventListener("click", openCompanionModal);
+        document.querySelectorAll("[data-mesh-mode]").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const next = btn.dataset.meshMode;
+                if (next !== "full" && next !== "contours" && next !== "hidden") return;
+                face.meshMode = next;
+                document.querySelectorAll("[data-mesh-mode]").forEach(b => {
+                    b.setAttribute("aria-pressed", String(b.dataset.meshMode === next));
+                });
+                const overlay = faceEl("face-overlay");
+                if (overlay) {
+                    const ctx = overlay.getContext("2d");
+                    if (ctx) {
+                        ctx.clearRect(0, 0, overlay.width, overlay.height);
+                        if (next !== "hidden" && face.analyzing && face.smoothLandmarks) {
+                            drawFaceOverlay(ctx, face.smoothLandmarks);
+                        }
+                    }
+                }
+                const stageMesh = faceEl("stage-face-mesh");
+                if (stageMesh && next === "hidden") stageMesh.hidden = true;
+            });
+        });
         const startBtn = faceEl("face-start-btn");
         if (startBtn) startBtn.addEventListener("click", startFaceAnalysis);
         const stopBtn = faceEl("face-stop-btn");
@@ -4065,7 +4136,15 @@
                     lastTs = now;
                     ranInference = true;
                     try {
-                        onFaceMeshResults(landmarker.detectForVideo(video, now));
+                        const inferT0 = performance.now();
+                        const results = landmarker.detectForVideo(video, now);
+                        const inferT1 = performance.now();
+                        face.diag.latencyMs = inferT1 - inferT0;
+                        face.diag.fpsTimes.push(inferT1);
+                        while (face.diag.fpsTimes.length && face.diag.fpsTimes[0] < inferT1 - 1500) {
+                            face.diag.fpsTimes.shift();
+                        }
+                        onFaceMeshResults(results);
                     } catch (e) {
                         console.error("Face landmark inference failed:", e);
                         face.activeCues.clear();
@@ -4334,6 +4413,14 @@
         const faces = results.faceLandmarks || [];
         if (faces.length !== 1 || !window.AnavayaFaceObservations.usableLandmarks(faces[0])) {
             const out = (face.observer || (face.observer = new window.AnavayaFaceObservations.Engine())).pause(Date.now(), faces.length > 1 ? "Multiple faces in frame" : "Tracking paused");
+            if (face._wasTracking) {
+                face._wasTracking = false;
+                face.diag.interruptions += 1;
+                pushTimelineEvent(faces.length > 1 ? "Multiple faces detected — tracking paused" : "Tracking interrupted — face not clear", "interrupt", 2500);
+            }
+            face.diag.landmarks = faces.length ? faces[0].length : 0;
+            face.diag.blendshapes = 0;
+            face.headPose = null;
             face.history = { lipOpen: [], lipSamples: [] };
             face.activeCues.clear();
             face.calibrated = false;
@@ -4341,8 +4428,8 @@
             face.targetLandmarks = null;
             face.smoothLandmarks = null;
 
-
             renderFaceLive(out);
+            renderTechnicalDiagnostics();
             const now = performance.now();
             face.missingSince ??= now;
             if (now - face.missingSince >= 1500 && now - face.lastCameraFeedback >= 500) {
@@ -4355,6 +4442,10 @@
         }
 
         const rawLm = faces[0];
+        if (!face._wasTracking) {
+            face._wasTracking = true;
+            pushTimelineEvent("Face tracking initiated", "start", 2000);
+        }
         face.targetLandmarks = rawLm;
         if (!face.smoothLandmarks || face.smoothLandmarks.length !== rawLm.length) {
             face.smoothLandmarks = rawLm.map(pt => ({ x: pt.x, y: pt.y, z: pt.z || 0 }));
@@ -4374,12 +4465,20 @@
         drawFaceOverlay(ctx, face.smoothLandmarks || rawLm);
         const video = faceEl("face-video");
         const ratio = video && video.videoWidth ? video.videoHeight / video.videoWidth : 1;
-        const out = ingestFaceSignals(extractFaceSignals(rawLm, ratio), extractFaceBlendshapes(results));
+        const blend = extractFaceBlendshapes(results);
+        face.rawBlendshapes = blend;
+        face.diag.landmarks = rawLm.length;
+        face.diag.blendshapes = Object.keys(blend).length;
+        face.headPose = extractHeadPose(results);
+
+        const out = ingestFaceSignals(extractFaceSignals(rawLm, ratio), blend);
 
         // Keep 60 FPS inference & mesh rendering uninterrupted; throttle DOM/WS updates to ~20 Hz
         if (!face._lastDomRenderAt || nowPerf - face._lastDomRenderAt >= 50) {
             face._lastDomRenderAt = nowPerf;
             renderFaceLive(out);
+            updateTemporalAndTimeline(out, blend, nowPerf);
+            renderTechnicalDiagnostics(nowPerf);
             if (nowPerf - face.lastCameraFeedback >= 500) {
                 face.lastCameraFeedback = nowPerf;
                 sendAlignmentFeedback({ status: "tracking", guidance: "Camera tracking" });
@@ -4462,10 +4561,171 @@
         setMetric(faceEl("fm-confidence"), out.reason);
         setMetric(faceEl("fm-blinks"), ready ? `${out.blinks} total · ${out.blinkRate === null ? "collecting rate" : out.blinkRate + "/min"}` : "—");
         setMetric(faceEl("fm-gaze"), ready ? out.gaze + " (approx.)" : "—");
+        if (face.headPose && ready) {
+            const fmtDeg = (v) => `${v >= 0 ? "+" : ""}${Math.round(v)}°`;
+            setMetric(faceEl("fm-headpose"), `${fmtDeg(face.headPose.yaw)} / ${fmtDeg(face.headPose.pitch)} / ${fmtDeg(face.headPose.roll)}`);
+        } else {
+            setMetric(faceEl("fm-headpose"), "—");
+        }
         setMetric(faceEl("fm-speaking"), ready ? face.audioSpeaking ? "Audio activity" : face.visualTalking ? "Mouth movement" : "No speech activity detected" : "—");
         setMetric(faceEl("fm-lips"), actionText(["mouth_open", "mouth_frown", "smile", "lip_press"]));
         setMetric(faceEl("fm-brows"), actionText(["brow_raise", "brow_lower"]));
         renderFaceCueChips();
+    }
+
+    function extractHeadPose(results) {
+        const mats = results && results.facialTransformationMatrixes;
+        if (!mats || !mats.length || !mats[0] || !mats[0].data) return null;
+        const m = mats[0].data; // 4x4 column-major matrix
+        if (m.length < 16) return null;
+        const sy = Math.sqrt(m[0] * m[0] + m[1] * m[1]);
+        const singular = sy < 1e-6;
+        let pitch, yaw, roll;
+        if (!singular) {
+            pitch = Math.atan2(m[6], m[10]);
+            yaw = Math.atan2(-m[2], sy);
+            roll = Math.atan2(m[1], m[0]);
+        } else {
+            pitch = Math.atan2(-m[9], m[5]);
+            yaw = Math.atan2(-m[2], sy);
+            roll = 0;
+        }
+        const toDeg = 180 / Math.PI;
+        return { yaw: yaw * toDeg, pitch: pitch * toDeg, roll: roll * toDeg };
+    }
+
+    function pushTimelineEvent(text, key, cooldownMs = 3000) {
+        const now = Date.now();
+        if (face._timelineCooldowns[key] && now - face._timelineCooldowns[key] < cooldownMs) return;
+        face._timelineCooldowns[key] = now;
+        const t = new Date(now).toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        face.timeline.unshift({ t, text });
+        if (face.timeline.length > 24) face.timeline.length = 24;
+        const ul = faceEl("chakshu-timeline");
+        if (ul) {
+            ul.innerHTML = face.timeline
+                .map(ev => `<li><span class="tl-time">${escapeHtml(ev.t)}</span><span>${escapeHtml(ev.text)}</span></li>`)
+                .join("");
+        }
+    }
+
+    const BS_GROUPS = [
+        { title: "Eyes", keys: ["eyeBlinkLeft", "eyeBlinkRight", "eyeWideLeft", "eyeWideRight", "eyeSquintLeft", "eyeSquintRight", "eyeLookUpLeft", "eyeLookUpRight", "eyeLookDownLeft", "eyeLookDownRight", "eyeLookInLeft", "eyeLookInRight", "eyeLookOutLeft", "eyeLookOutRight"] },
+        { title: "Eyebrows", keys: ["browInnerUp", "browOuterUpLeft", "browOuterUpRight", "browDownLeft", "browDownRight"] },
+        { title: "Mouth & Lips", keys: ["mouthSmileLeft", "mouthSmileRight", "mouthFrownLeft", "mouthFrownRight", "mouthPressLeft", "mouthPressRight", "mouthPucker", "mouthFunnel", "mouthStretchLeft", "mouthStretchRight", "mouthClose", "mouthDimpleLeft", "mouthDimpleRight", "mouthLowerDownLeft", "mouthLowerDownRight", "mouthUpperUpLeft", "mouthUpperUpRight", "mouthLeft", "mouthRight", "mouthRollLower", "mouthRollUpper", "mouthShrugLower", "mouthShrugUpper"] },
+        { title: "Jaw & Cheeks", keys: ["jawOpen", "jawForward", "jawLeft", "jawRight", "cheekPuff", "cheekSquintLeft", "cheekSquintRight", "noseSneerLeft", "noseSneerRight"] },
+    ];
+
+    function formatBsName(k) {
+        return k.replace(/([A-Z])/g, " $1").replace(/^./, s => s.toUpperCase()).replace(/Left$/, " L").replace(/Right$/, " R");
+    }
+
+    function updateTemporalAndTimeline(out, blend, nowPerf) {
+        const jaw = Math.round((blend.jawOpen || 0) * 100);
+        const brow = Math.round(Math.max(blend.browInnerUp || 0, ((blend.browOuterUpLeft || 0) + (blend.browOuterUpRight || 0)) / 2) * 100);
+        const lip = Math.round((((blend.mouthPressLeft || 0) + (blend.mouthPressRight || 0)) / 2) * 100);
+        const blink = Math.round((((blend.eyeBlinkLeft || 0) + (blend.eyeBlinkRight || 0)) / 2) * 100);
+
+        if (out.status === "ready") {
+            if (face.headPose) {
+                const bucket = Math.abs(face.headPose.yaw) > 18 ? (face.headPose.yaw > 0 ? "turned-right" : "turned-left")
+                    : Math.abs(face.headPose.pitch) > 14 ? (face.headPose.pitch > 0 ? "tilted-down" : "tilted-up") : "center";
+                if (bucket !== face._lastPoseBucket && face._lastPoseBucket) {
+                    pushTimelineEvent(`Head orientation changed (${bucket.replace("-", " ")})`, "pose", 3500);
+                }
+                face._lastPoseBucket = bucket;
+            }
+            if (out.gaze && out.gaze !== face._lastGazeLabel && face._lastGazeLabel) {
+                pushTimelineEvent(`Approx. gaze shifted to ${out.gaze}`, "gaze", 3500);
+            }
+            face._lastGazeLabel = out.gaze;
+            if (jaw > 35 || lip > 35) {
+                pushTimelineEvent(jaw > 35 ? "Jaw/mouth opening movement observed" : "Lip press movement observed", "mouth", 4000);
+            }
+        }
+
+        if (nowPerf - face._lastChartDrawAt >= 120) {
+            face._lastChartDrawAt = nowPerf;
+            face.temporal.push({ jaw, brow, lip, blink });
+            if (face.temporal.length > 96) face.temporal.shift();
+            drawTemporalChart();
+            renderBlendshapeGroups(blend);
+        }
+    }
+
+    function drawTemporalChart() {
+        const canvas = faceEl("chakshu-temporal-chart");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        // Subtle horizontal reference lines
+        ctx.strokeStyle = "rgba(167, 161, 152, 0.16)";
+        ctx.lineWidth = 1;
+        for (const frac of [0.25, 0.5, 0.75]) {
+            const y = Math.round(H * frac) + 0.5;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(W, y);
+            ctx.stroke();
+        }
+        const data = face.temporal;
+        if (data.length < 2) return;
+        const series = [
+            { key: "jaw", color: "#4fc3d9" },
+            { key: "brow", color: "#d4aa53" },
+            { key: "lip", color: "#4ba77e" },
+            { key: "blink", color: "#e6a23c" },
+        ];
+        const step = W / 95;
+        const startX = W - (data.length - 1) * step;
+        for (const s of series) {
+            ctx.beginPath();
+            ctx.strokeStyle = s.color;
+            ctx.lineWidth = 1.4;
+            for (let i = 0; i < data.length; i++) {
+                const x = startX + i * step;
+                const y = H - 4 - (Math.min(100, data[i][s.key] || 0) / 100) * (H - 8);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+    }
+
+    function renderBlendshapeGroups(blend) {
+        const wrap = faceEl("chakshu-bs-groups");
+        if (!wrap) return;
+        const keys = Object.keys(blend || {});
+        if (!keys.length) return;
+        wrap.innerHTML = BS_GROUPS.map(group => {
+            const activeRows = group.keys
+                .filter(k => Number.isFinite(blend[k]))
+                .map(k => ({ k, v: Math.round(blend[k] * 100) }))
+                .sort((a, b) => b.v - a.v)
+                .slice(0, 6);
+            if (!activeRows.length) return "";
+            return `<div class="chakshu-bs-group"><h5>${group.title}</h5>${activeRows.map(r => `<div class="chakshu-bs-row"><span>${escapeHtml(formatBsName(r.k))}</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:${r.v}%;"></div></div><em>${r.v}</em></div>`).join("")}</div>`;
+        }).join("");
+    }
+
+    function renderTechnicalDiagnostics(nowPerf = performance.now()) {
+        if (nowPerf - face._lastDiagDrawAt < 250) return;
+        face._lastDiagDrawAt = nowPerf;
+        const fpsTimes = face.diag.fpsTimes;
+        const fps = fpsTimes.length >= 2
+            ? Math.round(((fpsTimes.length - 1) * 1000) / Math.max(1, fpsTimes[fpsTimes.length - 1] - fpsTimes[0]))
+            : 0;
+        const delegate = window.ChakshuCapture?.getDelegate?.() || "—";
+        const video = faceEl("face-video");
+        const camReady = Boolean(video && video.srcObject && video.readyState >= 2);
+        setMetric(faceEl("diag-latency"), face.diag.latencyMs !== null ? `${face.diag.latencyMs.toFixed(1)} ms` : "—");
+        setMetric(faceEl("diag-fps"), fps > 0 ? `${fps} FPS` : "—");
+        setMetric(faceEl("diag-landmarks"), `${face.diag.landmarks} / 478`);
+        setMetric(faceEl("diag-blendshapes"), `${face.diag.blendshapes} / 52`);
+        setMetric(faceEl("diag-camera"), camReady ? "Active" : "Standby");
+        setMetric(faceEl("diag-delegate"), face.landmarker ? delegate : "Loading");
+        setMetric(faceEl("diag-interruptions"), String(face.diag.interruptions));
     }
 
     function renderFaceCueChips() {
@@ -4519,7 +4779,7 @@
         if (!triangles?.length) return [];
         const seen = new Set();
         meshEdges = triangles.filter(({ start, end }) => {
-            const key = Math.min(start, end) * 468 + Math.max(start, end);
+            const key = Math.min(start, end) * 512 + Math.max(start, end);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -4530,6 +4790,13 @@
     function drawFaceOverlay(ctx, lm) {
         if (!ctx || !lm || lm.length < 468) return;
         const W = ctx.canvas.width, H = ctx.canvas.height;
+        const mode = face.meshMode || "contours";
+        const stageMesh = faceEl("stage-face-mesh");
+        if (mode === "hidden") {
+            ctx.clearRect(0, 0, W, H);
+            if (stageMesh) stageMesh.hidden = true;
+            return;
+        }
         const L = FACE_LANDMARKS;
         ctx.save();
 
@@ -4545,48 +4812,52 @@
             if (close && started) ctx.closePath();
         };
 
-        // 1. Subtle triangulated mesh wireframe (single batched draw call)
-        ctx.lineWidth = 0.9;
-        ctx.strokeStyle = "rgba(108, 247, 222, 0.68)";
-        ctx.beginPath();
-        for (const { start, end } of getMeshEdges()) {
-            const a = lm[start], b = lm[end];
-            if (!a || !b) continue;
-            ctx.moveTo(a.x * W, a.y * H);
-            ctx.lineTo(b.x * W, b.y * H);
+        // 1. Ultra-fine muted cyan triangulated mesh (FULL MESH mode only — clean & uncluttered)
+        if (mode === "full") {
+            ctx.lineWidth = 0.55;
+            ctx.strokeStyle = "rgba(79, 195, 217, 0.17)";
+            ctx.beginPath();
+            for (const { start, end } of getMeshEdges()) {
+                const a = lm[start], b = lm[end];
+                if (!a || !b) continue;
+                ctx.moveTo(a.x * W, a.y * H);
+                ctx.lineTo(b.x * W, b.y * H);
+            }
+            ctx.stroke();
         }
-        ctx.stroke();
 
-        // 2. Canonical jawline / face oval + cheekbone contours (batched)
-        ctx.lineWidth = 1.1;
-        ctx.strokeStyle = "rgba(201, 162, 75, 0.34)";
+        // 2. Refined jawline / face oval + cheekbone guides (cyan neutral linework)
+        ctx.lineWidth = mode === "contours" ? 1.15 : 0.85;
+        ctx.strokeStyle = mode === "contours" ? "rgba(79, 195, 217, 0.48)" : "rgba(79, 195, 217, 0.34)";
         ctx.beginPath();
         tracePolyline(FACE_MESH_OVAL, true);
-        for (let i = 0; i < FACE_MESH_CHEEKS.length; i++) {
-            tracePolyline(FACE_MESH_CHEEKS[i], false);
+        if (mode === "full") {
+            for (let i = 0; i < FACE_MESH_CHEEKS.length; i++) {
+                tracePolyline(FACE_MESH_CHEEKS[i], false);
+            }
         }
         ctx.stroke();
 
-        // 3. Nose bridge & alar tip contours (batched)
-        ctx.lineWidth = 1.0;
-        ctx.strokeStyle = "rgba(201, 162, 75, 0.42)";
+        // 3. Nose bridge & alar tip contours (subtle cyan)
+        ctx.lineWidth = 0.95;
+        ctx.strokeStyle = "rgba(79, 195, 217, 0.42)";
         ctx.beginPath();
         for (let i = 0; i < FACE_MESH_NOSE.length; i++) {
             tracePolyline(FACE_MESH_NOSE[i], false);
         }
         ctx.stroke();
 
-        // 4. Brow arches (batched)
+        // 4. Brow arches (antique gold accent)
         ctx.lineWidth = 1.25;
-        ctx.strokeStyle = "rgba(234, 179, 8, 0.55)";
+        ctx.strokeStyle = "rgba(212, 170, 83, 0.72)";
         ctx.beginPath();
         for (let i = 0; i < FACE_MESH_BROW_L.length; i++) tracePolyline(FACE_MESH_BROW_L[i], false);
         for (let i = 0; i < FACE_MESH_BROW_R.length; i++) tracePolyline(FACE_MESH_BROW_R[i], false);
         ctx.stroke();
 
-        // 5. Eye loops & upper/lower lip contours (batched)
+        // 5. Eye loops & lip contours (crisp antique gold highlight)
         ctx.lineWidth = 1.15;
-        ctx.strokeStyle = "rgba(201, 162, 75, 0.65)";
+        ctx.strokeStyle = "rgba(212, 170, 83, 0.82)";
         ctx.beginPath();
         tracePolyline(FACE_MESH_EYE_L, true);
         tracePolyline(FACE_MESH_EYE_R, true);
@@ -4594,10 +4865,22 @@
         tracePolyline(FACE_MESH_LIPS_INNER, true);
         ctx.stroke();
 
-        // 6. Iris rings & pupil centers (batched)
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = "rgba(16, 185, 129, 0.85)";
-        ctx.fillStyle = "rgba(16, 185, 129, 0.90)";
+        // 6. Subtle key landmark dots (eyes, lips, nose tip, chin)
+        ctx.fillStyle = "rgba(79, 195, 217, 0.78)";
+        ctx.beginPath();
+        [4, 152, 33, 133, 362, 263, 61, 291, 13, 14].forEach(idx => {
+            const p = lm[idx];
+            if (!p) return;
+            const x = p.x * W, y = p.y * H;
+            ctx.moveTo(x + 1.6, y);
+            ctx.arc(x, y, 1.6, 0, 2 * Math.PI);
+        });
+        ctx.fill();
+
+        // 7. Iris rings & pupil centers (restrained cyan/emerald)
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = "rgba(75, 167, 126, 0.85)";
+        ctx.fillStyle = "rgba(79, 195, 217, 0.92)";
         ctx.beginPath();
         [
             [L.leftIris, 469],
@@ -4625,7 +4908,6 @@
 
         ctx.restore();
 
-        const stageMesh = faceEl("stage-face-mesh");
         if (!stageMesh) return;
         const stageTrack = stageMesh.parentElement.querySelector("video")?.srcObject?.getVideoTracks()[0];
         const sourceTrack = faceEl("face-video")?.srcObject?.getVideoTracks()[0];
@@ -4853,6 +5135,13 @@
         const companionUrl = await getCompanionUrl();
         const input = $("companion-url-input");
         if (input) input.value = companionUrl;
+        const hostNote = $("companion-host-note");
+        if (hostNote) {
+            const isNgrok = /\.ngrok/i.test(window.location.hostname);
+            hostNote.textContent = isNgrok
+                ? `Active signaling host: ${window.location.origin} (required for live phone WebSocket/WebRTC video; tap "Visit Site" if ngrok shows a warning on the phone).`
+                : `Active signaling host: ${window.location.origin}. Ensure your phone can reach this address over HTTPS.`;
+        }
 
         const qrBox = $("companion-qr-code");
         if (qrBox && window.QRCode) {
