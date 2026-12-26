@@ -82,10 +82,52 @@ STATIC_EXTS = (
     ".ico", ".woff", ".woff2", ".ttf", ".webp", ".gif"
 )
 
+# Short-lived, room-scoped pairing tokens for Companion Camera phones (no workspace login needed).
+_companion_pair_tokens: dict[str, tuple[str, float]] = {}
+COMPANION_TOKEN_TTL_SEC = 2 * 60 * 60
+
+
+def _issue_companion_token(room_id: str) -> tuple[str, float]:
+    now = time.time()
+    for tok, (_, exp) in list(_companion_pair_tokens.items()):
+        if exp <= now:
+            _companion_pair_tokens.pop(tok, None)
+    token = secrets.token_urlsafe(24)
+    expiry = now + COMPANION_TOKEN_TTL_SEC
+    _companion_pair_tokens[token] = (room_id, expiry)
+    return token, expiry
+
+
+def _valid_companion_token(token: str, room_id: str | None = None) -> tuple[str, float] | None:
+    if not token or len(token) > 128:
+        return None
+    now = time.time()
+    for stored, (rid, exp) in list(_companion_pair_tokens.items()):
+        if exp <= now:
+            _companion_pair_tokens.pop(stored, None)
+            continue
+        if secrets.compare_digest(stored, token):
+            if room_id is not None and rid != room_id:
+                return None
+            return rid, exp
+    return None
+
+
 @app.middleware("http")
 async def add_cache_control_headers(request: Request, call_next):
     route_path = get_route_path(request.scope)
     if route_path.startswith("/api/"):
+        # Allow a room-scoped companion pairing token strictly on read-only ICE config endpoints.
+        if (
+            request.method == "GET"
+            and route_path in {"/api/court/turn-credentials", "/api/court/rtc-config"}
+        ):
+            pair = request.query_params.get("pair", "")
+            room_q = request.query_params.get("room", "")
+            if pair and room_q and _valid_companion_token(pair, room_q):
+                response = await call_next(request)
+                response.headers["Cache-Control"] = "private, no-store"
+                return response
         try:
             session_exchange = route_path == "/api/auth/session"
             if session_exchange:
@@ -3038,6 +3080,17 @@ def delete_courtroom(room_id: str):
     return {"deleted": room_id}
 
 
+@app.post("/api/court/rooms/{room_id}/companion-token")
+def create_companion_token(room_id: str):
+    """Issue a short-lived pairing token strictly scoped to Companion Camera access for room_id."""
+    if courtroom_manager is None:
+        raise HTTPException(status_code=503, detail="Courtroom manager not available.")
+    if courtroom_manager.get_room(room_id) is None:
+        raise HTTPException(status_code=404, detail="Room not found.")
+    token, expiry = _issue_companion_token(room_id)
+    return {"token": token, "room_id": room_id, "expires_at": int(expiry)}
+
+
 @app.get("/api/court/rooms/{room_id}")
 def get_courtroom(request: Request, room_id: str):
     """Public state of one room (roster + transcript)."""
@@ -3962,11 +4015,17 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
     ice_candidate) peer-to-peer between participants, and broadcasts
     transcript + roster events to the whole room.
     """
-    try:
-        _, expiry = await workspace_auth.authorize(websocket)
-    except HTTPException:
-        await websocket.close(code=1008)
-        return
+    pair_token = websocket.query_params.get("pair", "")
+    paired = _valid_companion_token(pair_token, room_id) if pair_token else None
+    is_companion_only = paired is not None
+    if paired is not None:
+        _, expiry = paired
+    else:
+        try:
+            _, expiry = await workspace_auth.authorize(websocket)
+        except HTTPException:
+            await websocket.close(code=1008)
+            return
 
     if courtroom_manager is None:
         await websocket.accept()
@@ -4005,6 +4064,9 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
                     continue
                 name = str(msg.get("name", "")).strip() or "Anonymous"
                 role = str(msg.get("role", "")).strip()
+                if is_companion_only and role != "Companion":
+                    await websocket.send_json({"type": "error", "detail": "Pairing token permits Companion Camera role only."})
+                    continue
                 try:
                     room, participant, display_role = courtroom_manager.join_room(
                         room_id, name, role
