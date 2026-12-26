@@ -333,6 +333,12 @@
             // Inspect actual resolution & enable continuous AF/AE for face mesh clarity
             const videoTrack = stream.getVideoTracks()[0];
             if (videoTrack) {
+                videoTrack.onended = () => {
+                    if (state.localStream === stream) {
+                        setStatus("Camera stopped — tap Allow/Retry", "default");
+                        if (permCard) permCard.classList.add("active");
+                    }
+                };
                 await applyCameraAutofocusAndExposure(videoTrack);
                 const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
                 if (resTag) {
@@ -360,7 +366,16 @@
         } catch (err) {
             console.error("Camera access failed:", err);
             if (permCard) permCard.classList.add("active");
-            setStatus("Camera Blocked", "default");
+            const name = err && err.name;
+            if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+                setStatus("Camera permission denied", "default");
+            } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+                setStatus("No camera detected", "default");
+            } else if (name === "NotReadableError" || name === "TrackStartError") {
+                setStatus("Camera busy in another app", "default");
+            } else {
+                setStatus("Camera unavailable", "default");
+            }
         }
     }
 
@@ -482,6 +497,14 @@
             case "sdp_offer": {
                 const remotePid = msg.from_participant_id;
                 const pc = getOrCreatePeerConnection(remotePid);
+                // Polite-peer rollback avoids WebRTC glare crashes when both sides offer at once.
+                if (pc.signalingState !== "stable") {
+                    try {
+                        await pc.setLocalDescription({ type: "rollback" });
+                    } catch (err) {
+                        console.debug("SDP rollback skipped:", err);
+                    }
+                }
                 await pc.setRemoteDescription(new RTCSessionDescription(msg.data));
                 await flushIceCandidates(remotePid);
                 const answer = await pc.createAnswer();
@@ -657,9 +680,14 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && (!state.ws || state.ws.readyState === WebSocket.CLOSED)) {
-            state.reconnectAttempt = 0;
-            connectSignaling();
+        if (document.visibilityState === "visible") {
+            const track = state.localStream?.getVideoTracks?.()[0];
+            if (!track || track.readyState === "ended") {
+                void initCamera();
+            } else if (!state.ws || state.ws.readyState === WebSocket.CLOSED) {
+                state.reconnectAttempt = 0;
+                connectSignaling();
+            }
         }
     });
 
