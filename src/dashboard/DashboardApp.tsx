@@ -106,6 +106,8 @@ interface DashboardAppProps {
 
 export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
   const showToast = useToast();
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
   const isTabletUp = useMediaQuery("(min-width: 720px)");
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
@@ -242,13 +244,13 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     }
   }, []);
 
-  const refreshDocket = () => {
-    void refreshRegistryAndExcel().catch(() => showToast({
+  const refreshDocket = useCallback(() => {
+    void refreshRegistryAndExcel().catch(() => showToastRef.current({
       body: "Could not load the case docket. Try refreshing it.",
       type: "error",
       uniqueID: "init-error",
     }));
-  };
+  }, [refreshRegistryAndExcel]);
 
   useEffect(() => {
     refreshDocket();
@@ -257,7 +259,7 @@ export function DashboardApp({ themeMode, onToggleTheme }: DashboardAppProps) {
     void fetchDecisionTree()
       .then((data) => setTreeData((prev) => prev || data))
       .catch(() => {});
-  }, []);
+  }, [refreshDocket]);
 
   const loadCaseBundle = useCallback(async (caseId: string) => {
     setIsLoadingCase(true);

@@ -143,7 +143,10 @@ async def add_cache_control_headers(request: Request, call_next):
         return response
     response = await call_next(request)
     path = request.url.path.lower()
-    if any(path.endswith(ext) for ext in STATIC_EXTS):
+    if path.endswith((".css", ".js")):
+        # Revalidate CSS/JS via ETag so UI updates land immediately without stale 1-hour caches.
+        response.headers["Cache-Control"] = "public, no-cache"
+    elif any(path.endswith(ext) for ext in STATIC_EXTS):
         response.headers["Cache-Control"] = "public, max-age=3600"
     return response
 
@@ -4283,8 +4286,11 @@ async def courtroom_socket(websocket: WebSocket, room_id: str):
             await websocket.send_json({"type": "error", "detail": f"Unknown message type '{mtype}'."})
 
     except asyncio.TimeoutError:
-        await websocket.close(code=1008, reason="Session expired. Sign in again.")
-    except WebSocketDisconnect:
+        try:
+            await websocket.close(code=1008, reason="Session expired. Sign in again.")
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+    except (WebSocketDisconnect, RuntimeError):
         pass
     except Exception as e:
         print(f"Courtroom socket error: {e}")

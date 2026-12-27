@@ -240,7 +240,9 @@ const TechText = ({
           const computed = getComputedStyle(probe).color;
           container.removeChild(probe);
           if (computed && computed !== 'rgba(0, 0, 0, 0)') return computed;
-        } catch (_) {}
+        } catch {
+          // Fall back to the raw CSS color string if probing fails.
+        }
       }
       return str;
     };
