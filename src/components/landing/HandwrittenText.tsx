@@ -51,11 +51,12 @@ export function HandwrittenText({
       return;
     }
 
-    let timeoutId: number | undefined;
     let intervalId: number | undefined;
+    let flourishStartId: number | undefined;
+    let flourishEndId: number | undefined;
 
     // Initial delay before pen touches the paper
-    timeoutId = window.setTimeout(() => {
+    const timeoutId = window.setTimeout(() => {
       setIsWriting(true);
       setNibPos({ x: 0, y: 0, visible: true });
 
@@ -82,7 +83,7 @@ export function HandwrittenText({
 
           // Begin flourish underline
           if (showFlourish) {
-            window.setTimeout(() => {
+            flourishStartId = window.setTimeout(() => {
               setIsFlourishing(true);
 
               // Glide nib along the flourish path
@@ -91,7 +92,7 @@ export function HandwrittenText({
               const totalHeight = wrapEl ? wrapEl.offsetHeight : 60;
               setNibPos({ x: totalWidth + 12, y: totalHeight + 10, visible: true });
 
-              window.setTimeout(() => {
+              flourishEndId = window.setTimeout(() => {
                 setIsFlourishing(false);
                 setFlourishDone(true);
                 // Lift nib and fade out
@@ -108,6 +109,8 @@ export function HandwrittenText({
     return () => {
       window.clearTimeout(timeoutId);
       window.clearInterval(intervalId);
+      window.clearTimeout(flourishStartId);
+      window.clearTimeout(flourishEndId);
     };
   }, [inView, chars.length, charSpeed, delay, key, showFlourish]);
 

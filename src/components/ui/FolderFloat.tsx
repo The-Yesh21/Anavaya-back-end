@@ -279,7 +279,7 @@ export function FolderFloat({
         frictionAir: 0.08,
         inertia: Infinity
       });
-      (b as any).plugin = { phase: jitter(i) * Math.PI * 2 };
+      (b as typeof b & { plugin?: { phase?: number } }).plugin = { phase: jitter(i) * Math.PI * 2 };
       return b;
     });
     const T = 80;
@@ -311,7 +311,7 @@ export function FolderFloat({
       const k = latest.current.drift * 0.00005 * Math.min(1, t / 2);
       s.bodies.forEach((b, i) => {
         if (s.drag && s.drag.i === i) return;
-        const ph = (b as any).plugin?.phase ?? 0;
+        const ph = (b as typeof b & { plugin?: { phase?: number } }).plugin?.phase ?? 0;
         Body.applyForce(b, b.position, {
           x: Math.sin(t * 0.9 + ph) * k * b.mass,
           y: Math.cos(t * 1.3 + ph * 1.7) * k * b.mass
@@ -400,7 +400,9 @@ export function FolderFloat({
     };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      // Ignore unsupported pointer capture (e.g., synthetic events).
+    }
   };
 
   const move = (e: React.PointerEvent<HTMLButtonElement>, i: number) => {
@@ -431,7 +433,9 @@ export function FolderFloat({
     e.currentTarget.removeAttribute('data-drag');
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {}
+    } catch {
+      // Ignore if pointer capture was already released.
+    }
     if (!d.moved && e.type === 'pointerup') pick(item, i);
   };
 
