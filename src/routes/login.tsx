@@ -94,12 +94,14 @@ function LoginPage() {
   const staffOtpLogin = staffOtpEmails.has(emailInput.trim().toLowerCase());
   const registering = mode === "Register";
 
-  async function finalizeSession(token: string, mounted = () => true) {
+  async function finalizeSession(token: string, mounted = () => true): Promise<boolean> {
+    setBusy(true);
     setHasVerifiedSession(true);
     setErrorBanner(false);
     setMessage("Signed in. Opening your workspace…");
     try {
       await openWorkspace(token);
+      return true;
     } catch (error) {
       if (error instanceof WorkspaceAuthError && (error.status === 401 || error.status === 403)) {
         await getAuthClient().auth.signOut().catch(() => undefined);
@@ -109,11 +111,13 @@ function LoginPage() {
         }
       }
       if (mounted()) {
+        setBusy(false);
         setErrorBanner(true);
         setMessage(
           error instanceof Error ? error.message : "This account cannot open the workspace.",
         );
       }
+      return false;
     }
   }
 
@@ -185,6 +189,7 @@ function LoginPage() {
     setBusy(true);
     setErrorBanner(false);
     setMessage(registering ? "Creating your account…" : "Signing in…");
+    let redirecting = false;
     try {
       const auth = getAuthClient().auth;
       const emailRedirectTo = window.location.origin + window.location.pathname;
@@ -213,7 +218,7 @@ function LoginPage() {
         setErrorBanner(true);
         setMessage(error.message);
       } else if (data.session) {
-        await finalizeSession(data.session.access_token);
+        redirecting = await finalizeSession(data.session.access_token);
       } else if (registering) {
         form.reset();
         setEmailInput(email);
@@ -228,7 +233,7 @@ function LoginPage() {
       setErrorBanner(true);
       setMessage(error instanceof Error ? error.message : "Could not reach the account service.");
     } finally {
-      setBusy(false);
+      if (!redirecting) setBusy(false);
     }
   }
 
@@ -236,6 +241,7 @@ function LoginPage() {
     setBusy(true);
     setErrorBanner(false);
     setMessage("Connecting to the workspace… The free backend may take about a minute to wake up.");
+    let redirecting = false;
     try {
       const { data, error } = await waitForAuth(getAuthClient().auth.getSession());
       if (error) throw error;
@@ -244,12 +250,12 @@ function LoginPage() {
         setCodeSent(false);
         throw new Error("Your session has expired. Please sign in again.");
       }
-      await finalizeSession(data.session.access_token);
+      redirecting = await finalizeSession(data.session.access_token);
     } catch (error) {
       setErrorBanner(true);
       setMessage(error instanceof Error ? error.message : "The workspace is unavailable. Please retry.");
     } finally {
-      setBusy(false);
+      if (!redirecting) setBusy(false);
     }
   }
 
@@ -345,7 +351,7 @@ function LoginPage() {
             </p>
           )}
 
-          {hasVerifiedSession && (
+          {hasVerifiedSession && errorBanner && (
             <button
               type="button"
               disabled={busy}
