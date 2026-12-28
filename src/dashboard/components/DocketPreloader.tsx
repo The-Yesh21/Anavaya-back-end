@@ -190,7 +190,7 @@ export function DocketPreloader({
 
           <VStack gap={1} hAlign="center">
             <Heading id="docket-intro-name" level={2} accessibilityLevel={1} justify="center">
-              Anavaya Judicial Workbench
+              <span className="anv-case-heading-serif">Anavaya Judicial Workbench</span>
             </Heading>
             <Text color="secondary" justify="center">
               {activeCaseTitle

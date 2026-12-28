@@ -33,7 +33,8 @@ const COLORS = {
   woodLight: "#839BAB",
   grain: "rgba(25,46,66,0.35)",
 } as const;
-const FONT = '"Inter Tight", Georgia, serif';
+const FONT = '"Bodoni Moda", Georgia, serif';
+const UI_FONT = 'var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif)';
 const SESSION_KEY = "anvaya-preloader-seen";
 const MAX_TILT = 4;
 const BASE_TILT = { x: 8, y: -6 };
@@ -196,9 +197,20 @@ export function Preloader() {
       <div ref={left} style={{ ...panel, left: 0, borderRight: `1px solid ${COLORS.seam}` }} />
       <div ref={right} style={{ ...panel, right: 0 }} />
 
-      <div ref={content} style={{ position: "absolute", inset: 0, pointerEvents: "none", fontFamily: FONT, fontStyle: "italic" }}>
+      <div
+        ref={content}
+        style={{
+          position: "absolute",
+          inset: 0,
+          pointerEvents: "none",
+          fontFamily: FONT,
+          fontStyle: "italic",
+          fontOpticalSizing: "auto",
+          fontVariationSettings: '"opsz" 96',
+        }}
+      >
         {/* Step 1: Welcome to */}
-        <div ref={welcome} style={{ ...layer, gap: "0.35em", fontSize: "clamp(1.8rem, 6vw, 3.6rem)" }}>
+        <div ref={welcome} style={{ ...layer, gap: "0.28em", fontSize: "clamp(2rem, 6.4vw, 4rem)", letterSpacing: "-0.015em" }}>
           {["Welcome", "to"].map((w, i) => (
             <span
               key={w}
@@ -224,8 +236,8 @@ export function Preloader() {
                 ref={brand}
                 style={{
                   color: COLORS.ink, fontWeight: 700, display: "inline-block", textShadow: EXTRUDE,
-                  fontSize: "clamp(2.8rem, 10vw, 6rem)", lineHeight: 1.1, paddingRight: "0.12em",
-                  position: "relative",
+                  fontSize: "clamp(3.1rem, 11vw, 6.8rem)", lineHeight: 1.06, letterSpacing: "-0.03em",
+                  paddingRight: "0.2em", position: "relative",
                 }}
               >
                 Anvaya
@@ -235,8 +247,8 @@ export function Preloader() {
                     key={i}
                     aria-hidden="true"
                     style={{
-                      position: "absolute", inset: 0, paddingRight: "0.12em",
-                      color: "transparent", WebkitTextStroke: `1px ${edge.stroke}`,
+                      position: "absolute", inset: 0, paddingRight: "0.2em",
+                      color: "transparent", WebkitTextStroke: `0.65px ${edge.stroke}`,
                       textShadow: "none", pointerEvents: "none",
                       WebkitMaskImage: edge.mask, maskImage: edge.mask,
                       filter: edge.blur ? `blur(${edge.blur}px)` : undefined,
@@ -250,7 +262,7 @@ export function Preloader() {
                   ref={sheen}
                   aria-hidden="true"
                   style={{
-                    position: "absolute", inset: 0, paddingRight: "0.12em", textShadow: "none",
+                    position: "absolute", inset: 0, paddingRight: "0.2em", textShadow: "none",
                     color: "transparent", backgroundImage: SHEEN, backgroundSize: "300% 100%",
                     backgroundPosition: "150% 0", backgroundRepeat: "no-repeat",
                     WebkitBackgroundClip: "text", backgroundClip: "text", pointerEvents: "none",
@@ -262,7 +274,7 @@ export function Preloader() {
                 <span
                   aria-hidden="true"
                   style={{
-                    position: "absolute", left: 0, top: "100%", marginTop: "-0.28em", paddingRight: "0.12em",
+                    position: "absolute", left: 0, top: "100%", marginTop: "-0.26em", paddingRight: "0.2em",
                     transform: "scaleY(-1)", transformOrigin: "center", opacity: 0.4, pointerEvents: "none",
                     WebkitMaskImage: REFLECT_MASK, maskImage: REFLECT_MASK,
                   }}
@@ -376,7 +388,8 @@ export function Preloader() {
         type="button"
         onClick={skip}
         style={{
-          position: "absolute", right: 20, bottom: 20, fontFamily: FONT, fontStyle: "italic", fontSize: 14,
+          position: "absolute", right: 20, bottom: 20, fontFamily: UI_FONT, fontStyle: "normal",
+          fontSize: 13, fontWeight: 500, letterSpacing: "0.02em",
           color: COLORS.muted, background: "transparent", border: `1px solid ${COLORS.seam}`,
           borderRadius: 999, padding: "6px 16px", cursor: "pointer",
         }}

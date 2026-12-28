@@ -2,6 +2,7 @@ import { Scale } from "lucide-react";
 import { Reveal } from "./Reveal";
 import { TechText } from "@/components/ui/TechText";
 import { SideRays } from "@/components/ui/SideRays";
+import { HighlightedText } from "@/components/ui/highlighted-text";
 import { APP_URL } from "./constants";
 
 import { CourtroomScene } from "./CourtroomScene";
@@ -90,7 +91,15 @@ export function Hero() {
 
           <Reveal delay={200}>
             <p className="body-1 mt-4 max-w-lg text-muted-foreground">
-              Anavaya helps court staff triage incoming filings and inspect the evidence and rule-based decision path behind every priority.
+              Anavaya helps court staff{" "}
+              <HighlightedText from="left" delay={0.35} inView>
+                triage incoming filings
+              </HighlightedText>{" "}
+              and inspect the evidence and{" "}
+              <HighlightedText from="bottom" delay={0.75} inView>
+                rule-based decision path
+              </HighlightedText>{" "}
+              behind every priority.
             </p>
           </Reveal>
 
