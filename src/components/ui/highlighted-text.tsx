@@ -12,6 +12,8 @@ export interface HighlightedTextProps {
   delay?: number;
   /** Whether to trigger animation only when the element enters the viewport. */
   inView?: boolean;
+  /** Optional interval in seconds to replay the highlight animation. */
+  repeatInterval?: number;
   /** Additional CSS classes applied to the wrapper element. */
   className?: string;
 }
@@ -46,6 +48,7 @@ export function HighlightedText({
   from = "bottom",
   delay = 0,
   inView = false,
+  repeatInterval = 0,
   className,
 }: HighlightedTextProps) {
   const ref = useRef<HTMLSpanElement | null>(null);
@@ -85,43 +88,78 @@ export function HighlightedText({
     }
 
     let rafId = 0;
+    let rafId2 = 0;
     let fallbackId = 0;
+    let replayTimerId = 0;
+    let intervalId = 0;
     let cancelled = false;
 
-    const start = () => {
+    const cancelRafs = () => {
+      window.cancelAnimationFrame(rafId);
+      window.cancelAnimationFrame(rafId2);
+    };
+
+    const playOnce = () => {
       if (cancelled) return;
+      cancelRafs();
+      // Double rAF guarantees the browser paints scale(0) before transitioning to scale(1).
       rafId = window.requestAnimationFrame(() => {
-        if (!cancelled) setActive(true);
+        if (cancelled) return;
+        rafId2 = window.requestAnimationFrame(() => {
+          if (!cancelled) setActive(true);
+        });
       });
+    };
+
+    const startCycle = () => {
+      if (cancelled) return;
+      playOnce();
+
+      if (repeatInterval > 0) {
+        intervalId = window.setInterval(() => {
+          if (cancelled || document.hidden) return;
+          // Retract cleanly, then sweep back in on the next beat.
+          setActive(false);
+          replayTimerId = window.setTimeout(() => {
+            playOnce();
+          }, 420);
+        }, repeatInterval * 1000);
+      }
     };
 
     if (isPreloaderActive()) {
       const onDone = () => {
         window.clearTimeout(fallbackId);
-        start();
+        startCycle();
       };
       window.addEventListener("anvaya:preloader-done", onDone, { once: true });
-      fallbackId = window.setTimeout(onDone, 4500);
+      fallbackId = window.setTimeout(onDone, 3600);
       return () => {
         cancelled = true;
         window.removeEventListener("anvaya:preloader-done", onDone);
         window.clearTimeout(fallbackId);
-        window.cancelAnimationFrame(rafId);
+        window.clearTimeout(replayTimerId);
+        window.clearInterval(intervalId);
+        cancelRafs();
       };
     }
 
-    start();
+    startCycle();
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(replayTimerId);
+      window.clearInterval(intervalId);
+      cancelRafs();
     };
-  }, [triggered, reducedMotion]);
+  }, [triggered, reducedMotion, repeatInterval]);
 
   const highlightStyle: CSSProperties = {
     transform: getTransform(from, active),
     transition: reducedMotion
       ? "none"
-      : `transform 650ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}s`,
+      : active
+        ? `transform 650ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}s`
+        : "transform 320ms cubic-bezier(0.4, 0, 1, 1) 0s",
   };
 
   return (
@@ -137,7 +175,7 @@ export function HighlightedText({
         aria-hidden="true"
         style={highlightStyle}
         className={cn(
-          "pointer-events-none absolute inset-x-0 inset-y-[0.06em] rounded-[3px] bg-accent/25 dark:bg-accent/30 will-change-transform",
+          "pointer-events-none absolute inset-x-0 inset-y-[0.06em] rounded-[3px] bg-accent/30 dark:bg-accent/35 will-change-transform",
           ORIGIN_CLASS[from],
         )}
       />

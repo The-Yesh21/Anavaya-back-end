@@ -92,11 +92,11 @@ export function Hero() {
           <Reveal delay={200}>
             <p className="body-1 mt-4 max-w-lg text-muted-foreground">
               Anavaya helps court staff{" "}
-              <HighlightedText from="left" delay={0.35} inView>
+              <HighlightedText from="left" delay={0.35} inView repeatInterval={10}>
                 triage incoming filings
               </HighlightedText>{" "}
               and inspect the evidence and{" "}
-              <HighlightedText from="bottom" delay={0.75} inView>
+              <HighlightedText from="bottom" delay={0.85} inView repeatInterval={10}>
                 rule-based decision path
               </HighlightedText>{" "}
               behind every priority.
