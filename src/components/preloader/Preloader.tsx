@@ -19,7 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { RAIL_ITEMS, usePreloaderTimeline } from "./usePreloaderTimeline";
-import { Signature } from "@/components/ui/signature";
+import { AnvayaWordmark3D } from "./AnvayaWordmark3D";
 
 /* ---------- Landing theme and burgundy illustration tones ---------- */
 const COLORS = {
@@ -37,8 +37,8 @@ const COLORS = {
 const FONT = '"Bodoni Moda", Georgia, serif';
 const UI_FONT = 'var(--font-sans, "DM Sans", ui-sans-serif, system-ui, sans-serif)';
 const SESSION_KEY = "anvaya-preloader-seen";
-const MAX_TILT = 4;
-const BASE_TILT = { x: 8, y: -6 };
+const MAX_TILT = 5;
+const BASE_TILT = { x: 11, y: -8 };
 
 /* ---------- Side-rail medallions ----------
    The court's judicial symbols in circular borders, flowing along continuous
@@ -83,7 +83,7 @@ export function Preloader() {
   const brandRow = useRef<HTMLDivElement>(null);
   const text3d = useRef<HTMLDivElement>(null);
   const brand = useRef<HTMLSpanElement>(null);
-  const sheen = useRef<HTMLSpanElement>(null);
+  const sheen = useRef<SVGRectElement>(null);
   const gavelWrap = useRef<HTMLDivElement>(null);
   const gavel = useRef<SVGGElement>(null);
   const block = useRef<SVGGElement>(null);
@@ -213,18 +213,14 @@ export function Preloader() {
                   display: "inline-flex",
                   alignItems: "center",
                   position: "relative",
-                  filter: "drop-shadow(0 12px 24px rgba(25,46,66,0.22))",
                 }}
               >
-                <Signature
-                  text="Anvaya"
-                  color={COLORS.ink}
-                  strokeColor={COLORS.goldLight}
-                  fontSize={100}
-                  duration={0.78}
-                  delay={0}
+                <AnvayaWordmark3D
                   active={brandStarted}
-                  className="h-auto w-[clamp(14rem,46vw,27rem)]"
+                  color={COLORS.ink}
+                  accentColor={COLORS.goldLight}
+                  reducedMotion={reducedMotion}
+                  sheenRef={sheen}
                 />
               </span>
             </div>
