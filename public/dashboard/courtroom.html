@@ -44,7 +44,7 @@
          theme mirrors tokens.css. Absolute paths: this page is served at /court/{room_id}. -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/tailwind-init.js"></script>
-    <link rel="stylesheet" href="/courtroom.css?v=20261226f">
+    <link rel="stylesheet" href="/courtroom.css?v=20261229a">
     <link rel="stylesheet" href="/node-status.css">
     <script src="/node-status.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -392,10 +392,27 @@
                                 <span>Camera source</span>
                                 <select id="face-source" aria-describedby="face-source-help">
                                     <option value="self">My camera</option>
+                                    <option value="__local_video__">Local video file (browser-only)</option>
                                 </select>
                             </label>
                             <p id="face-source-help" class="face-source-status">Select a feed and click Start Analysis. Only observable facial movements and geometry are recorded.</p>
                             <p id="face-source-status" class="face-source-status" hidden></p>
+
+                            <!-- Browser-only local video test controls (never uploaded) -->
+                            <div id="face-local-video-controls" class="chakshu-local-video" hidden>
+                                <input type="file" id="face-video-file-input" accept="video/*" hidden>
+                                <div class="chakshu-local-video-row">
+                                    <button type="button" id="face-video-pick-btn" class="face-btn"><i data-lucide="folder-open"></i> Choose video</button>
+                                    <span id="face-video-name" class="chakshu-local-video-name">No file selected</span>
+                                </div>
+                                <div class="chakshu-local-video-bar">
+                                    <button type="button" id="face-video-play-btn" class="chakshu-vid-btn" aria-label="Play or pause video" disabled><i data-lucide="play"></i></button>
+                                    <button type="button" id="face-video-restart-btn" class="chakshu-vid-btn" aria-label="Restart video" disabled><i data-lucide="rotate-ccw"></i></button>
+                                    <input type="range" id="face-video-scrub" min="0" max="1000" value="0" aria-label="Seek video position" disabled>
+                                    <span id="face-video-time" class="chakshu-local-video-time">0:00 / 0:00</span>
+                                </div>
+                                <p class="chakshu-local-video-note"><i data-lucide="shield-check"></i> Stays in your browser via object URL — never uploaded or logged to the room.</p>
+                            </div>
 
                             <div class="face-video-wrap mirror">
                                 <video id="face-video" autoplay playsinline muted></video>
@@ -496,6 +513,11 @@
                                     <div><span>Camera state</span><strong id="diag-camera">Standby</strong></div>
                                     <div><span>Model delegate</span><strong id="diag-delegate">—</strong></div>
                                     <div><span>Interruptions</span><strong id="diag-interruptions">0</strong></div>
+                                    <div><span>Samples</span><strong id="diag-samples">0</strong></div>
+                                </div>
+                                <div class="chakshu-export-row">
+                                    <button type="button" id="face-export-json" class="face-btn" disabled><i data-lucide="download"></i> Export JSON</button>
+                                    <button type="button" id="face-export-csv" class="face-btn" disabled><i data-lucide="file-spreadsheet"></i> Export CSV</button>
                                 </div>
                             </details>
 
@@ -585,7 +607,7 @@
     <script src="/face-observations.js"></script>
 
     <script src="/phone-face-capture.js?v=20261226f"></script>
-    <script src="/courtroom.js?v=20261226f"></script>
+    <script src="/courtroom.js?v=20261229a"></script>
     <!-- Google Meet Suite Controller: Syncs drawer, bottom bar, and stage tile enhancements -->
     <script>
     (() => {
