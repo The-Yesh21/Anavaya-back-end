@@ -3596,11 +3596,17 @@
     // No inferred stress, nervousness, intentions, recall, or truthfulness.
     const { FACE_LANDMARKS, extractFaceSignals, extractFaceBlendshapes, ensureFacePipeLibs } = window.ChakshuCapture;
 
+    const LOCAL_VIDEO_SOURCE = "__local_video__";
+
     const face = {
-        source: "self",          // "self" or a remote participant_id to analyze
+        source: "self",          // "self", LOCAL_VIDEO_SOURCE, or a remote participant_id
         stream: null,
         ownStream: null,         // dedicated camera stream (only when the mesh lacks video)
         ownsStream: false,       // true when we created ownStream ourselves (safe to stop)
+        localVideoUrl: "",       // browser-only object URL for local benchmark clips
+        localVideoName: "",
+        telemetrySamples: [],    // observational telemetry rows (5 Hz cap) for JSON/CSV export
+        _lastSampleAt: 0,
         landmarker: null,        // Vision.FaceLandmarker instance (lazy)
         camera: null,            // { stop() } — frame-loop handle for the landmarker
         _raf: null,
@@ -3681,8 +3687,11 @@
             }
             if (startBtn) startBtn.disabled = false;
             if (camBtn) {
-                camBtn.innerHTML = '<i data-lucide="video-off"></i> Disable';
-                camBtn.onclick = disableFaceCamera;
+                camBtn.disabled = face.source === LOCAL_VIDEO_SOURCE;
+                camBtn.innerHTML = face.source === LOCAL_VIDEO_SOURCE
+                    ? '<i data-lucide="film"></i> Local clip'
+                    : '<i data-lucide="video-off"></i> Disable';
+                camBtn.onclick = face.source === LOCAL_VIDEO_SOURCE ? null : disableFaceCamera;
             }
             try {
                 await ensureFacePipeLibs();
@@ -3699,8 +3708,11 @@
                 statePill.classList.remove("on", "live");
             }
             if (camBtn) {
-                camBtn.innerHTML = '<i data-lucide="video"></i> Enable Camera';
-                camBtn.onclick = enableFaceCamera;
+                camBtn.disabled = face.source === LOCAL_VIDEO_SOURCE;
+                camBtn.innerHTML = face.source === LOCAL_VIDEO_SOURCE
+                    ? '<i data-lucide="film"></i> Local clip'
+                    : '<i data-lucide="video"></i> Enable Camera';
+                camBtn.onclick = face.source === LOCAL_VIDEO_SOURCE ? null : enableFaceCamera;
             }
             if (typeof lucide !== "undefined") lucide.createIcons();
         }
@@ -3805,11 +3817,22 @@
         if (startBtn) startBtn.addEventListener("click", startFaceAnalysis);
         const stopBtn = faceEl("face-stop-btn");
         if (stopBtn) stopBtn.addEventListener("click", () => stopFaceAnalysis(true));
+        initLocalVideoControls();
+        const exportJsonBtn = faceEl("face-export-json");
+        if (exportJsonBtn) exportJsonBtn.addEventListener("click", () => exportChakshuTelemetry("json"));
+        const exportCsvBtn = faceEl("face-export-csv");
+        if (exportCsvBtn) exportCsvBtn.addEventListener("click", () => exportChakshuTelemetry("csv"));
         const srcSel = faceEl("face-source");
         if (srcSel) {
             srcSel.addEventListener("change", async () => {
                 if (face.analyzing) stopFaceAnalysis(true);
+                const prevSource = face.source;
                 face.source = srcSel.value;
+                if (prevSource === LOCAL_VIDEO_SOURCE && face.source !== LOCAL_VIDEO_SOURCE) {
+                    const v = faceEl("face-video");
+                    if (v) { v.pause(); v.removeAttribute("src"); v.load(); }
+                }
+                syncLocalVideoPanelVisibility();
                 resetFaceMetricsUI();
                 const overlay = faceEl("face-overlay");
                 if (overlay) {
@@ -3824,6 +3847,215 @@
         lucide.createIcons();
     }
 
+    function formatClipTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return "0:00";
+        const total = Math.floor(sec);
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    function syncLocalVideoPanelVisibility() {
+        const box = faceEl("face-local-video-controls");
+        if (box) box.hidden = face.source !== LOCAL_VIDEO_SOURCE;
+    }
+
+    function updateTelemetryExportButtons() {
+        const hasSamples = face.telemetrySamples.length > 0;
+        const jsonBtn = faceEl("face-export-json");
+        const csvBtn = faceEl("face-export-csv");
+        if (jsonBtn) jsonBtn.disabled = !hasSamples;
+        if (csvBtn) csvBtn.disabled = !hasSamples;
+        setMetric(faceEl("diag-samples"), String(face.telemetrySamples.length));
+    }
+
+    function revokeLocalVideoUrl() {
+        if (face.localVideoUrl) {
+            try { URL.revokeObjectURL(face.localVideoUrl); } catch (_) {}
+            face.localVideoUrl = "";
+            face.localVideoName = "";
+        }
+    }
+
+    function initLocalVideoControls() {
+        const fileInput = faceEl("face-video-file-input");
+        const pickBtn = faceEl("face-video-pick-btn");
+        const playBtn = faceEl("face-video-play-btn");
+        const restartBtn = faceEl("face-video-restart-btn");
+        const scrub = faceEl("face-video-scrub");
+        const timeEl = faceEl("face-video-time");
+        const nameEl = faceEl("face-video-name");
+        const video = faceEl("face-video");
+        if (!fileInput || !video) return;
+
+        if (pickBtn) pickBtn.addEventListener("click", () => fileInput.click());
+
+        fileInput.addEventListener("change", async () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) return;
+            if (face.analyzing) stopFaceAnalysis(false);
+            revokeLocalVideoUrl();
+            face.localVideoUrl = URL.createObjectURL(file);
+            face.localVideoName = file.name || "local-video";
+            if (nameEl) { nameEl.textContent = face.localVideoName; nameEl.title = face.localVideoName; }
+            if (face.source !== LOCAL_VIDEO_SOURCE) {
+                face.source = LOCAL_VIDEO_SOURCE;
+                const sel = faceEl("face-source");
+                if (sel) sel.value = LOCAL_VIDEO_SOURCE;
+            }
+            syncLocalVideoPanelVisibility();
+            if (playBtn) playBtn.disabled = false;
+            if (restartBtn) restartBtn.disabled = false;
+            if (scrub) { scrub.disabled = false; scrub.value = "0"; }
+            await setupFaceForCurrentSource();
+            toast(`Loaded local clip "${face.localVideoName}" (stays in browser). Click Start Analysis.`);
+        });
+
+        const syncPlayIcon = () => {
+            if (!playBtn) return;
+            playBtn.innerHTML = video.paused ? '<i data-lucide="play"></i>' : '<i data-lucide="pause"></i>';
+            if (typeof lucide !== "undefined") lucide.createIcons();
+        };
+
+        if (playBtn) {
+            playBtn.addEventListener("click", () => {
+                if (face.source !== LOCAL_VIDEO_SOURCE || !face.localVideoUrl) return;
+                if (video.paused) video.play().catch(() => {});
+                else video.pause();
+                syncPlayIcon();
+            });
+        }
+
+        if (restartBtn) {
+            restartBtn.addEventListener("click", () => {
+                if (face.source !== LOCAL_VIDEO_SOURCE || !face.localVideoUrl) return;
+                video.currentTime = 0;
+                video.play().catch(() => {});
+                syncPlayIcon();
+            });
+        }
+
+        if (scrub) {
+            scrub.addEventListener("input", () => {
+                if (face.source !== LOCAL_VIDEO_SOURCE || !Number.isFinite(video.duration) || video.duration <= 0) return;
+                video.currentTime = (Number(scrub.value) / 1000) * video.duration;
+            });
+        }
+
+        video.addEventListener("play", () => { if (face.source === LOCAL_VIDEO_SOURCE) syncPlayIcon(); });
+        video.addEventListener("pause", () => { if (face.source === LOCAL_VIDEO_SOURCE) syncPlayIcon(); });
+        video.addEventListener("loadedmetadata", () => {
+            if (face.source === LOCAL_VIDEO_SOURCE && timeEl) {
+                timeEl.textContent = `0:00 / ${formatClipTime(video.duration)}`;
+            }
+        });
+        video.addEventListener("timeupdate", () => {
+            if (face.source !== LOCAL_VIDEO_SOURCE) return;
+            if (timeEl) timeEl.textContent = `${formatClipTime(video.currentTime)} / ${formatClipTime(video.duration)}`;
+            if (scrub && Number.isFinite(video.duration) && video.duration > 0) {
+                scrub.value = String(Math.round((video.currentTime / video.duration) * 1000));
+            }
+        });
+        video.addEventListener("ended", () => {
+            if (face.source !== LOCAL_VIDEO_SOURCE) return;
+            syncPlayIcon();
+            if (face.analyzing) {
+                toast("Clip ended — export JSON/CSV telemetry or replay.");
+            }
+        });
+
+        window.addEventListener("beforeunload", revokeLocalVideoUrl);
+    }
+
+    function recordTelemetrySample(nowPerf, tracking, blend = {}) {
+        if (nowPerf - face._lastSampleAt < 200) return;
+        face._lastSampleAt = nowPerf;
+        const fps = face.diag.fpsTimes.length >= 2
+            ? Number(((face.diag.fpsTimes.length - 1) / Math.max(0.001, (face.diag.fpsTimes[face.diag.fpsTimes.length - 1] - face.diag.fpsTimes[0]) / 1000)).toFixed(1))
+            : null;
+        const video = faceEl("face-video");
+        const isLocalClip = face.source === LOCAL_VIDEO_SOURCE;
+        const pose = face.headPose;
+        face.telemetrySamples.push({
+            t_sec: Number(Math.max(0, (Date.now() - (face.stats.startedAt || Date.now())) / 1000).toFixed(2)),
+            media_sec: isLocalClip && video ? Number((video.currentTime || 0).toFixed(2)) : null,
+            tracking: Boolean(tracking),
+            latency_ms: Number.isFinite(face.diag.latencyMs) ? Number(face.diag.latencyMs.toFixed(1)) : null,
+            fps,
+            landmarks: face.diag.landmarks || 0,
+            blendshapes_count: face.diag.blendshapes || 0,
+            yaw_deg: pose ? Number(pose.yaw.toFixed(1)) : null,
+            pitch_deg: pose ? Number(pose.pitch.toFixed(1)) : null,
+            roll_deg: pose ? Number(pose.roll.toFixed(1)) : null,
+            jaw_open: tracking ? Number((blend.jawOpen || 0).toFixed(3)) : null,
+            brow_raise: tracking ? Number(Math.max(blend.browInnerUp || 0, ((blend.browOuterUpLeft || 0) + (blend.browOuterUpRight || 0)) / 2).toFixed(3)) : null,
+            lip_press: tracking ? Number((((blend.mouthPressLeft || 0) + (blend.mouthPressRight || 0)) / 2).toFixed(3)) : null,
+            blink_l: tracking ? Number((blend.eyeBlinkLeft || 0).toFixed(3)) : null,
+            blink_r: tracking ? Number((blend.eyeBlinkRight || 0).toFixed(3)) : null,
+        });
+        updateTelemetryExportButtons();
+    }
+
+    function exportChakshuTelemetry(format) {
+        const samples = face.telemetrySamples;
+        if (!samples.length) {
+            toast("No telemetry samples recorded yet — run Start Analysis first.");
+            return;
+        }
+        const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+        const filename = `anavaya-chakshu-telemetry-${stamp}.${format}`;
+        let content = "";
+        let mime = "application/json";
+
+        if (format === "csv") {
+            mime = "text/csv;charset=utf-8";
+            const headers = Object.keys(samples[0]);
+            const esc = (v) => {
+                if (v == null) return "";
+                const s = String(v);
+                return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+            };
+            content = [headers.join(","), ...samples.map((row) => headers.map((k) => esc(row[k])).join(","))].join("\n");
+        } else {
+            const trackedCount = samples.filter((s) => s.tracking).length;
+            const latencies = samples.map((s) => s.latency_ms).filter(Number.isFinite);
+            const fpsValues = samples.map((s) => s.fps).filter(Number.isFinite);
+            const avg = (arr) => arr.length ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null;
+            const payload = {
+                schema: "anavaya.chakshu.telemetry.v1",
+                notice: "Observational tracking geometry and blendshape action strengths only. Not evidence of truthfulness, emotion, stress, credibility, or guilt.",
+                source_mode: face.source === LOCAL_VIDEO_SOURCE ? "local_video" : face.source === "self" ? "self_camera" : "remote_participant",
+                clip_name: face.source === LOCAL_VIDEO_SOURCE ? face.localVideoName : null,
+                exported_at: new Date().toISOString(),
+                metrics: {
+                    sample_count: samples.length,
+                    tracked_samples: trackedCount,
+                    tracking_uptime_pct: Number(((trackedCount / samples.length) * 100).toFixed(1)),
+                    avg_latency_ms: avg(latencies),
+                    max_latency_ms: latencies.length ? Math.max(...latencies) : null,
+                    avg_fps: avg(fpsValues),
+                    interruptions: face.diag.interruptions || 0,
+                    blinks: face.stats.blinks || 0,
+                },
+                session_summary: sessionSummary(),
+                timeline: face.timeline,
+                samples,
+            };
+            content = JSON.stringify(payload, null, 2);
+        }
+
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(`Exported ${samples.length} telemetry samples as ${filename}`);
+    }
+
     // ---- MediaPipe lazy-load (mirrors the dashboard Chakshu pattern) ----
     // Which feed the analyzer watches: repopulated from the roster. The
     // selected feed is mirrored onto the panel's #face-video monitor element,
@@ -3832,7 +4064,7 @@
         const sel = faceEl("face-source");
         if (!sel) return;
         const prev = sel.value;
-        sel.innerHTML = '<option value="self">My camera</option>';
+        sel.innerHTML = `<option value="self">My camera</option><option value="${LOCAL_VIDEO_SOURCE}">Local video file (browser-only)</option>`;
         if (state.participants && state.me) {
             for (const p of state.participants) {
                 if (p.participant_id === state.me.participant_id) continue;
@@ -3847,11 +4079,12 @@
         } else {
             // A departed participant must not silently turn into a self-camera
             // measurement with the previous participant's calibration.
-            if (face.source !== "self" && face.analyzing) stopFaceAnalysis(true);
+            if (face.source !== "self" && face.source !== LOCAL_VIDEO_SOURCE && face.analyzing) stopFaceAnalysis(true);
             sel.value = "self";
             face.source = "self";
             resetFaceMetricsUI();
         }
+        syncLocalVideoPanelVisibility();
     }
 
     function attachFaceSource() {
@@ -3861,6 +4094,39 @@
         if (!video) return false;
         if (wrap) wrap.classList.toggle("mirror", face.source === "self");
         if (status) status.hidden = true;
+
+        if (face.source === LOCAL_VIDEO_SOURCE) {
+            stopVideoKeepalive(video);
+            if (face.localVideoUrl) {
+                video.srcObject = null;
+                if (video.getAttribute("src") !== face.localVideoUrl) {
+                    video.src = face.localVideoUrl;
+                    video.muted = true;
+                    video.playsInline = true;
+                    video.load();
+                }
+                setFacePlaceholder(false);
+                if (status) {
+                    status.textContent = `Local clip ready (${face.localVideoName}). Browser-only — never uploaded.`;
+                    status.hidden = false;
+                }
+                return true;
+            }
+            video.srcObject = null;
+            video.removeAttribute("src");
+            setFacePlaceholder(true, "Choose a local video file", "folder-open");
+            if (status) {
+                status.textContent = "Pick an .mp4 or .webm clip above to test Chakshu locally.";
+                status.hidden = false;
+            }
+            return false;
+        }
+
+        if (video.hasAttribute("src")) {
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        }
 
         if (face.source === "self") {
             // Reuse the shared mesh stream when it has a camera; otherwise fall
@@ -4117,7 +4383,7 @@
         const loop = () => {
             if (!face.landmarker || !face.camera) return;
             const now = performance.now();
-            if (face.analyzing && face.source !== "self") {
+            if (face.analyzing && face.source !== "self" && face.source !== LOCAL_VIDEO_SOURCE) {
                 if (now - face.phoneRequestAt > 1000 && state.ws?.readyState === WebSocket.OPEN) {
                     face.phoneRequestAt = now;
                     state.ws.send(JSON.stringify({ type: "phone_face_request", target_participant_id: face.source, session: face.sessionStartIso }));
@@ -4258,6 +4524,9 @@
             face.lastSpeakingSeenAt = 0;
             face.phoneSampleAt = -Infinity;
             face.phoneRequestAt = -Infinity;
+            face.telemetrySamples = [];
+            face._lastSampleAt = 0;
+            updateTelemetryExportButtons();
             face.sessionStartIso = new Date().toISOString();
             attachSpeechMeter();
 
@@ -4316,10 +4585,12 @@
         syncMeetControls();
         renderStage();
         renderFaceLive({ status: "unavailable", reason: "Observations stopped", active: [], actions: {} });
-        if (sendSummary) {
+        if (sendSummary && face.source !== LOCAL_VIDEO_SOURCE) {
             sendBehaviorEntry(summary);
             sendFaceSummary();
             toast("Face analysis stopped — session aggregate logged.");
+        } else if (sendSummary && face.source === LOCAL_VIDEO_SOURCE) {
+            toast("Local clip analysis stopped — ready to export JSON/CSV telemetry.");
         }
     }
 
@@ -4339,6 +4610,7 @@
 
 
     function sendFaceSummary() {
+        if (face.source === LOCAL_VIDEO_SOURCE) return;
         if (!state.me || state.me.role !== "Judge") return;
         if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
         const summary = sessionSummary();
@@ -4352,6 +4624,9 @@
 
     // Who is being analyzed — name + display role for the record.
     function subjectInfo() {
+        if (face.source === LOCAL_VIDEO_SOURCE) {
+            return { name: face.localVideoName || "Local video", role: "Test clip" };
+        }
         if (face.source === "self") {
             return { name: state.me ? state.me.name : "Me", role: state.me ? state.me.display_role : "" };
         }
@@ -4460,6 +4735,7 @@
             renderFaceLive(out);
             renderTechnicalDiagnostics();
             const now = performance.now();
+            recordTelemetrySample(now, false);
             face.missingSince ??= now;
             if (now - face.missingSince >= 1500 && now - face.lastCameraFeedback >= 500) {
                 face.lastCameraFeedback = now;
@@ -4503,12 +4779,13 @@
         const out = ingestFaceSignals(extractFaceSignals(rawLm, ratio), blend);
 
         // Keep 60 FPS inference & mesh rendering uninterrupted; throttle DOM/WS updates to ~20 Hz
+        recordTelemetrySample(nowPerf, true, blend);
         if (!face._lastDomRenderAt || nowPerf - face._lastDomRenderAt >= 50) {
             face._lastDomRenderAt = nowPerf;
             renderFaceLive(out);
             updateTemporalAndTimeline(out, blend, nowPerf);
             renderTechnicalDiagnostics(nowPerf);
-            if (nowPerf - face.lastCameraFeedback >= 500) {
+            if (face.source !== LOCAL_VIDEO_SOURCE && nowPerf - face.lastCameraFeedback >= 500) {
                 face.lastCameraFeedback = nowPerf;
                 sendAlignmentFeedback({ status: "tracking", guidance: "Camera tracking" });
             }
@@ -4557,7 +4834,7 @@
 
         setMetric(faceEl("face-state"), ready ? "Observing" : out.status === "calibrating" ? "Calibrating eyes" : "Tracking unavailable");
         const captureLabel = faceEl("face-input-mode");
-        if (captureLabel) captureLabel.textContent = !face.analyzing ? "" : face.source === "self" ? "Local camera" : Number.isFinite(face.phoneSampleAt) ? "Phone camera · before streaming" : "Streamed video";
+        if (captureLabel) captureLabel.textContent = !face.analyzing ? "" : face.source === LOCAL_VIDEO_SOURCE ? "Local video · browser-only" : face.source === "self" ? "Local camera" : Number.isFinite(face.phoneSampleAt) ? "Phone camera · before streaming" : "Streamed video";
         setMetric(faceEl("fm-expression"), Object.values(out.actions).some(Number.isFinite) ? (out.active.map(k => labels[k]).join(", ") || "No sustained action") : "Not assessable");
         setMetric(faceEl("face-score"), ready && out.activity !== null ? `${out.activity}/100` : "—");
         const fill = faceEl("face-gauge-fill");
@@ -4960,6 +5237,7 @@
     // detects audio or mouth activity; it is not a mental-state measurement.
     function attachSpeechMeter() {
         detachSpeechMeter();
+        if (face.source === LOCAL_VIDEO_SOURCE) return;
         try {
             if (face.source === "self") {
                 const stream = (state.localStream && state.localStream.getAudioTracks().length)
@@ -5234,7 +5512,7 @@
     }
 
     function sendAlignmentFeedback(alignment) {
-        if (face.source && face.source !== "self" && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        if (face.source && face.source !== "self" && face.source !== LOCAL_VIDEO_SOURCE && state.ws && state.ws.readyState === WebSocket.OPEN) {
             state.ws.send(JSON.stringify({
                 type: "alignment_feedback",
                 target_participant_id: face.source,

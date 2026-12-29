@@ -3838,3 +3838,98 @@ body::before {
         max-width: 404px !important;
     }
 }
+
+/* ---- Chakshu Local Video Test Mode & Telemetry Export ---- */
+.chakshu-local-video {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: #1c1a17;
+    border: 1px solid rgba(212, 170, 83, 0.22);
+    flex-shrink: 0;
+}
+.chakshu-local-video[hidden] { display: none !important; }
+.chakshu-local-video-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.chakshu-local-video-row .face-btn {
+    flex: none;
+    height: 30px;
+    padding: 0 10px;
+    font-size: 11.5px;
+}
+.chakshu-local-video-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: #d8d3c9;
+}
+.chakshu-local-video-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.chakshu-vid-btn {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 7px;
+    background: #26231f;
+    border: 1px solid rgba(240, 237, 231, 0.12);
+    color: #f0ede7;
+    cursor: pointer;
+    padding: 0;
+}
+.chakshu-vid-btn:hover:not(:disabled) {
+    border-color: rgba(212, 170, 83, 0.55);
+    color: #d4aa53;
+}
+.chakshu-vid-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.chakshu-vid-btn svg { width: 13px; height: 13px; }
+#face-video-scrub {
+    flex: 1;
+    min-width: 0;
+    accent-color: #d4aa53;
+    height: 4px;
+    cursor: pointer;
+}
+.chakshu-local-video-time {
+    flex: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10.5px;
+    color: #a7a198;
+    font-variant-numeric: tabular-nums;
+}
+.chakshu-local-video-note {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: #4ba77e;
+}
+.chakshu-local-video-note svg { width: 12px; height: 12px; flex: none; }
+.chakshu-export-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+.chakshu-export-row .face-btn {
+    justify-content: center;
+    height: 32px;
+    font-size: 11.5px;
+}
