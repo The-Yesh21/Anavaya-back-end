@@ -51,7 +51,7 @@ export interface PreloaderRefs {
   brandRow: RefObject<HTMLDivElement | null>;
   text3d: RefObject<HTMLDivElement | null>;
   brand: RefObject<HTMLSpanElement | null>;
-  sheen: RefObject<HTMLSpanElement | null>;
+  sheen: RefObject<SVGRectElement | null>;
   gavelWrap: RefObject<HTMLDivElement | null>;
   gavel: RefObject<SVGGElement | null>;
   block: RefObject<SVGGElement | null>;
@@ -281,11 +281,16 @@ export function usePreloaderTimeline(
         .to(r.gavel.current, { rotation: ANGLE.rebound, duration: 0.22 }, T.rebound)
         .to(r.gavel.current, { rotation: ANGLE.strike, duration: 0.14, ease: "power3.in" }, T.strike2 - 0.14)
         .to(r.gavel.current, { rotation: ANGLE.settle, duration: 0.3, ease: "sine.out" }, T.settle);
-      const sweep = (at: number, d = 1.1) => {
+      const sweep = (at: number, d = 1.05) => {
         if (!r.sheen.current) return;
-        tl.fromTo(r.sheen.current, { backgroundPosition: "150% 0" }, { backgroundPosition: "-50% 0", duration: d, ease: "sine.inOut" }, at);
+        tl.fromTo(
+          r.sheen.current,
+          { attr: { x: -180 } },
+          { attr: { x: 460 }, duration: d, ease: "sine.inOut" },
+          at,
+        );
       };
-      sweep(T.brandIn + 0.45);
+      sweep(T.brandIn + 0.65);
       sweep(T.settle, 0.9);
       impact(T.strike1);
       impact(T.strike2);
