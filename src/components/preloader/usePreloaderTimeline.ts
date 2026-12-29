@@ -5,15 +5,15 @@ import gsap from "gsap";
 export const T = {
   welcomeIn: 0.12,
   welcomeOut: 0.78,
-  brandIn: 1.05,
-  gavelIn: 1.3,
-  lift: 1.48,
-  strike1: 1.82,
-  rebound: 1.94,
-  strike2: 2.12,
-  settle: 2.22,
-  fadeOut: 2.45,
-  split: 2.68,
+  brandIn: 0.98,
+  gavelIn: 1.55,
+  lift: 1.78,
+  strike1: 2.12,
+  rebound: 2.24,
+  strike2: 2.44,
+  settle: 2.56,
+  fadeOut: 3.02,
+  split: 3.25,
 } as const;
 
 export const ANGLE = { lift: -14, strike: 34, rebound: 14, settle: 26 } as const;
@@ -96,7 +96,7 @@ function playTok(ref: AudioRef) {
 
 export function usePreloaderTimeline(
   refs: PreloaderRefs,
-  opts: { active: boolean; reducedMotion: boolean; onDone: () => void },
+  opts: { active: boolean; reducedMotion: boolean; onDone: () => void; onBrandStart?: () => void },
 ) {
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
@@ -104,7 +104,7 @@ export function usePreloaderTimeline(
   // kept out of the main timeline (an infinite child would stop it completing)
   // and killed explicitly when the curtain finishes, is skipped, or unmounts.
   const railTweens = useRef<gsap.core.Animation[]>([]);
-  const { active, reducedMotion, onDone } = opts;
+  const { active, reducedMotion, onDone, onBrandStart } = opts;
 
   useEffect(() => {
     if (!active) return;
@@ -140,6 +140,7 @@ export function usePreloaderTimeline(
       tlRef.current = tl;
 
       if (reducedMotion) {
+        onBrandStart?.();
         tl.to(r.root.current, { opacity: 0, duration: 0.4, ease: "none" });
         return;
       }
@@ -271,16 +272,19 @@ export function usePreloaderTimeline(
       tl.to(words, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.7, stagger: 0.2 }, T.welcomeIn)
         // 2. blur away
         .to(words, { opacity: 0, y: -6, filter: "blur(10px)", duration: 0.55, stagger: 0.06, ease: "power2.in" }, T.welcomeOut)
-        // 3. "Anvaya" + gavel beside it
-        .to(r.brand.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.9, ease: "power3.out" }, T.brandIn)
+        // 3. "Anvaya" signature stroke reveal + gavel beside it
+        .call(() => onBrandStart?.(), [], T.brandIn)
+        .to(r.brand.current, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "power3.out" }, T.brandIn)
         .to(r.gavelWrap.current, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.5 }, T.gavelIn)
         .to(r.gavel.current, { rotation: ANGLE.lift, duration: 0.5, ease: "sine.inOut" }, T.lift)
         .to(r.gavel.current, { rotation: ANGLE.strike, duration: 0.14, ease: "power3.in" }, T.strike1 - 0.14)
         .to(r.gavel.current, { rotation: ANGLE.rebound, duration: 0.22 }, T.rebound)
         .to(r.gavel.current, { rotation: ANGLE.strike, duration: 0.14, ease: "power3.in" }, T.strike2 - 0.14)
         .to(r.gavel.current, { rotation: ANGLE.settle, duration: 0.3, ease: "sine.out" }, T.settle);
-      const sweep = (at: number, d = 1.1) =>
+      const sweep = (at: number, d = 1.1) => {
+        if (!r.sheen.current) return;
         tl.fromTo(r.sheen.current, { backgroundPosition: "150% 0" }, { backgroundPosition: "-50% 0", duration: d, ease: "sine.inOut" }, at);
+      };
       sweep(T.brandIn + 0.45);
       sweep(T.settle, 0.9);
       impact(T.strike1);
