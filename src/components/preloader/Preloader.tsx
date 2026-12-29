@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { RAIL_ITEMS, usePreloaderTimeline } from "./usePreloaderTimeline";
+import { Signature } from "@/components/ui/signature";
 
 /* ---------- Landing theme and burgundy illustration tones ---------- */
 const COLORS = {
@@ -66,36 +67,10 @@ const RAIL_RIGHT = [
 const RAIL_INSET = "clamp(10px, 3vw, 38px)";
 const MEDALLION = "clamp(42px, 6.4vw, 66px)";
 
-// Extruded 3D stack: deep brown -> gold, 1px further each step
-const EXTRUDE = ["#203444", "#2B4052", "#364D60", "#435B70", "#556D80", "#697F90", "#8196A4", "var(--primary)"]
-  .map((c, i) => `${i + 1}px ${i + 1}px 0 ${c}`)
-  .concat("10px 16px 22px rgba(25,46,66,0.25)")
-  .join(", ");
-
-// Mirror effects: a bright sweep across the letters + a faded reflection below
-const SHEEN =
-  "linear-gradient(110deg, transparent 38%, rgba(255,248,225,0.15) 44%, rgba(255,252,240,0.95) 50%, rgba(180,200,215,0.6) 53%, transparent 60%)";
-const REFLECT_MASK = "linear-gradient(to top, rgba(0,0,0,0.95) 0%, transparent 65%)";
-
-// Mirror finish on the letter edges: a bright rim traced along the top curves
-// of each letter (light catching the crest) and a warmer gold under-rim, like
-// polished metal bevels. Each layer is the same text, stroked and masked.
-const EDGES = [
-  {
-    mask: "linear-gradient(to bottom, black 0%, black 46%, transparent 62%)",
-    stroke: "rgba(255,252,240,0.85)",
-    blur: 0.4,
-  },
-  {
-    mask: "linear-gradient(to bottom, transparent 62%, black 78%)",
-    stroke: "rgba(25,46,66,0.6)",
-    blur: 0,
-  },
-] as const;
-
 export function Preloader() {
   const [show, setShow] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [brandStarted, setBrandStarted] = useState(false);
 
   const rails = useRef<HTMLDivElement[]>([]);
   const railsWrap = useRef<HTMLDivElement>(null);
@@ -156,7 +131,7 @@ export function Preloader() {
 
   const { skip } = usePreloaderTimeline(
     { root, left, right, content, welcome, words, brandRow, text3d, brand, sheen, gavelWrap, gavel, block, skipBtn, railsWrap, rails },
-    { active: show, reducedMotion, onDone },
+    { active: show, reducedMotion, onDone, onBrandStart: () => setBrandStarted(true) },
   );
 
   // Mouse-follow tilt (non-touch, once "Anvaya" is up)
@@ -235,52 +210,22 @@ export function Preloader() {
               <span
                 ref={brand}
                 style={{
-                  color: COLORS.ink, fontWeight: 700, display: "inline-block", textShadow: EXTRUDE,
-                  fontSize: "clamp(3.1rem, 11vw, 6.8rem)", lineHeight: 1.06, letterSpacing: "-0.03em",
-                  paddingRight: "0.2em", position: "relative",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  position: "relative",
+                  filter: "drop-shadow(0 12px 24px rgba(25,46,66,0.22))",
                 }}
               >
-                Anvaya
-                {/* Mirror finish on the letter edges: bright top rim + gold under-rim */}
-                {EDGES.map((edge, i) => (
-                  <span
-                    key={i}
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute", inset: 0, paddingRight: "0.2em",
-                      color: "transparent", WebkitTextStroke: `0.65px ${edge.stroke}`,
-                      textShadow: "none", pointerEvents: "none",
-                      WebkitMaskImage: edge.mask, maskImage: edge.mask,
-                      filter: edge.blur ? `blur(${edge.blur}px)` : undefined,
-                    }}
-                  >
-                    Anvaya
-                  </span>
-                ))}
-                {/* Mirror sheen that glides along the letter curves */}
-                <span
-                  ref={sheen}
-                  aria-hidden="true"
-                  style={{
-                    position: "absolute", inset: 0, paddingRight: "0.2em", textShadow: "none",
-                    color: "transparent", backgroundImage: SHEEN, backgroundSize: "300% 100%",
-                    backgroundPosition: "150% 0", backgroundRepeat: "no-repeat",
-                    WebkitBackgroundClip: "text", backgroundClip: "text", pointerEvents: "none",
-                  }}
-                >
-                  Anvaya
-                </span>
-                {/* Mirror reflection below, fading out */}
-                <span
-                  aria-hidden="true"
-                  style={{
-                    position: "absolute", left: 0, top: "100%", marginTop: "-0.26em", paddingRight: "0.2em",
-                    transform: "scaleY(-1)", transformOrigin: "center", opacity: 0.4, pointerEvents: "none",
-                    WebkitMaskImage: REFLECT_MASK, maskImage: REFLECT_MASK,
-                  }}
-                >
-                  Anvaya
-                </span>
+                <Signature
+                  text="Anvaya"
+                  color={COLORS.ink}
+                  strokeColor={COLORS.goldLight}
+                  fontSize={100}
+                  duration={0.78}
+                  delay={0}
+                  active={brandStarted}
+                  className="h-auto w-[clamp(14rem,46vw,27rem)]"
+                />
               </span>
             </div>
           </div>
