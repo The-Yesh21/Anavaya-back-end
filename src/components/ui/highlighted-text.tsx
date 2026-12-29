@@ -133,7 +133,7 @@ export function HighlightedText({
         startCycle();
       };
       window.addEventListener("anvaya:preloader-done", onDone, { once: true });
-      fallbackId = window.setTimeout(onDone, 3600);
+      fallbackId = window.setTimeout(onDone, 4800);
       return () => {
         cancelled = true;
         window.removeEventListener("anvaya:preloader-done", onDone);
