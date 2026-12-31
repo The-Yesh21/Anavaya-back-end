@@ -44,7 +44,7 @@
          theme mirrors tokens.css. Absolute paths: this page is served at /court/{room_id}. -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/tailwind-init.js"></script>
-    <link rel="stylesheet" href="/courtroom.css?v=20261229a">
+    <link rel="stylesheet" href="/courtroom.css?v=20261231a">
     <link rel="stylesheet" href="/node-status.css">
     <script src="/node-status.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -480,6 +480,32 @@
                                 </div>
                             </details>
 
+                            <!-- B2. Apparent Expression Patterns (Opt-in FACS Mapping) -->
+                            <details class="chakshu-section" id="chakshu-expr-section">
+                                <summary class="chakshu-section-head"><span>Apparent Expressions</span><small id="chakshu-expr-state">Experimental · Off</small></summary>
+                                <div class="chakshu-expr-panel">
+                                    <label class="chakshu-expr-toggle">
+                                        <input type="checkbox" id="chakshu-expr-toggle">
+                                        <span>Enable FACS pattern mapping (AU blendshapes)</span>
+                                    </label>
+                                    <p class="chakshu-expr-disclaimer">Derived from MediaPipe Action-Unit geometry (0–100 pattern strength, not probabilities). Does <strong>not</strong> confirm internal emotion, stress, truthfulness, or guilt.</p>
+                                    <div id="chakshu-expr-content" hidden>
+                                        <div class="chakshu-expr-dominant-row">
+                                            <span>Dominant visual pattern</span>
+                                            <strong id="chakshu-expr-dominant">Neutral</strong>
+                                        </div>
+                                        <div class="fes-bars" id="chakshu-expr-bars">
+                                            <div class="fes-bar-row" data-expr="smile_upward"><span class="fes-bar-label">Smile (AU6+12)</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                            <div class="fes-bar-row" data-expr="raised_surprise"><span class="fes-bar-label">Surprise-like (AU1+2+5+26)</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                            <div class="fes-bar-row" data-expr="furrowed_stern"><span class="fes-bar-label">Stern brow (AU4+7)</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                            <div class="fes-bar-row" data-expr="downturned_somber"><span class="fes-bar-label">Somber-like (AU1+4+15)</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                            <div class="fes-bar-row" data-expr="compressed_tension"><span class="fes-bar-label">Pressed lips (AU23+24)</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                            <div class="fes-bar-row" data-expr="nose_aversion"><span class="fes-bar-label">Aversion-like (AU9+10)</span><div class="fes-bar-track"><div class="fes-bar-fill" style="width:0%;"></div></div><span class="fes-bar-pct">—</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </details>
+
                             <!-- C. Temporal Analysis -->
                             <details class="chakshu-section" open>
                                 <summary class="chakshu-section-head"><span>Temporal Analysis</span></summary>
@@ -607,7 +633,7 @@
     <script src="/face-observations.js"></script>
 
     <script src="/phone-face-capture.js?v=20261226f"></script>
-    <script src="/courtroom.js?v=20261229a"></script>
+    <script src="/courtroom.js?v=20261231a"></script>
     <!-- Google Meet Suite Controller: Syncs drawer, bottom bar, and stage tile enhancements -->
     <script>
     (() => {

@@ -3933,3 +3933,63 @@ body::before {
     height: 32px;
     font-size: 11.5px;
 }
+
+/* ---- Chakshu Opt-In FACS Apparent Expressions ---- */
+.chakshu-expr-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.chakshu-expr-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #f0ede7;
+    cursor: pointer;
+    user-select: none;
+}
+.chakshu-expr-toggle input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: #d4aa53;
+    cursor: pointer;
+    flex: none;
+}
+.chakshu-expr-disclaimer {
+    margin: 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(212, 170, 83, 0.08);
+    border: 1px solid rgba(212, 170, 83, 0.22);
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: #d8d3c9;
+}
+.chakshu-expr-dominant-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: #1c1a17;
+    border: 1px solid rgba(240, 237, 231, 0.08);
+    margin-bottom: 8px;
+    font-size: 11.5px;
+    color: #a7a198;
+}
+.chakshu-expr-dominant-row strong {
+    color: #d4aa53;
+    font-weight: 600;
+    text-align: right;
+}
+#chakshu-expr-bars .fes-bar-label {
+    min-width: 132px;
+    font-size: 10.5px;
+}
+#chakshu-expr-bars .fes-bar-fill {
+    background: linear-gradient(90deg, #9d7e3d, #d4aa53);
+}
+#chakshu-expr-content[hidden] { display: none !important; }
