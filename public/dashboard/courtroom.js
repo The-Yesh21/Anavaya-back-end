@@ -3607,6 +3607,10 @@
         localVideoName: "",
         telemetrySamples: [],    // observational telemetry rows (5 Hz cap) for JSON/CSV export
         _lastSampleAt: 0,
+        exprEnabled: false,      // opt-in FACS pattern mapping (never emotional certainty)
+        _exprSmoothed: {},
+        _lastExpr: null,
+        _lastExprLabel: "",
         landmarker: null,        // Vision.FaceLandmarker instance (lazy)
         camera: null,            // { stop() } — frame-loop handle for the landmarker
         _raf: null,
@@ -3818,6 +3822,7 @@
         const stopBtn = faceEl("face-stop-btn");
         if (stopBtn) stopBtn.addEventListener("click", () => stopFaceAnalysis(true));
         initLocalVideoControls();
+        initApparentExpressionControls();
         const exportJsonBtn = faceEl("face-export-json");
         if (exportJsonBtn) exportJsonBtn.addEventListener("click", () => exportChakshuTelemetry("json"));
         const exportCsvBtn = faceEl("face-export-csv");
@@ -3845,6 +3850,102 @@
             });
         }
         lucide.createIcons();
+    }
+
+    const APPARENT_EXPR_DEFS = [
+        { key: "smile_upward", label: "Smile / Upward mouth (AU6+12)" },
+        { key: "raised_surprise", label: "Surprise-like (AU1+2+5+26)" },
+        { key: "furrowed_stern", label: "Stern brow (AU4+7)" },
+        { key: "downturned_somber", label: "Somber-like (AU1+4+15)" },
+        { key: "compressed_tension", label: "Pressed lips (AU23+24)" },
+        { key: "nose_aversion", label: "Aversion-like (AU9+10)" },
+    ];
+    const APPARENT_EXPR_THRESHOLD = 22;
+
+    function clamp01(v) {
+        return Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
+    }
+
+    function avgPair(a, b) {
+        return ((Number.isFinite(a) ? a : 0) + (Number.isFinite(b) ? b : 0)) / 2;
+    }
+
+    // Deterministic FACS Action-Unit mapping from MediaPipe's 52 real blendshapes.
+    // Returns 0-100 visual pattern strengths (never emotion probabilities).
+    function computeApparentExpressions(blend) {
+        if (!blend || Object.keys(blend).length < 10) return null;
+        const raw = {
+            smile_upward: clamp01(0.65 * avgPair(blend.mouthSmileLeft, blend.mouthSmileRight) + 0.35 * avgPair(blend.cheekSquintLeft, blend.cheekSquintRight)) * 100,
+            raised_surprise: clamp01(0.30 * (blend.browInnerUp || 0) + 0.25 * avgPair(blend.browOuterUpLeft, blend.browOuterUpRight) + 0.25 * avgPair(blend.eyeWideLeft, blend.eyeWideRight) + 0.20 * (blend.jawOpen || 0)) * 100,
+            furrowed_stern: clamp01(0.55 * avgPair(blend.browDownLeft, blend.browDownRight) + 0.25 * avgPair(blend.eyeSquintLeft, blend.eyeSquintRight) + 0.20 * avgPair(blend.mouthPressLeft, blend.mouthPressRight)) * 100,
+            downturned_somber: clamp01(0.50 * avgPair(blend.mouthFrownLeft, blend.mouthFrownRight) + 0.25 * (blend.browInnerUp || 0) + 0.25 * avgPair(blend.browDownLeft, blend.browDownRight)) * 100,
+            compressed_tension: clamp01(0.50 * avgPair(blend.mouthPressLeft, blend.mouthPressRight) + 0.25 * (blend.mouthPucker || 0) + 0.25 * avgPair(blend.mouthRollUpper, blend.mouthRollLower)) * 100,
+            nose_aversion: clamp01(0.65 * avgPair(blend.noseSneerLeft, blend.noseSneerRight) + 0.35 * avgPair(blend.mouthUpperUpLeft, blend.mouthUpperUpRight)) * 100,
+        };
+        const alpha = 0.28;
+        const scores = {};
+        let bestKey = "neutral";
+        let bestLabel = "Neutral";
+        let bestScore = 0;
+        for (const def of APPARENT_EXPR_DEFS) {
+            const prev = Number.isFinite(face._exprSmoothed[def.key]) ? face._exprSmoothed[def.key] : raw[def.key];
+            const next = prev + (raw[def.key] - prev) * alpha;
+            face._exprSmoothed[def.key] = next;
+            const rounded = Math.round(next);
+            scores[def.key] = rounded;
+            if (rounded >= APPARENT_EXPR_THRESHOLD && rounded > bestScore) {
+                bestScore = rounded;
+                bestKey = def.key;
+                bestLabel = def.label;
+            }
+        }
+        return { scores, dominantKey: bestKey, dominantLabel: bestLabel, dominantStrength: bestScore };
+    }
+
+    function renderApparentExpressions(expr) {
+        if (!face.exprEnabled) return;
+        const domEl = faceEl("chakshu-expr-dominant");
+        if (!expr) {
+            setMetric(domEl, "Insufficient blendshapes");
+            document.querySelectorAll("#chakshu-expr-bars .fes-bar-row").forEach(row => {
+                const fill = row.querySelector(".fes-bar-fill");
+                const val = row.querySelector(".fes-bar-pct");
+                if (fill) setStyleIfChanged(fill, "width", "0%");
+                if (val && val.textContent !== "—") val.textContent = "—";
+            });
+            return;
+        }
+        setMetric(domEl, expr.dominantKey === "neutral" ? "Neutral" : `${expr.dominantLabel} · ${expr.dominantStrength}`);
+        document.querySelectorAll("#chakshu-expr-bars .fes-bar-row").forEach(row => {
+            const score = expr.scores[row.dataset.expr];
+            const fill = row.querySelector(".fes-bar-fill");
+            const val = row.querySelector(".fes-bar-pct");
+            if (fill) setStyleIfChanged(fill, "width", `${Number.isFinite(score) ? score : 0}%`);
+            const txt = Number.isFinite(score) ? String(score) : "—";
+            if (val && val.textContent !== txt) val.textContent = txt;
+        });
+    }
+
+    function initApparentExpressionControls() {
+        const toggle = faceEl("chakshu-expr-toggle");
+        const content = faceEl("chakshu-expr-content");
+        const badge = faceEl("chakshu-expr-state");
+        if (!toggle) return;
+        toggle.addEventListener("change", () => {
+            face.exprEnabled = Boolean(toggle.checked);
+            face._exprSmoothed = {};
+            face._lastExpr = null;
+            face._lastExprLabel = "";
+            if (content) content.hidden = !face.exprEnabled;
+            if (badge) badge.textContent = face.exprEnabled ? "Experimental · On" : "Experimental · Off";
+            if (face.exprEnabled && face.rawBlendshapes) {
+                const expr = computeApparentExpressions(face.rawBlendshapes);
+                face._lastExpr = expr;
+                renderApparentExpressions(expr);
+            } else {
+                renderApparentExpressions(null);
+            }
+        });
     }
 
     function formatClipTime(sec) {
@@ -3976,6 +4077,7 @@
         const video = faceEl("face-video");
         const isLocalClip = face.source === LOCAL_VIDEO_SOURCE;
         const pose = face.headPose;
+        const expr = face.exprEnabled && tracking ? face._lastExpr : null;
         face.telemetrySamples.push({
             t_sec: Number(Math.max(0, (Date.now() - (face.stats.startedAt || Date.now())) / 1000).toFixed(2)),
             media_sec: isLocalClip && video ? Number((video.currentTime || 0).toFixed(2)) : null,
@@ -3992,6 +4094,8 @@
             lip_press: tracking ? Number((((blend.mouthPressLeft || 0) + (blend.mouthPressRight || 0)) / 2).toFixed(3)) : null,
             blink_l: tracking ? Number((blend.eyeBlinkLeft || 0).toFixed(3)) : null,
             blink_r: tracking ? Number((blend.eyeBlinkRight || 0).toFixed(3)) : null,
+            apparent_expr: expr ? expr.dominantKey : null,
+            apparent_expr_strength: expr ? expr.dominantStrength : null,
         });
         updateTelemetryExportButtons();
     }
@@ -4026,6 +4130,8 @@
                 notice: "Observational tracking geometry and blendshape action strengths only. Not evidence of truthfulness, emotion, stress, credibility, or guilt.",
                 source_mode: face.source === LOCAL_VIDEO_SOURCE ? "local_video" : face.source === "self" ? "self_camera" : "remote_participant",
                 clip_name: face.source === LOCAL_VIDEO_SOURCE ? face.localVideoName : null,
+                apparent_expressions_enabled: Boolean(face.exprEnabled),
+                apparent_expression_method: face.exprEnabled ? "Deterministic FACS Action-Unit weighted blendshape scores (0-100 strength, threshold=22, EMA alpha=0.28)" : null,
                 exported_at: new Date().toISOString(),
                 metrics: {
                     sample_count: samples.length,
@@ -4526,6 +4632,9 @@
             face.phoneRequestAt = -Infinity;
             face.telemetrySamples = [];
             face._lastSampleAt = 0;
+            face._exprSmoothed = {};
+            face._lastExpr = null;
+            face._lastExprLabel = "";
             updateTelemetryExportButtons();
             face.sessionStartIso = new Date().toISOString();
             attachSpeechMeter();
@@ -4956,6 +5065,15 @@
             if (face.temporal.length > 96) face.temporal.shift();
             drawTemporalChart();
             renderBlendshapeGroups(blend);
+            if (face.exprEnabled) {
+                const expr = out.status === "ready" ? computeApparentExpressions(blend) : null;
+                face._lastExpr = expr;
+                renderApparentExpressions(expr);
+                if (expr && expr.dominantLabel !== face._lastExprLabel && face._lastExprLabel) {
+                    pushTimelineEvent(`Apparent expression pattern shifted: ${expr.dominantLabel}`, "expr", 4500);
+                }
+                if (expr) face._lastExprLabel = expr.dominantLabel;
+            }
         }
     }
 
