@@ -462,10 +462,10 @@ const SideRays = ({
       const pointed = tracking ? pointerAngle(s) : 0;
       const target = tracking ? clamp(pointed, -s.spread, s.spread) * s.mouseInfluence : 0;
       const focusTarget = tracking ? s.mouseInfluence : 0;
-      const ease = 1 - Math.exp(-dt * 6);
+      const ease = 1 - Math.exp(-dt * 8.5);
       if (tracking) focus.angle += (clamp(pointed - aim.value, -s.spread * 1.5, s.spread * 1.5) - focus.angle) * ease;
       focus.strength += (focusTarget - focus.strength) * ease;
-      const stiffness = 18;
+      const stiffness = 24;
       const damping = 2 * Math.sqrt(stiffness);
       aim.velocity += ((target - aim.value) * stiffness - aim.velocity * damping) * dt;
       aim.value += aim.velocity * dt;
@@ -492,7 +492,7 @@ const SideRays = ({
       gl.uniform1f(u.uLight, s.light ? 1 : 0);
       gl.uniform3f(u.uFrame, s.frame.flipX, s.frame.flipY, s.frame.side);
       gl.uniform1f(u.uAim, s.tilt + aim.value);
-      gl.uniform3f(u.uFocus, focus.angle, Math.max(0.06, s.spread * 0.25), focus.strength * 1.4);
+      gl.uniform3f(u.uFocus, focus.angle, Math.max(0.08, s.spread * 0.24), focus.strength * 2.2);
       gl.uniform1f(u.uSway, reduced ? 0 : 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
