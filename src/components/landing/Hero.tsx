@@ -1,50 +1,73 @@
+import { useEffect, useState } from "react";
 import { Scale } from "lucide-react";
 import { Reveal } from "./Reveal";
 import { TechText } from "@/components/ui/TechText";
 import { SideRays } from "@/components/ui/SideRays";
 import { HighlightedText } from "@/components/ui/highlighted-text";
-import { APP_URL } from "./constants";
 
 import { CourtroomScene } from "./CourtroomScene";
 
+function useIsDarkTheme() {
+  const [isDark, setIsDark] = useState(true);
+
+  useEffect(() => {
+    const read = () => {
+      const root = document.documentElement;
+      setIsDark(root.classList.contains("dark") || root.dataset["theme"] === "dark");
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return isDark;
+}
+
 export function Hero() {
+  const isDark = useIsDarkTheme();
+
   return (
     <section
       id="top"
       className="snap-section relative isolate justify-center overflow-hidden px-5 pt-24 pb-10 sm:px-8 lg:px-10 lg:pt-24 lg:pb-12"
     >
-      {/* Seamless continuous atmospheric scrim keeping headline zone calm and high-contrast */}
+      {/* Seamless continuous atmospheric scrim keeping headline zone crisp and readable */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 dark:bg-[radial-gradient(ellipse_62%_75%_at_24%_52%,rgba(8,8,8,0.78),transparent_72%)]"
+        className="pointer-events-none absolute inset-0 -z-10 dark:bg-[radial-gradient(ellipse_58%_72%_at_22%_52%,rgba(8,8,8,0.56),transparent_72%)]"
       />
 
-      {/* Restrained judicial volumetric spotlight angled smoothly toward the courtroom */}
+      {/* Judicial volumetric sunlight shafts angled toward the courtroom & responsive to cursor */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden opacity-60 dark:opacity-55"
+        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden opacity-90 dark:opacity-95"
         style={{
           maskImage:
-            "radial-gradient(ellipse 88% 92% at 74% 32%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.68) 48%, rgba(0,0,0,0) 86%)",
+            "radial-gradient(ellipse 105% 110% at 78% 24%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0.12) 92%, rgba(0,0,0,0) 100%)",
           WebkitMaskImage:
-            "radial-gradient(ellipse 88% 92% at 74% 32%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.68) 48%, rgba(0,0,0,0) 86%)",
+            "radial-gradient(ellipse 105% 110% at 78% 24%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.82) 55%, rgba(0,0,0,0.12) 92%, rgba(0,0,0,0) 100%)",
         }}
       >
         <SideRays
-          rayColor1="#EADCC0"
-          rayColor2="#A68B5B"
+          rayColor1={isDark ? "#F7D58B" : "#C89328"}
+          rayColor2={isDark ? "#C5A059" : "#9B6E1C"}
           origin="top-right"
-          speed={1.2}
-          intensity={1.1}
-          spread={1.85}
-          density={4.4}
-          sharpness={0.42}
-          glow={0.62}
-          falloff={1.8}
-          dust={0.2}
-          opacity={0.76}
+          speed={1.8}
+          intensity={isDark ? 2.1 : 2.35}
+          spread={2.4}
+          density={5.2}
+          sharpness={0.58}
+          glow={isDark ? 1.15 : 0.95}
+          falloff={1.35}
+          dust={isDark ? 0.42 : 0.35}
+          opacity={isDark ? 0.92 : 0.82}
+          lightMode={!isDark}
           followMouse={true}
-          mouseInfluence={0.22}
+          mouseInfluence={0.62}
         />
       </div>
 

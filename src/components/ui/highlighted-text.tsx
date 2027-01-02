@@ -41,7 +41,7 @@ function isPreloaderActive(): boolean {
 }
 
 /**
- * Slides a subtle champagne-gold highlight behind important inline phrases.
+ * Slides a high-contrast black (light theme) or white (dark theme) highlight behind inline phrases.
  */
 export function HighlightedText({
   children,
@@ -162,12 +162,20 @@ export function HighlightedText({
         : "transform 320ms cubic-bezier(0.4, 0, 1, 1) 0s",
   };
 
+  const textStyle: CSSProperties = {
+    transition: reducedMotion
+      ? "none"
+      : active
+        ? `color 260ms ease-out ${delay + 0.14}s`
+        : "color 180ms ease-in 0s",
+  };
+
   return (
     <span
       ref={ref}
       data-highlighted={active ? "true" : "false"}
       className={cn(
-        "relative inline-block rounded-[3px] px-1 -mx-0.5 align-baseline font-medium text-foreground",
+        "relative inline-block rounded-[3px] px-1.5 -mx-0.5 align-baseline font-medium",
         className,
       )}
     >
@@ -175,11 +183,19 @@ export function HighlightedText({
         aria-hidden="true"
         style={highlightStyle}
         className={cn(
-          "pointer-events-none absolute inset-x-0 inset-y-[0.06em] rounded-[3px] bg-accent/30 dark:bg-accent/35 will-change-transform",
+          "pointer-events-none absolute inset-x-0 inset-y-[0.04em] rounded-[3px] bg-black dark:bg-white will-change-transform",
           ORIGIN_CLASS[from],
         )}
       />
-      <span className="relative z-10">{children}</span>
+      <span
+        style={textStyle}
+        className={cn(
+          "relative z-10",
+          active ? "text-white dark:text-black" : "text-foreground",
+        )}
+      >
+        {children}
+      </span>
     </span>
   );
 }
